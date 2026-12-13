@@ -61,6 +61,15 @@ export function getQuoClient(): QuoClient | null {
   return createQuoClient(key, from);
 }
 
+/** Texts from a particular company's number (E.164 or Quo inbox id). Null when texting or the number isn't set up. */
+export function getQuoClientFrom(from: string | undefined): QuoClient | null {
+  if (!from) return null;
+  if (override) return override;
+  const key = process.env.QUO_API_KEY;
+  if (key) return createQuoClient(key, from);
+  return process.env.E2E_AUTH === "1" ? logOnly : null;
+}
+
 const logOnly: QuoClient = {
   async sendText({ to, content }) {
     console.info("[quo:disabled]", to, content);

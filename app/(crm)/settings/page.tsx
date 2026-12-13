@@ -15,6 +15,9 @@ import { CompanySettings, TaxSettings, TermsSettings, AddTechForm } from "./owne
 import { CalendarPanel, IntegrationsPanel } from "./integrations";
 import { connectionStatus, getIncomeAccountSetting, getQuickBooksClient } from "@/lib/services/quickbooks-auth";
 import Link from "next/link";
+import { agreementOf } from "@/lib/services/crew";
+import { listCompanies } from "@/lib/services/companies";
+import { CrewSettings } from "./crew-settings";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -53,6 +56,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     currentTerms(),
     isOwner ? listTaxRates() : Promise.resolve([]),
   ]);
+
+  const crewCompanies = isOwner ? await listCompanies(user) : [];
 
   async function disconnect(formData: FormData) {
     "use server";
@@ -128,6 +133,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             body={terms?.body ?? PLACEHOLDER_TERMS}
             keyTerms={terms?.keyTerms ?? PLACEHOLDER_KEY_TERMS}
           />
+          {crewCompanies.map((c) => (
+            <CrewSettings key={c.id} companyId={c.id} name={c.name} legalName={c.legalName} phone={formatPhone(c.phone)} textFrom={formatPhone(c.textFrom)} agreementText={agreementOf(c)} version={c.agreementVersion} usesMainNumber={c.kind === "service"} />
+          ))}
           <TaxSettings rates={taxRates.map((r) => ({ state: r.state, county: r.county, rateBps: r.rateBps }))} />
         </>
       )}

@@ -135,6 +135,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - One `Job` table. Service jobs have a lead + proposal (`isServiceJob` / `requireServiceJob`). Remodel jobs have neither:
   every Degree text, stage move and QuickBooks invoice starts from the lead, so none can fire for Bulldog. Keep it so.
 - Purchase orders are internal only, never sent to vendors. Saves carry the `updatedAt` the editor loaded.
+- Crew (`Worker`) are 1099 subs and day laborers; they never sign in. They fill in paperwork at go.<host>/onboard/<token>
+  (services/onboarding.ts, every call starts from `loadInvite`); the office side is services/crew.ts. SSN/EIN and bank numbers
+  are encrypted; full numbers leave the server only through `revealTin` / `revealBank` (owner only, logged). Crew files live in
+  the private blob store under crew/. Crew texts go from `Company.textFrom`, never from the other company's number. Not in MCP.
 - Role `office` exists in the schema but can't be assigned yet: most services still only know owner and tech.
 
 ## Commands

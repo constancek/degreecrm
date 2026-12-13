@@ -1,30 +1,10 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
-import { createJobAction, createPoAction, deleteJobAction, updateJobAction, type FormResult } from "../job-actions";
+import { useState, useTransition } from "react";
+import { createJobAction, createPoAction, deleteJobAction, updateJobAction } from "../job-actions";
 import { useDialog } from "@/lib/client/use-dialog";
+import { ErrorText, useKeepForm } from "@/lib/client/use-keep-form";
 import { RemodelJobFields, type JobFieldValues } from "./remodel-fields";
-
-/**
- * Runs a form action without React clearing the fields afterwards, so a validation error doesn't
- * throw away what was typed.
- */
-function useKeepForm(action: (prev: FormResult, fd: FormData) => Promise<FormResult>, onOk?: () => void) {
-  const [state, dispatch, pending] = useActionState(async (prev: FormResult, fd: FormData) => {
-    const r = await action(prev, fd);
-    if (r?.ok) onOk?.();
-    return r;
-  }, undefined);
-  const [, start] = useTransition();
-  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    start(() => dispatch(fd));
-  };
-  return { state, pending, onSubmit };
-}
-
-const ErrorText = ({ text }: { text?: string }) => (text ? <p role="alert" className="text-sm text-red-700">{text}</p> : null);
 
 export function NewJobForm({ companyId }: { companyId: string }) {
   const { state, pending, onSubmit } = useKeepForm(createJobAction.bind(null, companyId));

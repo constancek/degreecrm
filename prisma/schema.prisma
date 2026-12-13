@@ -26,19 +26,28 @@ enum CompanyKind {
 /// The businesses run from this CRM. Each has its own jobs, crew and screens; customers are shared.
 model Company {
   /// Short stable id: "degree", "bulldog".
-  id        String      @id
-  name      String
-  shortName String
-  kind      CompanyKind
+  id               String      @id
+  name             String
+  shortName        String
+  kind             CompanyKind
   /// Job numbers look like BRG-1001.
-  jobPrefix String
+  jobPrefix        String
   /// Header color.
-  color     String      @default("#1e3a5f")
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  color            String      @default("#1e3a5f")
+  /// Name on contractor agreements, e.g. "Bulldog Remodel Group LLC". Blank = name.
+  legalName        String      @default("")
+  phone            String      @default("")
+  /// Quo number (E.164) crew texts come from. Blank: Degree uses QUO_INBOX_ID, others don't text.
+  textFrom         String      @default("")
+  /// Contractor agreement wording; blank = DEFAULT_AGREEMENT. Each change is a new version to sign.
+  agreementText    String      @default("")
+  agreementVersion Int         @default(1)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
   jobs           Job[]
   purchaseOrders PurchaseOrder[]
+  agreements     WorkerAgreement[]
 }
 
 /// Last number handed out per sequence ("job_bulldog", "po").
@@ -913,4 +922,211 @@ model PaymentMilestone {
   proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
 
   @@index([proposalId])
+}
+
+// ---- Crew: 1099 subs and day laborers (they never sign in; they get a private link) ----
+
+enum WorkerKind {
+  sub
+  day_laborer
+}
+
+enum WorkerStatus {
+  invited
+  in_progress
+  submitted
+  needs_changes
+  approved
+  inactive
+}
+
+enum PayType {
+  day
+  hourly
+  job
+}
+
+enum PayoutMethod {
+  zelle
+  cashapp
+  check
+  cash
+  direct_deposit
+}
+
+enum WorkerDocKind {
+  id_front
+  id_back
+  coi
+  wc_cert
+  wc_exemption
+  license
+  other
+}
+
+model Worker {
+  id             String       @id @default(cuid())
+  kind           WorkerKind
+  firstName      String
+  lastName       String
+  businessName   String       @default("")
+  /// E.164
+  phone          String
+  email          String       @default("")
+  trade          String       @default("")
+  status         WorkerStatus @default(invited)
+  payType        PayType      @default(day)
+  payRateCents   Int          @default(0)
+  /// Companies they work for; they sign one agreement per company.
+  companyIds     String[]
+  street         String       @default("")
+  city           String       @default("")
+  state          String       @default("")
+  zip            String       @default("")
+  emergencyName  String       @default("")
+  emergencyPhone String       @default("")
+  /// Office only.
+  notes          String       @default("")
+  /// What the office asked them to fix. They see this.
+  reviewNote     String       @default("")
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+  approvedByName String       @default("")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  invites    WorkerInvite[]
+  w9         WorkerW9?
+  payout     WorkerPayout?
+  agreements WorkerAgreement[]
+  documents  WorkerDocument[]
+  log        WorkerLog[]
+
+  @@index([status])
+  @@index([phone])
+}
+
+/// The private paperwork link, go.<host>/onboard/<token>. Only the newest one works.
+model WorkerInvite {
+  id         String    @id @default(cuid())
+  workerId   String
+  companyId  String
+  token      String    @unique
+  expiresAt  DateTime
+  openedAt   DateTime?
+  lastSentAt DateTime?
+  sendCount  Int       @default(0)
+  revoked    Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@index([workerId])
+}
+
+/// Substitute Form W-9. The SSN/EIN is encrypted; only the last four are stored in the clear.
+model WorkerW9 {
+  id                String   @id @default(cuid())
+  workerId          String   @unique
+  legalName         String
+  businessName      String   @default("")
+  taxClass          String
+  llcClass          String   @default("")
+  otherClass        String   @default("")
+  exemptPayeeCode   String   @default("")
+  fatcaCode         String   @default("")
+  street            String
+  city              String
+  state             String
+  zip               String
+  /// ssn (or ITIN) | ein
+  tinType           String
+  tinEnc            String
+  tinLast4          String
+  backupWithholding Boolean  @default(false)
+  signatureName     String
+  signedAt          DateTime @default(now())
+  signedIp          String   @default("")
+  userAgent         String   @default("")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+}
+
+model WorkerPayout {
+  id           String       @id @default(cuid())
+  workerId     String       @unique
+  method       PayoutMethod
+  /// Zelle phone/email or $Cashtag.
+  handle       String       @default("")
+  mailAddress  String       @default("")
+  bankName     String       @default("")
+  accountType  String       @default("")
+  routingEnc   String       @default("")
+  accountEnc   String       @default("")
+  accountLast4 String       @default("")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+}
+
+/// A signed contractor agreement, with the exact text that was signed.
+model WorkerAgreement {
+  id            String   @id @default(cuid())
+  workerId      String
+  companyId     String
+  version       Int
+  textSnapshot  String
+  signatureName String
+  signedAt      DateTime @default(now())
+  signedIp      String   @default("")
+  userAgent     String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  worker  Worker  @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([workerId])
+}
+
+/// Photo ID, insurance, licenses. Files are in the private blob store under crew/.
+model WorkerDocument {
+  id          String        @id @default(cuid())
+  workerId    String
+  kind        WorkerDocKind
+  filename    String
+  mime        String
+  size        Int
+  blobPath    String
+  /// YYYY-MM-DD
+  expiresOn   String?
+  /// carrier, policyNumber, licenseNumber, licenseState, note
+  info        Json          @default("{}")
+  fromWorker  Boolean       @default(true)
+  addedByName String        @default("")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@index([workerId])
+}
+
+/// Who did what to a crew member's file, including every look at a full SSN or bank number.
+model WorkerLog {
+  id        String   @id @default(cuid())
+  workerId  String
+  actorName String
+  action    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@index([workerId, createdAt])
 }

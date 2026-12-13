@@ -4,30 +4,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
-import { parseDollars } from "@/lib/money";
+import { dollars, message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
-import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/services/actor";
 import { createPurchaseOrder, deletePurchaseOrder, savePurchaseOrder, type PoInput } from "@/lib/services/purchase-orders";
 import { createRemodelJob, deleteRemodelJob, updateRemodelJob, type RemodelJobInput } from "@/lib/services/remodel-jobs";
 import type { PoStatus } from "@/generated/prisma/enums";
-
-export type FormResult = { error?: string; ok?: string } | undefined;
-
-function message(err: unknown): string {
-  if (err instanceof z.ZodError) return err.issues[0]?.message ?? "Please check the form";
-  if (err instanceof ValidationError || err instanceof ForbiddenError || err instanceof NotFoundError) return err.message;
-  console.error(err);
-  return "Something went wrong. Please try again.";
-}
-
-function dollars(fd: FormData, key: string, label: string): number {
-  const raw = String(fd.get(key) ?? "").trim();
-  if (!raw) return 0;
-  const cents = parseDollars(raw);
-  if (cents == null) throw new ValidationError(`${label} isn't a dollar amount`);
-  return cents;
-}
 
 function jobInput(fd: FormData): RemodelJobInput {
   const s = (k: string) => String(fd.get(k) ?? "");

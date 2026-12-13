@@ -24,6 +24,9 @@ export function isClientPath(pathname: string): boolean {
   return (
     pathname.startsWith("/p/") ||
     pathname.startsWith("/terms/") ||
+    // Crew paperwork, by private link.
+    pathname.startsWith("/onboard/") ||
+    pathname.startsWith("/api/onboard/") ||
     pathname === "/book" ||
     pathname === "/privacy" ||
     pathname === "/terms-of-service" ||

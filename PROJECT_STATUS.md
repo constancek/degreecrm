@@ -10,13 +10,15 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - 2026-12-12: this app is the base; Bulldog's crew onboarding, jobs and purchase orders move in here.
 - Purchase orders are internal only. Degree estimates always have three options. Techs see only Today + Calendar.
 
-## Done on this branch
+## Live
 - Companies + header switcher; Bulldog jobs (BRG-1001...); purchase orders for both companies.
 - Next.js 16.4.0 -> 16.5.1 (critical advisories GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr) and `npm audit fix`.
 - tests/dispatch-flow.test.ts pins the date (its November bookings had passed).
 
+- Crew onboarding for both companies: private link, W-9, photo ID, agreement, pay details, review, files, PDFs.
+  Bulldog's texting number has to be added in Settings; until then the office copies the link.
+
 ## Next
-1. Crew onboarding (W-9, photo ID, agreement, pay details) from `~/bulldog-degree-crm`. Files go in private Blob.
 2. `office` role: decide per action in services, add to Settings -> Team.
 3. Copy the live Bulldog data (Doris, Anahita, Patel, POs, crew) with an import script. SSNs/bank numbers there use a
    different encryption key, so they must be decrypted and re-encrypted. Owner must approve before touching live data.

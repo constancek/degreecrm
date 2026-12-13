@@ -27,6 +27,7 @@
     "@vercel/blob": "^2.8.1",
     "next": "16.5.1",
     "next-auth": "^5.0.0-beta.32",
+    "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
     "playwright-core": "^1.64.0",
     "react": "19.3.0",

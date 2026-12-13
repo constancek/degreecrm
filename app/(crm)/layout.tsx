@@ -17,6 +17,7 @@ const NAV = {
     { href: "/dispatch", label: "Dispatch" },
     { href: "/jobs", label: "Jobs" },
     { href: "/purchase-orders", label: "Purchase orders" },
+    { href: "/crew", label: "Crew" },
     { href: "/my-day", label: "My day" },
     { href: "/pricebook", label: "Price book" },
     { href: "/settings", label: "Settings" },
@@ -24,6 +25,7 @@ const NAV = {
   remodel: [
     { href: "/jobs", label: "Jobs" },
     { href: "/purchase-orders", label: "Purchase orders" },
+    { href: "/crew", label: "Crew" },
     { href: "/settings", label: "Settings" },
   ],
 };
