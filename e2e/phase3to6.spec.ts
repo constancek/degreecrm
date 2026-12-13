@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { E2E_ENV } from "../playwright.config";
 import { login } from "./helpers";
 
+const shots = process.env.SHOTS;
+
 // Uses the seeded demo: the water-heater proposal for James & Linda Porter (phone ends 0112),
 // assigned to Mike Reyes (tech1). All outside services are mocked (MOCK_INTEGRATIONS=1).
 
@@ -76,7 +78,20 @@ test("customer signs and pays the deposit; owner schedules; tech completes; invo
   await expect(page.getByRole("list", { name: "Visits" })).toContainText("Mike Reyes");
   const jobUrl = page.url();
 
-  // ---- Tech: my day → On my way → Start work → Complete ----
+  // ---- Office: the job's step row; mark the tech on the way from the job page ----
+  const progress = page.getByRole("navigation", { name: "Job progress" });
+  await expect(progress).toContainText("Schedule");
+  await progress.getByRole("button", { name: /On my way/ }).click();
+  const omw = page.getByRole("dialog", { name: "On my way" });
+  await expect(omw).toContainText("Mike Reyes");
+  await expect(omw.getByLabel(/Text the customer/)).not.toBeChecked();
+  await omw.getByRole("button", { name: "On my way" }).click();
+  await expect(omw).toBeHidden();
+  await expect(progress.getByRole("button", { name: /On my way/ })).toHaveCount(0);
+  await expect(progress.getByRole("button", { name: /Start/ })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/job-progress.png`, fullPage: true });
+
+  // ---- Tech: my day → (already on the way) → Start work → Complete ----
   const techCtx = await browser.newContext();
   const t = await techCtx.newPage();
   await login(t, "tech1@example.com");
@@ -84,7 +99,6 @@ test("customer signs and pays the deposit; owner schedules; tech completes; invo
   // Other tests may book this tech tomorrow too: open the Porters' appointment by name.
   await t.getByRole("link", { name: "James & Linda Porter" }).first().click();
   const card = t.locator("[data-visit]");
-  await card.getByRole("button", { name: "On my way" }).click();
   await card.getByRole("button", { name: "Start work" }).click();
   await card.getByRole("button", { name: "Complete" }).click();
   await expect(card).toContainText("Done");
@@ -94,6 +108,11 @@ test("customer signs and pays the deposit; owner schedules; tech completes; invo
   await page.goto(jobUrl);
   await expect(page.getByText("invoiced", { exact: false }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "QuickBooks invoice" })).toBeVisible();
+  await expect(progress).toContainText(/on job: \d+ min/);
+  await expect(progress).toContainText(/Due \$/);
+  await progress.getByRole("link", { name: /Pay/ }).click();
+  await expect(page).toHaveURL(/#record-payment$/);
+  if (shots) await page.screenshot({ path: `${shots}/job-progress-done.png`, fullPage: true });
 });
 
 test("dispatch board: slot finder books an estimate for a new lead", async ({ page }) => {

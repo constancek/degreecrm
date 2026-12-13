@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { login, ORIGIN } from "./helpers";
+import { login, ORIGIN, switchCompany } from "./helpers";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const shots = process.env.SHOTS;
 
 test("add a crew member, they fill in their paperwork on a phone, the office approves it", async ({ page, browser }) => {
   await login(page);
-  await page.getByRole("button", { name: "Bulldog" }).click();
+  await switchCompany(page, "Bulldog");
   await expect(page.getByRole("heading", { name: "Jobs", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Crew", exact: true }).click();
   await page.getByRole("link", { name: "Add crew member" }).click();

@@ -8,6 +8,14 @@ test("left menu, Create menu and Search records", async ({ page }) => {
   await login(page);
   const menu = page.getByRole("navigation", { name: "Main" });
   await expect(menu.getByRole("link", { name: "Pipeline" })).toHaveAttribute("aria-current", "page");
+
+  // Home: the office's first screen.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(menu.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "Today's schedule" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Estimates waiting for an answer" })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/home-degree.png`, fullPage: true });
   if (shots) await page.screenshot({ path: `${shots}/shell-pipeline.png` });
 
   // Create → Customer opens the add-customer form.
@@ -40,6 +48,8 @@ test("left menu, Create menu and Search records", async ({ page }) => {
   // Bulldog has its own menu and Create list.
   await page.getByRole("button", { name: "Bulldog" }).click();
   await expect(menu.getByRole("link", { name: "Invoices" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Open jobs" })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/home-bulldog.png`, fullPage: true });
   await expect(menu.getByRole("link", { name: "Pipeline" })).toHaveCount(0);
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Job", "Customer", "Crew member"]);

@@ -28,6 +28,12 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - New look modeled on field-service apps (owner asked for it to look like Housecall Pro, 2026-12-12): white left menu with
   icons, blue Create menu, Search records across customers/leads/jobs, blue pill buttons, Inter font, bigger titles.
   Layout only; no Housecall Pro logos, artwork or code.
+- Home page (office landing, both companies): today's visits, new requests, estimates waiting, money owed (owner),
+  open jobs / POs (Bulldog). Company switch lands on Home.
+- Degree job page: step row Schedule -> On my way -> Start -> Finish -> Invoice -> Pay with times and on-job minutes;
+  the office can press the next step (texting the customer is a box, off by default). Customer page: Summary card with
+  lifetime value and outstanding balance across both companies. Modeled on a walk-through of the Housecall Pro trial
+  with a made-up customer (nothing sent or charged).
 
 ## Next
 3. Copy the live Bulldog data (Doris, Anahita, Patel, POs, crew) with an import script. SSNs/bank numbers there use a

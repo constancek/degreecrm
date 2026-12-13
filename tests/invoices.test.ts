@@ -6,6 +6,7 @@ import { createMockQuoClient, setQuoClient } from "@/lib/integrations/quo";
 import { invoiceSums } from "@/lib/invoice-labels";
 import { contractSummary, createInvoice, deleteDraftInvoice, deleteInvoicePayment, getInvoice, invoiceByToken, listInvoices, markSent, recordInvoicePayment, saveInvoice, textInvoice, voidInvoice, type InvoiceInput } from "@/lib/services/invoices";
 import { createRemodelJob, deleteRemodelJob } from "@/lib/services/remodel-jobs";
+import { customerMoney } from "@/lib/services/customers";
 import type { StaffActor } from "@/lib/session";
 import { makeUser, resetDb } from "./helpers";
 
@@ -55,6 +56,17 @@ describe("invoices", () => {
     const after = await listInvoices(owner, { companyId: "bulldog", jobId: job.id, filter: "all" });
     expect(contractSummary(1_000_000, after)).toEqual({ contractCents: 1_000_000, billedCents: 300_000, receivedCents: 100_000, owedCents: 200_000, toBillCents: 700_000 });
     expect(await invoiceByToken("x".repeat(32))).toBeNull();
+  });
+
+  it("adds up a customer's lifetime value and what they owe", async () => {
+    const { owner, job, id } = await setup();
+    const customerId = job.customerId!;
+    expect(await customerMoney(owner, customerId, "2026-12-10")).toEqual({ paidCents: 0, owedCents: 0 }); // drafts aren't owed
+    await markSent(owner, id);
+    await recordInvoicePayment(owner, id, pay(100_000));
+    expect(await customerMoney(owner, customerId, "2026-12-10")).toEqual({ paidCents: 100_000, owedCents: 200_000 });
+    const degreeOnly = await makeUser("office", "d@x.test", ["degree"]);
+    await expect(customerMoney(degreeOnly, customerId, "2026-12-10")).rejects.toThrow();
   });
 
   it("won't send an empty invoice or save over someone else's edit", async () => {

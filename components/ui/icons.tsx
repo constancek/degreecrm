@@ -184,3 +184,8 @@ export const ChevronDown = (p: P) => (
     <path d="m6 9 6 6 6-6" />
   </Svg>
 );
+export const PlayIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 4v16l13-8z" />
+  </Svg>
+);

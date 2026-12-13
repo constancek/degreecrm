@@ -19,6 +19,7 @@ type Item = NavItem & { owner?: true };
 const NAV: Record<"service" | "remodel", Item[][]> = {
   service: [
     [
+      { href: "/home", label: "Home", icon: "home" },
       { href: "/pipeline", label: "Pipeline", icon: "columns" },
       { href: "/calendar", label: "Calendar", icon: "calendar" },
       { href: "/dispatch", label: "Dispatch", icon: "truck" },
@@ -41,7 +42,10 @@ const NAV: Record<"service" | "remodel", Item[][]> = {
     ],
   ],
   remodel: [
-    [{ href: "/jobs", label: "Jobs", icon: "wrench" }],
+    [
+      { href: "/home", label: "Home", icon: "home" },
+      { href: "/jobs", label: "Jobs", icon: "wrench" },
+    ],
     [
       { href: "/customers", label: "Customers", icon: "user" },
       { href: "/invoices", label: "Invoices", icon: "invoice" },

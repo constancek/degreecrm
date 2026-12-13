@@ -14,7 +14,7 @@ import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { formatPhone } from "@/lib/phone";
 import { NotFoundError, runsService } from "@/lib/services/actor";
 import { listCompanies } from "@/lib/services/companies";
-import { customerHistory, getCustomer } from "@/lib/services/customers";
+import { customerHistory, customerMoney, getCustomer } from "@/lib/services/customers";
 import { easternYmd } from "@/lib/services/dispatch";
 import { customerPlans, listPlanTemplates } from "@/lib/services/plans";
 import { requireOffice } from "@/lib/session";
@@ -35,6 +35,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const service = runsService(user);
   const [{ leads, jobs, activity }, plans, templates, companies] = await Promise.all([customerHistory(user, id), customerPlans(user, id), service ? listPlanTemplates(user) : [], listCompanies(user)]);
   const today = easternYmd(new Date());
+  const money = await customerMoney(user, id, today);
   const remodel = companies.find((x) => x.kind === "remodel");
   const sellable = templates.filter((t) => t.active);
 
@@ -42,11 +43,15 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 lg:grid-cols-[1fr_340px]">
       <div className="min-w-0 space-y-4">
         <div>
-          <Link href="/customers" className="text-sm text-brand hover:underline">
-            ← Customers
-          </Link>
+          <nav aria-label="Breadcrumb" className="text-sm text-gray-500">
+            <Link href="/customers" className="text-brand hover:underline">
+              Customers
+            </Link>
+            {" › "}
+            {c.name}
+          </nav>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">{c.name}</h1>
             {c.type === "commercial" && <Badge label="Business" tone="bg-gray-100 text-gray-700" />}
             {c.tags.map((t) => (
               <Badge key={t} label={t} tone="bg-gray-100 text-gray-700" />
@@ -206,6 +211,21 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
       </div>
 
       <aside className="min-w-0 space-y-4">
+        <section aria-label="Summary" className="card grid grid-cols-3 gap-3 p-4 text-sm lg:grid-cols-1">
+          <h2 className="col-span-3 font-semibold lg:col-span-1">Summary</h2>
+          <div>
+            <div className="text-xs text-gray-500">Customer since</div>
+            <div className="mt-0.5">{formatYmd(easternYmd(c.createdAt))}</div>
+          </div>
+          <div>
+            <div className="text-xs text-gray-500">Lifetime value</div>
+            <div className="mt-0.5 font-medium tabular-nums">{formatCents(money.paidCents, { cents: true })}</div>
+          </div>
+          <div>
+            <div className="text-xs text-gray-500">Outstanding balance</div>
+            <div className={`mt-0.5 font-medium tabular-nums ${money.owedCents > 0 ? "text-rose-700" : ""}`}>{formatCents(money.owedCents, { cents: true })}</div>
+          </div>
+        </section>
         <section className="card space-y-3 p-4 text-sm">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Details</h2>

@@ -6,6 +6,6 @@ import { requireUser } from "@/lib/session";
 export default async function Home() {
   const user = await requireUser();
   if (user.role === "tech") redirect("/my-day");
-  const { current } = await companyScope();
-  redirect(current.kind === "remodel" ? "/jobs" : "/pipeline");
+  await companyScope();
+  redirect("/home");
 }

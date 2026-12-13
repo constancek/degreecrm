@@ -17,6 +17,61 @@ import { JobPoList } from "@/components/ops/job-pos";
 import { listPurchaseOrders } from "@/lib/services/purchase-orders";
 import { NewPoButton } from "../remodel-parts";
 import { InvoiceButton, JobDurationForm, MilestoneInvoiceButton } from "./job-parts";
+import { JobProgress, type ProgressStep } from "@/components/ops/job-progress";
+
+const when = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d);
+const STATUS_TONE: Record<string, string> = { completed: "bg-green-100 text-green-800", paid: "bg-green-100 text-green-800", invoiced: "bg-blue-100 text-blue-800", in_progress: "bg-amber-100 text-amber-800", cancelled: "bg-gray-200 text-gray-700" };
+
+/** Schedule → On my way → Start → Finish → Invoice → Pay, from the job's visits and money. */
+function progressSteps(job: Awaited<ReturnType<typeof getJob>>, balance: number, canRun: boolean, canText: boolean): ProgressStep[] {
+  const live = job.visits.filter((v) => v.status !== "cancelled" && v.kind === "job");
+  const current = live.find((v) => ["scheduled", "en_route", "in_progress"].includes(v.status)) ?? live.at(-1);
+  const open = ["unscheduled", "scheduled", "in_progress"].includes(job.status);
+  const who = current?.tech?.name ?? "the tech";
+  const lastVisit = live.filter((v) => v.id !== current?.id && ["scheduled", "en_route", "in_progress"].includes(v.status)).length === 0;
+  const status = (st: "en_route" | "in_progress" | "done", title: string, body: string) => (canRun && current ? { kind: "status" as const, visitId: current.id, status: st, title, body, canText } : undefined);
+  const onJobMins = current?.startedAt && current.completedAt ? Math.round((current.completedAt.getTime() - current.startedAt.getTime()) / 60000) : null;
+  const lastPay = job.payments.filter((p) => p.status === "succeeded").at(-1);
+  return [
+    { key: "schedule", label: "Schedule", done: live.length > 0, at: current ? when(current.start) : undefined, note: live.length > 1 ? `${live.length} visits` : undefined, action: canRun && open ? { kind: "anchor", href: "#schedule" } : undefined },
+    {
+      key: "omw",
+      label: "On my way",
+      done: Boolean(current?.enRouteAt || current?.startedAt),
+      at: current?.enRouteAt ? when(current.enRouteAt) : undefined,
+      action: current?.status === "scheduled" && current.techId ? status("en_route", "On my way", `Marks ${who} on the way now and starts the travel clock.`) : undefined,
+    },
+    {
+      key: "start",
+      label: "Start",
+      done: Boolean(current?.startedAt),
+      at: current?.startedAt ? when(current.startedAt) : undefined,
+      action: current && ["scheduled", "en_route"].includes(current.status) && current.techId ? status("in_progress", "Start the job", `Marks ${who} on site and starts the on-the-job clock. The job moves to In progress.`) : undefined,
+    },
+    {
+      key: "finish",
+      label: "Finish",
+      done: current?.status === "done",
+      at: current?.completedAt ? when(current.completedAt) : undefined,
+      note: onJobMins !== null ? `on job: ${onJobMins < 60 ? `${onJobMins} min` : `${Math.floor(onJobMins / 60)} h ${onJobMins % 60} min`}` : undefined,
+      action: current?.status === "in_progress" ? status("done", "Finish the visit", lastVisit ? "Stops the on-the-job clock. This is the last open visit, so the job is marked complete and the final invoice is created in QuickBooks and emailed to the customer." : "Stops the on-the-job clock. The job stays open for its other visits.") : undefined,
+    },
+    {
+      key: "invoice",
+      label: "Invoice",
+      done: Boolean(job.quickbooksInvoiceId) || balance <= 0,
+      action: canRun && balance > 0 && !job.quickbooksInvoiceId && ["completed", "in_progress", "scheduled"].includes(job.status) ? { kind: "invoice", jobId: job.id } : undefined,
+    },
+    {
+      key: "pay",
+      label: "Pay",
+      done: balance <= 0,
+      at: balance <= 0 && lastPay ? when(lastPay.createdAt) : undefined,
+      note: balance > 0 ? `Due ${formatCents(balance, { cents: true })}` : "Paid",
+      action: canRun && balance > 0 ? { kind: "anchor", href: "#record-payment" } : undefined,
+    },
+  ];
+}
 
 /** Degree: a job from a signed estimate (visits, scope, QuickBooks money). */
 export async function ServiceJob({ user, id }: { user: StaffActor; id: string }) {
@@ -39,17 +94,26 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
     <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 md:grid-cols-[1fr_280px] lg:grid-cols-[1fr_340px]">
       <div className="space-y-4">
         <div>
-          <Link href={`/leads/${job.leadId}`} className="text-sm text-brand hover:underline">
-            ← {job.lead.customer.name}
-          </Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{job.title}</h1>
-          <p className="text-sm text-gray-500 capitalize">
-            {job.status.replace("_", " ")} · {address}
+          <nav aria-label="Breadcrumb" className="text-sm text-gray-500">
+            <Link href="/jobs" className="text-brand hover:underline">
+              Jobs
+            </Link>
+            {" › "}
+            <Link href={`/leads/${job.leadId}`} className="text-brand hover:underline">
+              {job.lead.customer.name}
+            </Link>
+          </nav>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">{job.title}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
+            <span className={`rounded px-2 py-0.5 text-xs font-medium capitalize ${STATUS_TONE[job.status] ?? "bg-gray-100 text-gray-700"}`}>{job.status.replace("_", " ")}</span>
+            {address}
             {job.lead.customer.phone ? ` · ${formatPhone(job.lead.customer.phone)}` : ""}
           </p>
         </div>
 
-        <section className="card p-4">
+        <JobProgress steps={progressSteps(job, balance, canRun, Boolean(job.lead.customer.phone) && !job.lead.customer.smsOptOut)} />
+
+        <section id="schedule" className="card scroll-mt-20 p-4">
           <h2 className="font-semibold">Visits</h2>
           <div className="mt-2">
             <VisitList
@@ -159,7 +223,7 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
           </section>
         )}
         {canRun && balance > 0 && (
-          <section className="card p-4">
+          <section id="record-payment" className="card scroll-mt-20 p-4">
             <h2 className="mb-2 text-sm font-semibold">Record a payment</h2>
             <RecordFinalPaymentForm jobId={job.id} defaultDollars={(balance / 100).toFixed(2)} />
           </section>

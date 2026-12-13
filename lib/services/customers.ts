@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { normalizeEmail, normalizePhone } from "@/lib/phone";
 import { isYmd } from "@/lib/ymd";
+import { invoiceSums } from "@/lib/invoice-labels";
 import type { Prisma } from "@/generated/prisma/client";
 import { ForbiddenError, NotFoundError, ValidationError, isOwner, runsService, type Actor } from "./actor";
 import { recordActivity } from "./activity";
@@ -77,6 +78,40 @@ export async function customerHistory(actor: Actor, id: string) {
     db.activity.findMany({ where: { customerId: id }, orderBy: { createdAt: "desc" }, take: 30, include: { user: { select: { name: true } } } }),
   ]);
   return { leads, jobs, activity };
+}
+
+/**
+ * Summary card on the customer page: everything received from them (job payments, invoice payments, plan bills) and
+ * what they owe today (finished Degree jobs with a balance, sent invoices, plan bills that are due), across the
+ * companies this person works in.
+ */
+export async function customerMoney(actor: Actor, id: string, today: string) {
+  await getCustomer(actor, id);
+  const companyIds = (await listCompanies(actor)).map((c) => c.id);
+  const [jobs, bills] = await Promise.all([
+    db.job.findMany({
+      where: { companyId: { in: companyIds }, status: { not: "cancelled" }, OR: [{ customerId: id }, { lead: { customerId: id } }] },
+      include: { payments: { where: { status: "succeeded" } }, invoices: { include: { items: true, payments: true } } },
+    }),
+    runsService(actor) ? db.planBill.findMany({ where: { plan: { customerId: id } } }) : Promise.resolve([]),
+  ]);
+  let paidCents = 0;
+  let owedCents = 0;
+  for (const j of jobs) {
+    const jobPaid = j.payments.reduce((s, p) => s + p.amountCents, 0);
+    paidCents += jobPaid;
+    if (j.leadId && ["completed", "invoiced"].includes(j.status)) owedCents += Math.max(0, j.totalCents - jobPaid);
+    for (const inv of j.invoices) {
+      const sums = invoiceSums(inv, today);
+      paidCents += sums.paidCents;
+      if (inv.status === "sent") owedCents += Math.max(0, sums.balanceCents);
+    }
+  }
+  for (const b of bills) {
+    if (b.paidOn) paidCents += b.amountCents;
+    else if (b.dueOn <= today) owedCents += b.amountCents;
+  }
+  return { paidCents, owedCents };
 }
 
 const contactFields = { phone: z.string().trim().max(40), email: z.string().trim().max(200) };

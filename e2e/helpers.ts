@@ -4,8 +4,20 @@ export async function login(page: Page, email = "owner@e2e.test") {
   await page.goto("/login");
   await page.getByLabel("Test login (E2E_AUTH)").fill(email);
   await page.getByRole("button", { name: "Sign in without Google" }).click();
-  // Owner lands on the pipeline, a tech on Today.
-  await expect(page.getByRole("heading", { name: /^(Pipeline|Today)$/ })).toBeVisible();
+  // The office lands on Home, a tech on Today. Office tests start from the pipeline, as they always have.
+  await expect(page.getByRole("heading", { level: 1, name: /^(Hi .+|Home|Today)$/ })).toBeVisible();
+  if (!(await page.getByRole("heading", { level: 1, name: "Today" }).isVisible())) {
+    await page.goto("/pipeline");
+    await expect(page.getByRole("heading", { level: 1, name: "Pipeline" })).toBeVisible();
+  }
+}
+
+/** Menu company switch: lands on that company's Home, then opens `path` (default its Jobs list). */
+export async function switchCompany(page: Page, shortName: string, path = "/jobs") {
+  await page.getByRole("button", { name: shortName, exact: true }).click();
+  await expect(page.getByRole("button", { name: shortName, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/\/home$/);
+  await page.goto(path);
 }
 
 import { createHash, randomBytes } from "node:crypto";

@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, switchCompany } from "./helpers";
 
 test("switch to Bulldog, add a job, fill in a purchase order, see it on the job", async ({ page }) => {
   await login(page);
-  await page.getByRole("button", { name: "Bulldog" }).click();
+  await switchCompany(page, "Bulldog");
   await expect(page.getByRole("heading", { name: "Jobs", exact: true })).toBeVisible();
   // Degree's screens are gone from the menu.
   await expect(page.getByRole("navigation").getByRole("link", { name: "Pipeline" })).toHaveCount(0);
@@ -52,9 +52,7 @@ test("switch to Bulldog, add a job, fill in a purchase order, see it on the job"
   await expect(page.getByRole("link", { name })).toBeVisible();
 
   // Back to Degree: its own list, none of Bulldog's POs.
-  await page.getByRole("button", { name: "Degree" }).click();
-  await expect(page.getByRole("heading", { name: "Pipeline" })).toBeVisible();
-  await page.goto("/purchase-orders?show=all");
+  await switchCompany(page, "Degree", "/purchase-orders?show=all");
   await expect(page.getByRole("link", { name })).toHaveCount(0);
 });
 

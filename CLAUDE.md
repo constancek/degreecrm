@@ -132,7 +132,8 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - The frame (components/shell/app-shell.tsx, used by app/(crm)/layout.tsx) is a left menu in the style of field-service
   apps: company switcher, blue "+ Create" menu, grouped links with icons, Settings + user at the bottom, "Search records"
   bar on top (app/(crm)/search). Menus and Create lists per company live in layout.tsx; only link to pages that exist.
-  Shrunk-to-icons is a cookie (components/shell/menu-cookie.ts). Phones get a slide-in drawer.
+  Shrunk-to-icons is a cookie (components/shell/menu-cookie.ts). Phones get a slide-in drawer. Office lands on /home
+  (lib/services/home.ts). e2e `login()` then opens /pipeline; use `switchCompany()` (e2e/helpers.ts) to change company.
 - The menu's company switcher stores the company in a cookie. Pages read it with `companyScope()` (lib/company-scope.ts);
   services take a `companyId` and check `requireCompany()` / `canWorkIn()`. Never trust the cookie for access.
 - `getCompany()` (services/company.ts) is Degree's customer-facing profile; the businesses are in services/companies.ts.

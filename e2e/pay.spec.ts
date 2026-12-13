@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, switchCompany } from "./helpers";
 
 const shots = process.env.SHOTS;
 
 test("log crew work and costs on a job, tick off a checklist, record the pay, download the 1099 totals", async ({ page }) => {
   await login(page);
-  await page.getByRole("button", { name: "Bulldog" }).click();
+  await switchCompany(page, "Bulldog");
   await expect(page.getByRole("heading", { name: "Jobs", exact: true })).toBeVisible();
   const stamp = Date.now();
 
