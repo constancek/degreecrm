@@ -125,6 +125,7 @@ export async function updateRemodelJob(actor: Actor, id: string, raw: RemodelJob
 export async function deleteRemodelJob(actor: Actor, id: string) {
   const job = await getRemodelJob(actor, id);
   if (!isOwner(actor)) throw new ForbiddenError("Only the owner can delete a job");
+  if (await db.workEntry.count({ where: { jobId: id } })) throw new ValidationError("This job has crew work logged, which pay records depend on. Set it to Cancelled instead.");
   await db.$transaction(async (tx) => {
     await tx.job.delete({ where: { id } });
     await recordActivity(tx, actor, { type: "job_deleted", customerId: job.customer.id, body: `Job ${job.number} ${job.title} deleted` });

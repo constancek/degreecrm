@@ -9,6 +9,10 @@ import { formatCents, percentOf } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { RecordFinalPaymentForm, ScheduleVisitForm, VisitList } from "@/components/ops/ops-forms";
+import { JobCostCard } from "@/components/ops/job-costs";
+import { ChecklistCard, ExpenseCard, WorkCard } from "@/components/ops/job-work";
+import { easternYmd } from "@/lib/services/dispatch";
+import { crewOptions, jobCosts, listChecklistTemplates, listTasks } from "@/lib/services/work";
 import { JobPoList } from "@/components/ops/job-pos";
 import { listPurchaseOrders } from "@/lib/services/purchase-orders";
 import { NewPoButton } from "../remodel-parts";
@@ -25,6 +29,10 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
   const option = job.proposal.options.find((o) => o.id === (job.proposal.signedOptionId ?? job.proposal.selectedOptionId));
   const address = formatAddress(job.lead.property);
   const isOwner = user.role === "owner";
+  const office = isOwner
+    ? await Promise.all([jobCosts(user, job.id), crewOptions(user, job.companyId), listTasks(user, job.id), listChecklistTemplates(user, job.companyId)]).then(([costs, crew, tasks, templates]) => ({ costs, crew, tasks, templates }))
+    : null;
+  const today = easternYmd(new Date());
   const pos = isOwner ? await listPurchaseOrders(user, { companyId: job.companyId, jobId: job.id, filter: "all" }) : [];
 
   return (
@@ -85,7 +93,10 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
             </Link>
           </section>
         )}
+        {office && <ChecklistCard jobId={job.id} tasks={office.tasks.map((t) => ({ id: t.id, title: t.title, dueOn: t.dueOn, done: Boolean(t.doneAt), doneByName: t.doneByName }))} templates={office.templates.map(({ id, name }) => ({ id, name }))} today={today} />}
         {isOwner && <JobPoList pos={pos} action={<NewPoButton jobId={job.id} />} />}
+        {office && <WorkCard jobId={job.id} work={office.costs.work} crew={office.crew} today={today} />}
+        {office && <ExpenseCard jobId={job.id} expenses={office.costs.expenses} today={today} />}
       </div>
 
       <aside className="space-y-4">
@@ -105,6 +116,7 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
             </a>
           )}
         </section>
+        {office && <JobCostCard costs={office.costs} priceLabel="Price before tax" />}
         {job.proposal.milestones.length > 0 && (
           <section className="card p-4 text-sm">
             <h2 className="font-semibold">Payment schedule</h2>

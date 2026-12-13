@@ -139,6 +139,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   (services/onboarding.ts, every call starts from `loadInvite`); the office side is services/crew.ts. SSN/EIN and bank numbers
   are encrypted; full numbers leave the server only through `revealTin` / `revealBank` (owner only, logged). Crew files live in
   the private blob store under crew/. Crew texts go from `Company.textFrom`, never from the other company's number. Not in MCP.
+- services/work.ts: work logs (`WorkEntry`), other job costs, checklists, crew payments, 1099 totals. A payment is a record,
+  not a transfer; its amount comes from the entries it claims. Paid work can't be deleted, nor a job that has work. Service
+  jobs are costed against the price before sales tax. 1099 threshold: `threshold1099Cents` (check it each January).
+- `scripts/release.sh` runs every check, then pushes the branch to main (production).
 - Role `office` exists in the schema but can't be assigned yet: most services still only know owner and tech.
 
 ## Commands

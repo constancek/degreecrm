@@ -48,6 +48,10 @@ model Company {
   jobs           Job[]
   purchaseOrders PurchaseOrder[]
   agreements     WorkerAgreement[]
+  workEntries    WorkEntry[]
+  crewPayments   CrewPayment[]
+  jobExpenses    JobExpense[]
+  checklists     ChecklistTemplate[]
 }
 
 /// Last number handed out per sequence ("job_bulldog", "po").
@@ -657,6 +661,9 @@ model Job {
   payments       Payment[]
   activities     Activity[]
   purchaseOrders PurchaseOrder[]
+  workEntries    WorkEntry[]
+  expenses       JobExpense[]
+  tasks          JobTask[]
 
   @@index([status])
   @@index([leadId])
@@ -1001,6 +1008,8 @@ model Worker {
   agreements WorkerAgreement[]
   documents  WorkerDocument[]
   log        WorkerLog[]
+  work       WorkEntry[]
+  payments   CrewPayment[]
 
   @@index([status])
   @@index([phone])
@@ -1129,4 +1138,122 @@ model WorkerLog {
   worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
 
   @@index([workerId, createdAt])
+}
+
+// ---- Work, crew pay, job costs, checklists ---------------------------------------------
+
+/// Work a crew member did on a job: days, hours, or an agreed price. Once it's on a payment it can't change.
+model WorkEntry {
+  id          String   @id @default(cuid())
+  companyId   String
+  jobId       String
+  workerId    String
+  /// YYYY-MM-DD
+  date        String
+  payType     PayType
+  /// Days or hours; 1 for a job price.
+  qty         Float
+  rateCents   Int
+  amountCents Int
+  note        String   @default("")
+  paymentId   String?
+  addedByName String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  job     Job          @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  worker  Worker       @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  payment CrewPayment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([jobId])
+  @@index([companyId, paymentId])
+  @@index([workerId, date])
+}
+
+/// A record that a crew member was paid (the money itself moves outside the app). Totals feed the 1099 list.
+model CrewPayment {
+  id          String       @id @default(cuid())
+  companyId   String
+  workerId    String
+  /// YYYY-MM-DD; its year is the 1099 year.
+  paidOn      String
+  method      PayoutMethod
+  amountCents Int
+  /// Check number, Zelle confirmation…
+  reference   String       @default("")
+  note        String       @default("")
+  addedByName String       @default("")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  company Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  worker  Worker      @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  entries WorkEntry[]
+
+  @@index([companyId, paidOn])
+  @@index([workerId])
+}
+
+enum ExpenseCategory {
+  materials
+  permit
+  dump
+  rental
+  fuel
+  subcontractor
+  other
+}
+
+/// Job costs that aren't on a purchase order or a work entry: receipts, permits, dumpsters.
+model JobExpense {
+  id          String          @id @default(cuid())
+  companyId   String
+  jobId       String
+  /// YYYY-MM-DD
+  date        String
+  category    ExpenseCategory
+  vendor      String          @default("")
+  note        String          @default("")
+  amountCents Int
+  addedByName String          @default("")
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  job     Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+}
+
+/// One line of a job's checklist.
+model JobTask {
+  id         String    @id @default(cuid())
+  jobId      String
+  title      String
+  /// YYYY-MM-DD
+  dueOn      String?
+  sortOrder  Int
+  doneAt     DateTime?
+  doneByName String    @default("")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, sortOrder])
+}
+
+/// A reusable checklist, e.g. "Bathroom remodel".
+model ChecklistTemplate {
+  id        String   @id @default(cuid())
+  companyId String
+  name      String
+  items     String[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([companyId])
 }

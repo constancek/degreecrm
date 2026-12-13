@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { useDialog } from "@/lib/client/use-dialog";
+import { Modal } from "@/lib/client/modal";
 import { ErrorText, useKeepForm } from "@/lib/client/use-keep-form";
 import { shrinkImage } from "@/lib/client/shrink-image";
 import { DOC_KINDS, DOC_LABEL, TRADES } from "@/lib/crew-labels";
@@ -154,18 +154,6 @@ function InviteFormInner({ companies, currentId, onReset }: { companies: Company
   );
 }
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  const ref = useDialog<HTMLDivElement>(onClose);
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4">
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="mx-auto my-6 w-full max-w-2xl rounded-lg bg-white p-4 shadow-xl">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 export function EditWorkerButton({ id, worker, companies }: { id: string; worker: WorkerFieldValues; companies: CompanyOption[] }) {
   const [open, setOpen] = useState(false);
   return (
@@ -181,7 +169,7 @@ export function EditWorkerButton({ id, worker, companies }: { id: string; worker
 function EditDialog({ id, worker, companies, onClose }: { id: string; worker: WorkerFieldValues; companies: CompanyOption[]; onClose: () => void }) {
   const { state, pending, onSubmit } = useKeepForm(updateWorkerAction.bind(null, id), onClose);
   return (
-    <Modal title={`Edit ${worker.firstName} ${worker.lastName}`} onClose={onClose}>
+    <Modal title={`Edit ${worker.firstName} ${worker.lastName}`} onClose={onClose} wide>
       <form onSubmit={onSubmit} className="mt-3 space-y-4">
         <WorkerFields worker={worker} companies={companies} />
         <ErrorText text={state?.error} />

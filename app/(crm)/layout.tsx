@@ -18,6 +18,7 @@ const NAV = {
     { href: "/jobs", label: "Jobs" },
     { href: "/purchase-orders", label: "Purchase orders" },
     { href: "/crew", label: "Crew" },
+    { href: "/pay", label: "Pay" },
     { href: "/my-day", label: "My day" },
     { href: "/pricebook", label: "Price book" },
     { href: "/settings", label: "Settings" },
@@ -26,6 +27,7 @@ const NAV = {
     { href: "/jobs", label: "Jobs" },
     { href: "/purchase-orders", label: "Purchase orders" },
     { href: "/crew", label: "Crew" },
+    { href: "/pay", label: "Pay" },
     { href: "/settings", label: "Settings" },
   ],
 };

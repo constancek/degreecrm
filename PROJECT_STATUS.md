@@ -17,12 +17,13 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 
 - Crew onboarding for both companies: private link, W-9, photo ID, agreement, pay details, review, files, PDFs.
   Bulldog's texting number has to be added in Settings; until then the office copies the link.
+- Job checklists + saved checklists, crew work logs, other costs, job costing (both companies), Pay page, 1099 totals.
 
 ## Next
 2. `office` role: decide per action in services, add to Settings -> Team.
 3. Copy the live Bulldog data (Doris, Anahita, Patel, POs, crew) with an import script. SSNs/bank numbers there use a
    different encryption key, so they must be decrypted and re-encrypted. Owner must approve before touching live data.
-4. Checklists, time tracking, job costing. Then invoices, contractor pay, equipment + service plans, reports.
+4. Bulldog invoices, customer record, equipment + service plans, reports, then the rest of gap-analysis.md.
 
 ## Open
 - npm audit still lists 7 high (transitive: prisma tooling, @vercel/blob -> zod); fixing needs breaking changes.
