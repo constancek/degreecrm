@@ -73,10 +73,10 @@ describe("invoices", () => {
   it("adds up a customer's lifetime value and what they owe", async () => {
     const { owner, job, id } = await setup();
     const customerId = job.customerId!;
-    expect(await customerMoney(owner, customerId, "2026-12-10")).toEqual({ paidCents: 0, owedCents: 0 }); // drafts aren't owed
+    expect(await customerMoney(owner, customerId, "2026-12-10")).toEqual({ paidCents: 0, owedCents: 0, unpaidInvoices: 0 }); // drafts aren't owed
     await markSent(owner, id);
     await recordInvoicePayment(owner, id, pay(100_000));
-    expect(await customerMoney(owner, customerId, "2026-12-10")).toEqual({ paidCents: 100_000, owedCents: 200_000 });
+    expect(await customerMoney(owner, customerId, "2026-12-10")).toEqual({ paidCents: 100_000, owedCents: 200_000, unpaidInvoices: 1 });
     const degreeOnly = await makeUser("office", "d@x.test", ["degree"]);
     await expect(customerMoney(degreeOnly, customerId, "2026-12-10")).rejects.toThrow();
   });
