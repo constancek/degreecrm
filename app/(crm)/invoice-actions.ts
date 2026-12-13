@@ -1,0 +1,77 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { dollars, message, type FormResult } from "@/lib/server/form";
+import { createInvoice, deleteDraftInvoice, deleteInvoicePayment, markSent, recordInvoicePayment, saveInvoice, saveInvoiceSettings, textInvoice, voidInvoice, type InvoiceInput, type InvoicePaymentInput } from "@/lib/services/invoices";
+import { requireOffice, type StaffActor } from "@/lib/session";
+
+async function run(id: string, fn: (user: StaffActor) => Promise<unknown>): Promise<{ error?: string; ok?: string }> {
+  const user = await requireOffice();
+  try {
+    await fn(user);
+  } catch (e) {
+    // A text can fail after the invoice was opened to the customer.
+    revalidatePath(`/invoices/${id}`);
+    return { error: message(e) };
+  }
+  revalidatePath(`/invoices/${id}`);
+  revalidatePath("/invoices");
+  revalidatePath("/jobs/[id]", "page");
+  return { ok: "Saved" };
+}
+
+export async function createInvoiceAction(jobId: string): Promise<FormResult> {
+  const user = await requireOffice();
+  let id: string;
+  try {
+    id = (await createInvoice(user, jobId)).id;
+  } catch (e) {
+    return { error: message(e) };
+  }
+  redirect(`/invoices/${id}`);
+}
+export async function saveInvoiceAction(id: string, input: InvoiceInput, version: number): Promise<{ error: string } | { version: number }> {
+  let saved = version;
+  const r = await run(id, async (u) => {
+    saved = (await saveInvoice(u, id, input, version)).version;
+  });
+  return r.error ? { error: r.error } : { version: saved };
+}
+export async function markSentAction(id: string) {
+  return run(id, (u) => markSent(u, id));
+}
+export async function textInvoiceAction(id: string) {
+  return run(id, (u) => textInvoice(u, id));
+}
+export async function voidInvoiceAction(id: string) {
+  return run(id, (u) => voidInvoice(u, id));
+}
+export async function deleteInvoiceAction(id: string): Promise<FormResult> {
+  const user = await requireOffice();
+  let jobId: string;
+  try {
+    jobId = (await deleteDraftInvoice(user, id)).jobId;
+  } catch (e) {
+    return { error: message(e) };
+  }
+  revalidatePath("/invoices");
+  redirect(`/jobs/${jobId}`);
+}
+export async function invoicePaymentAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const s = (k: string) => String(fd.get(k) ?? "");
+  return run(id, (u) => recordInvoicePayment(u, id, { amountCents: dollars(fd, "amount", "The amount"), paidOn: s("paidOn"), method: s("method") as InvoicePaymentInput["method"], reference: s("reference") }));
+}
+export async function deleteInvoicePaymentAction(id: string, paymentId: string) {
+  return run(id, (u) => deleteInvoicePayment(u, paymentId));
+}
+export async function saveInvoiceSettingsAction(companyId: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  try {
+    await saveInvoiceSettings(user, companyId, { payInstructions: String(fd.get("payInstructions") ?? ""), invoiceDueDays: Number(String(fd.get("invoiceDueDays") ?? "").trim() || "NaN") });
+  } catch (e) {
+    return { error: message(e) };
+  }
+  revalidatePath("/settings");
+  return { ok: "Saved" };
+}

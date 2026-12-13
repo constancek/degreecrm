@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JobCostCard } from "@/components/ops/job-costs";
+import { JobInvoices } from "@/components/ops/job-invoices";
 import { JobPoList, MissingMaterials } from "@/components/ops/job-pos";
 import { ChecklistCard, ExpenseCard, WorkCard } from "@/components/ops/job-work";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +10,7 @@ import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { NotFoundError } from "@/lib/services/actor";
+import { contractSummary, listInvoices } from "@/lib/services/invoices";
 import { listPurchaseOrders, summarizePos } from "@/lib/services/purchase-orders";
 import { getRemodelJob, jobActivity } from "@/lib/services/remodel-jobs";
 import { easternYmd } from "@/lib/services/dispatch";
@@ -22,13 +24,14 @@ export async function RemodelJob({ user, id }: { user: StaffActor; id: string })
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const [pos, log, costs, crew, tasks, templates] = await Promise.all([
+  const [pos, log, costs, crew, tasks, templates, invoices] = await Promise.all([
     listPurchaseOrders(user, { companyId: job.companyId, jobId: id, filter: "all" }),
     jobActivity(id),
     jobCosts(user, id),
     crewOptions(user, job.companyId),
     listTasks(user, id),
     listChecklistTemplates(user, job.companyId),
+    listInvoices(user, { companyId: job.companyId, jobId: id, filter: "all" }),
   ]);
   const today = easternYmd(new Date());
   const { committedCents, paidCents, unpaidCents, openItems } = summarizePos(pos);
@@ -102,6 +105,7 @@ export async function RemodelJob({ user, id }: { user: StaffActor; id: string })
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
           <ChecklistCard jobId={job.id} tasks={tasks.map((t) => ({ id: t.id, title: t.title, dueOn: t.dueOn, done: Boolean(t.doneAt), doneByName: t.doneByName }))} templates={templates.map(({ id, name }) => ({ id, name }))} today={today} />
+          <JobInvoices jobId={job.id} invoices={invoices} sums={contractSummary(job.totalCents, invoices)} />
           <JobPoList pos={pos} action={<NewPoButton jobId={job.id} />} />
           <MissingMaterials items={openItems} />
           <WorkCard jobId={job.id} work={costs.work} crew={crew} today={today} />

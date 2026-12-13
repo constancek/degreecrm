@@ -142,6 +142,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - services/work.ts: work logs (`WorkEntry`), other job costs, checklists, crew payments, 1099 totals. A payment is a record,
   not a transfer; its amount comes from the entries it claims. Paid work can't be deleted, nor a job that has work. Service
   jobs are costed against the price before sales tax. 1099 threshold: `threshold1099Cents` (check it each January).
+- services/invoices.ts: remodel invoices only (Degree bills through QuickBooks). Draft -> sent -> void; paid/overdue come from
+  `invoiceSums`. Customers open go.<host>/i/<token> once sent. Payments are typed in, nothing is charged; an invoice with
+  payments can't be edited or voided. Changes lock the row (`lock`).
 - `scripts/release.sh` runs every check, then pushes the branch to main (production).
 - Role `office` exists in the schema but can't be assigned yet: most services still only know owner and tech.
 

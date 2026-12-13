@@ -1,0 +1,122 @@
+// Remodel invoices: drafts, sending, payments, voiding, who can see what.
+
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { db } from "@/lib/db";
+import { createMockQuoClient, setQuoClient } from "@/lib/integrations/quo";
+import { invoiceSums } from "@/lib/invoice-labels";
+import { contractSummary, createInvoice, deleteDraftInvoice, deleteInvoicePayment, getInvoice, invoiceByToken, listInvoices, markSent, recordInvoicePayment, saveInvoice, textInvoice, voidInvoice, type InvoiceInput } from "@/lib/services/invoices";
+import { createRemodelJob, deleteRemodelJob } from "@/lib/services/remodel-jobs";
+import type { StaffActor } from "@/lib/session";
+import { makeUser, resetDb } from "./helpers";
+
+beforeEach(async () => {
+  await resetDb();
+  await db.company.update({ where: { id: "bulldog" }, data: { textFrom: "" } });
+});
+afterAll(async () => {
+  setQuoClient(null);
+  await db.company.update({ where: { id: "bulldog" }, data: { textFrom: "" } });
+  await db.$disconnect();
+});
+
+const body = (over: Partial<InvoiceInput> = {}): InvoiceInput => ({ title: "Maple kitchen", issuedOn: "2026-12-01", dueOn: "2026-12-08", taxCents: 0, notes: "", items: [{ description: "Deposit", qty: 1, unitCents: 300_000 }], ...over });
+const pay = (amountCents: number) => ({ amountCents, paidOn: "2026-12-02", method: "check", reference: "1042" });
+const newJob = (owner: StaffActor) =>
+  createRemodelJob(owner, "bulldog", { title: "Maple kitchen", customerName: "Pat Doe", customerPhone: "5135550142", customerEmail: "", street: "", city: "", state: "", zip: "", status: "in_progress", contractCents: 1_000_000, materialsBudgetCents: 0, startDate: "", endDate: "", notes: "" });
+async function setup(items = body()) {
+  const owner = await makeUser("owner", "o@x.test");
+  const job = await newJob(owner);
+  const inv = await createInvoice(owner, job.id);
+  await saveInvoice(owner, inv.id, items, inv.version);
+  return { owner, job, id: inv.id, number: inv.number, token: inv.token };
+}
+
+describe("invoiceSums", () => {
+  const inv = (over: object = {}) => ({ status: "sent" as const, dueOn: "2026-12-10", taxCents: 100, items: [{ qty: 1.5, unitCents: 1_000 }], payments: [] as { amountCents: number }[], ...over });
+  it("works out the state from payments and the due date", () => {
+    expect(invoiceSums(inv(), "2026-12-10")).toMatchObject({ totalCents: 1_600, balanceCents: 1_600, state: "sent" });
+    expect(invoiceSums(inv(), "2026-12-11").state).toBe("overdue");
+    expect(invoiceSums(inv({ payments: [{ amountCents: 600 }] }), "2026-12-10")).toMatchObject({ balanceCents: 1_000, state: "partial" });
+    expect(invoiceSums(inv({ payments: [{ amountCents: 1_600 }] }), "2027-01-01").state).toBe("paid");
+    expect(invoiceSums(inv({ status: "void" }), "2027-01-01")).toMatchObject({ balanceCents: 0, state: "void" });
+  });
+});
+
+describe("invoices", () => {
+  it("numbers them, keeps drafts private, and tracks the contract", async () => {
+    const { owner, job, id, number, token } = await setup();
+    expect(number).toBe("BRG-INV-1001");
+    expect(await invoiceByToken(token)).toBeNull();
+    const before = await listInvoices(owner, { companyId: "bulldog", jobId: job.id, filter: "all" });
+    expect(contractSummary(1_000_000, before)).toMatchObject({ billedCents: 0, toBillCents: 1_000_000 });
+    await markSent(owner, id);
+    expect((await invoiceByToken(token))?.number).toBe(number);
+    await recordInvoicePayment(owner, id, pay(100_000));
+    const after = await listInvoices(owner, { companyId: "bulldog", jobId: job.id, filter: "all" });
+    expect(contractSummary(1_000_000, after)).toEqual({ contractCents: 1_000_000, billedCents: 300_000, receivedCents: 100_000, owedCents: 200_000, toBillCents: 700_000 });
+    expect(await invoiceByToken("x".repeat(32))).toBeNull();
+  });
+
+  it("won't send an empty invoice or save over someone else's edit", async () => {
+    const { owner, id } = await setup(body({ items: [] }));
+    await expect(markSent(owner, id)).rejects.toThrow("Add at least one line");
+    await expect(saveInvoice(owner, id, body(), 1)).rejects.toThrow("Someone else changed this invoice");
+    await expect(saveInvoice(owner, id, body({ dueOn: "2026-11-01" }), 2)).rejects.toThrow("before the invoice date");
+    await expect(saveInvoice(owner, id, body({ items: [{ description: "", qty: 1, unitCents: 5 }] }), 2)).rejects.toThrow("no description");
+  });
+
+  it("never takes more than is owed, even for two payments at once", async () => {
+    const { owner, id } = await setup();
+    await expect(recordInvoicePayment(owner, id, pay(100))).rejects.toThrow("Send the invoice");
+    await markSent(owner, id);
+    await expect(recordInvoicePayment(owner, id, pay(300_001))).rejects.toThrow("Only $3,000 is owed");
+    const both = await Promise.allSettled([recordInvoicePayment(owner, id, pay(200_000)), recordInvoicePayment(owner, id, pay(200_000))]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect((await getInvoice(owner, id)).balanceCents).toBe(100_000);
+  });
+
+  it("locks once paid, voids only without payments, and protects the job", async () => {
+    const { owner, job, id, token } = await setup();
+    await markSent(owner, id);
+    const p = await recordInvoicePayment(owner, id, pay(300_000));
+    await expect(saveInvoice(owner, id, body(), 2)).rejects.toThrow("has payments");
+    await expect(voidInvoice(owner, id)).rejects.toThrow("Remove its payments");
+    await expect(deleteDraftInvoice(owner, id)).rejects.toThrow("Only drafts");
+    await expect(deleteRemodelJob(owner, job.id)).rejects.toThrow("invoices the customer was sent");
+    const office = await makeUser("office", "office@x.test", ["bulldog"]);
+    await expect(deleteInvoicePayment(office, p.id)).rejects.toThrow("Only the owner");
+    await deleteInvoicePayment(owner, p.id);
+    await voidInvoice(owner, id);
+    expect(await invoiceByToken(token)).toMatchObject({ state: "void", balanceCents: 0 });
+    await expect(recordInvoicePayment(owner, id, pay(1))).rejects.toThrow("void");
+  });
+
+  it("texts from Bulldog's own number, then reminds", async () => {
+    const quo = createMockQuoClient();
+    setQuoClient(quo);
+    const { owner, job, id, token } = await setup(body({ dueOn: "2099-01-05" }));
+    await expect(textInvoice(owner, id)).rejects.toThrow("no texting number");
+    expect(quo.sent).toHaveLength(0);
+    await db.company.update({ where: { id: "bulldog" }, data: { textFrom: "+15135550100" } });
+    await textInvoice(owner, id);
+    await textInvoice(owner, id);
+    expect(quo.sent.map((s) => s.to)).toEqual(["+15135550142", "+15135550142"]);
+    expect(quo.sent[0]!.content).toContain(`/i/${token}`);
+    expect(quo.sent[0]!.content).toContain("$3,000");
+    expect(quo.sent[1]!.content).toContain("a reminder");
+    await db.customer.update({ where: { id: job.customerId! }, data: { smsOptOut: true } });
+    await expect(textInvoice(owner, id)).rejects.toThrow("asked not to get texts");
+  });
+
+  it("hides them from people outside the company", async () => {
+    const { owner, job, id } = await setup();
+    const tech = await makeUser("tech", "t@x.test");
+    const degreeOffice = await makeUser("office", "d@x.test", ["degree"]);
+    for (const who of [tech, degreeOffice]) {
+      await expect(getInvoice(who, id)).rejects.toThrow("not found");
+      await expect(createInvoice(who, job.id)).rejects.toThrow("not found");
+      await expect(listInvoices(who, { companyId: "bulldog" })).rejects.toThrow("access");
+    }
+    expect(await listInvoices(owner, { companyId: "bulldog", filter: "draft" })).toHaveLength(1);
+  });
+});

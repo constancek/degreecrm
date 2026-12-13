@@ -45,6 +45,16 @@ export async function makePdf() {
       lines.forEach((l, i) => page.drawText(l, { x: M + 170, y: y - 10 - i * 14, size: 10, font }));
       y -= 14 * lines.length + 4;
     },
+    /** Text on the left, an amount lined up on the right. */
+    amount(label: string, value: string, opts: { bold?: boolean } = {}) {
+      const f = opts.bold ? bold : font;
+      const lines = wrap(clean(label), f, 10, W - 2 * M - 110);
+      ensure(14 * lines.length + 4);
+      lines.forEach((l, i) => page.drawText(l, { x: M, y: y - 10 - i * 14, size: 10, font: f }));
+      const v = clean(value);
+      page.drawText(v, { x: W - M - f.widthOfTextAtSize(v, 10), y: y - 10, size: 10, font: f });
+      y -= 14 * lines.length + 4;
+    },
     signature(name: string) {
       ensure(40);
       page.drawText(clean(name), { x: M, y: y - 22, size: 20, font: italic });

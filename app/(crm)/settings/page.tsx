@@ -18,6 +18,7 @@ import Link from "next/link";
 import { agreementOf } from "@/lib/services/crew";
 import { listCompanies } from "@/lib/services/companies";
 import { CrewSettings } from "./crew-settings";
+import { InvoiceSettings } from "./invoice-settings";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -136,6 +137,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           {crewCompanies.map((c) => (
             <CrewSettings key={c.id} companyId={c.id} name={c.name} legalName={c.legalName} phone={formatPhone(c.phone)} textFrom={formatPhone(c.textFrom)} agreementText={agreementOf(c)} version={c.agreementVersion} usesMainNumber={c.kind === "service"} />
           ))}
+          {crewCompanies
+            .filter((c) => c.kind === "remodel")
+            .map((c) => (
+              <InvoiceSettings key={c.id} companyId={c.id} name={c.name} payInstructions={c.payInstructions} dueDays={c.invoiceDueDays} />
+            ))}
           <TaxSettings rates={taxRates.map((r) => ({ state: r.state, county: r.county, rateBps: r.rateBps }))} />
         </>
       )}
