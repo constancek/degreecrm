@@ -57,4 +57,18 @@ describe("customer import", () => {
     expect((await importCustomers(owner, big)).add).toBe(5000);
     expect(await db.property.count()).toBe(5000);
   });
+  it("keeps a DripJobs export's lead source and the date the customer was added", async () => {
+    const owner = await makeUser("owner", "o@x.test");
+    const file = `First Name,Last Name,Email,Company Name,Phone,Address,Address 2,City,State,Zip Code,Lead Source,Created Date
+Test,Person,t@x.test,,(513) 555-0177,9 Sample Rd,,Fairfield,OH,45014,Thumbtack,09/17/2026
+Next,Year,,,(513) 555-0178,,,,,,,12/31/2999
+`;
+    await importCustomers(owner, file);
+    const a = await db.customer.findFirstOrThrow({ where: { phone: "+15135550177" }, include: { properties: true } });
+    expect(a.notes).toBe("Lead source: Thumbtack");
+    expect(a.createdAt.toISOString().slice(0, 10)).toBe("2026-09-17");
+    expect(a.properties[0]).toMatchObject({ street: "9 Sample Rd", city: "Fairfield", state: "OH", zip: "45014" });
+    const b = await db.customer.findFirstOrThrow({ where: { phone: "+15135550178" } });
+    expect(b.createdAt.getFullYear()).toBeLessThan(2999);
+  });
 });

@@ -24,11 +24,23 @@ const COLUMNS = {
   zip: ["zip", "zipcode", "postalcode", "addresszip", "addresspostalcode", "billingzip"],
   notes: ["notes", "note", "customernotes"],
   tags: ["tags", "customertags", "labels"],
+  source: ["leadsource", "source", "referralsource", "howdidyouhearaboutus"],
+  since: ["createddate", "datecreated", "createdat", "customersince", "created"],
 } as const;
 type Column = keyof typeof COLUMNS;
 
 type Address = { street: string; unit: string | null; city: string; state: string; zip: string | null };
-type NewCustomer = { name: string; phone: string | null; email: string | null; type: "residential" | "commercial"; notes: string | null; tags: string[]; addresses: Address[] };
+type NewCustomer = { name: string; phone: string | null; email: string | null; type: "residential" | "commercial"; notes: string | null; tags: string[]; addresses: Address[]; createdAt?: Date };
+
+/** "11/18/2026" or "2026-11-18" (as DripJobs, Housecall Pro and spreadsheets write them), only if in the past. */
+function pastDate(v: string): Date | undefined {
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(v);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+  const [y, m, d] = us ? [+us[3]!, +us[1]!, +us[2]!] : iso ? [+iso[1]!, +iso[2]!, +iso[3]!] : [];
+  if (!y || !m || !d) return undefined;
+  const date = new Date(Date.UTC(y, m - 1, d, 17)); // noon Eastern, so the day never shifts
+  return date.getUTCMonth() === m - 1 && date <= new Date() && y >= 1990 ? date : undefined;
+}
 export type ImportSummary = { add: number; addresses: number; existing: string[]; problems: string[]; sample: { name: string; phone: string | null; email: string | null; address: string }[] };
 
 async function plan(tx: Tx, text: string) {
@@ -61,7 +73,8 @@ async function plan(tx: Tx, text: string) {
     const phone = at.phone.map((i) => normalizePhone(r[i])).find(Boolean) ?? null;
     const email = normalizeEmail(rawEmail);
     // Kept in the notes, so nothing typed in the old system is lost.
-    const kept = [get("notes", 9_000), company && company !== name ? `Company: ${company}` : "", rawPhone && !phone ? `Phone in the imported file: ${rawPhone}` : "", rawEmail && !email ? `Email in the imported file: ${rawEmail}` : ""].filter(Boolean);
+    const source = get("source", 200);
+    const kept = [get("notes", 9_000), source ? `Lead source: ${source}` : "", company && company !== name ? `Company: ${company}` : "", rawPhone && !phone ? `Phone in the imported file: ${rawPhone}` : "", rawEmail && !email ? `Email in the imported file: ${rawEmail}` : ""].filter(Boolean);
     const street = get("street", 200);
     const address: Address | null = street ? { street, unit: get("unit", 50) || null, city: get("city", 100) || "Cincinnati", state: (/^[a-z]{2}$/i.test(get("state", 40)) ? get("state", 2) : "OH").toUpperCase(), zip: get("zip", 10) || null } : null;
 
@@ -79,7 +92,7 @@ async function plan(tx: Tx, text: string) {
     if (rawPhone && !phone) problems.push(`${line}: ${name}'s phone isn't a US number, kept in their notes`);
     if (rawEmail && !email) problems.push(`${line}: ${name}'s email doesn't look right, kept in their notes`);
     const tags = [...new Set(get("tags", 500).split(/[,;|]/).map((t) => t.trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
-    const customer: NewCustomer = { name, phone, email, type: company && !person ? "commercial" : "residential", notes: kept.join("\n") || null, tags, addresses: address ? [address] : [] };
+    const customer: NewCustomer = { name, phone, email, type: company && !person ? "commercial" : "residential", notes: kept.join("\n") || null, tags, addresses: address ? [address] : [], createdAt: pastDate(get("since", 40)) };
     for (const k of keys) seen.set(k, customer);
     add.push(customer);
   });
@@ -112,7 +125,7 @@ export async function importCustomers(actor: Actor, text: string) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('customer-import'))`;
       const p = await plan(tx, text);
       const rows = p.add.map((c) => ({ ...c, id: randomUUID() }));
-      await tx.customer.createMany({ data: rows.map(({ id, name, phone, email, type, notes, tags }) => ({ id, name, phone, email, type, notes, tags })) });
+      await tx.customer.createMany({ data: rows.map(({ id, name, phone, email, type, notes, tags, createdAt }) => ({ id, name, phone, email, type, notes, tags, ...(createdAt ? { createdAt } : {}) })) });
       await tx.property.createMany({ data: rows.flatMap((c) => c.addresses.map((a) => ({ ...a, customerId: c.id }))) });
       await tx.activity.createMany({ data: rows.map((c) => ({ type: "customer_created", customerId: c.id, body: "Imported from a spreadsheet", userId: actorUserId(actor) })) });
       return summary(p);
