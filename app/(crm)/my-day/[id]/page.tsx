@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { EquipmentList } from "@/components/ops/equipment";
+import { listEquipment } from "@/lib/services/customers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -43,6 +45,9 @@ export default async function AppointmentPage({ params }: PageProps<"/my-day/[id
     getCompany(),
   ]);
   const address = formatAddress(v.lead.property);
+  const equipment = v.lead.property
+    ? (await listEquipment(user, v.lead.property.id)).map(({ id, kind, make, model, serial, location, installedOn, lastServicedOn, warrantyUntil, notes, removed }) => ({ id, kind, make, model, serial, location, installedOn, lastServicedOn, warrantyUntil, notes, removed }))
+    : [];
   const canText = Boolean(v.lead.customer.phone) && !v.lead.customer.smsOptOut;
 
   return (
@@ -110,6 +115,15 @@ export default async function AppointmentPage({ params }: PageProps<"/my-day/[id
           </div>
         )}
       </section>
+
+      {v.lead.property && (
+        <section className="mt-8" aria-labelledby="equipment">
+          <h2 id="equipment" className="mb-2 text-lg font-semibold tracking-tight">
+            Equipment
+          </h2>
+          <EquipmentList propertyId={v.lead.property.id} today={easternYmd(new Date())} items={equipment} />
+        </section>
+      )}
 
       <Suspense fallback={<BriefSkeleton />}>
         <Brief actor={user} visitId={v.id} />

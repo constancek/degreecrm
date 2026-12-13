@@ -6,11 +6,11 @@ import { useDialog } from "@/lib/client/use-dialog";
 import { ErrorText, useKeepForm } from "@/lib/client/use-keep-form";
 import { RemodelJobFields, type JobFieldValues } from "./remodel-fields";
 
-export function NewJobForm({ companyId }: { companyId: string }) {
-  const { state, pending, onSubmit } = useKeepForm(createJobAction.bind(null, companyId));
+export function NewJobForm({ companyId, customerId, job }: { companyId: string; customerId?: string; job?: JobFieldValues }) {
+  const { state, pending, onSubmit } = useKeepForm(createJobAction.bind(null, companyId, customerId));
   return (
     <form onSubmit={onSubmit} className="card mt-4 space-y-4 p-4">
-      <RemodelJobFields />
+      <RemodelJobFields job={job} fixedCustomer={Boolean(customerId)} />
       <ErrorText text={state?.error} />
       <button className="btn-primary" disabled={pending}>
         {pending ? "Saving…" : "Create job"}

@@ -30,11 +30,11 @@ function jobInput(fd: FormData): RemodelJobInput {
   };
 }
 
-export async function createJobAction(companyId: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+export async function createJobAction(companyId: string, customerId: string | undefined, _prev: FormResult, fd: FormData): Promise<FormResult> {
   const user = await requireOffice();
   let id: string;
   try {
-    id = (await createRemodelJob(user, companyId, jobInput(fd))).id;
+    id = (await createRemodelJob(user, companyId, jobInput(fd), { customerId })).id;
   } catch (err) {
     return { error: message(err) };
   }

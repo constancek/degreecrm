@@ -36,6 +36,8 @@ async function main() {
     db.oAuthClient.deleteMany(),
     db.lead.deleteMany(),
     db.property.deleteMany(),
+    db.customerPlan.deleteMany(),
+    db.planTemplate.deleteMany(),
     db.customer.deleteMany(),
     db.user.deleteMany(),
   ]);

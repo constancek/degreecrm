@@ -140,23 +140,32 @@ model User {
 }
 
 model Customer {
-  id           String       @id @default(cuid())
-  name         String
-  email        String?
+  id                 String       @id @default(cuid())
+  name               String
+  email              String?
   /// E.164, e.g. +15135550123
-  phone        String?
-  type         CustomerType @default(residential)
-  quickbooksId String?
-  smsOptOut    Boolean      @default(false)
-  notes        String?
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  phone              String?
+  type               CustomerType @default(residential)
+  quickbooksId       String?
+  smsOptOut          Boolean      @default(false)
+  notes              String?
+  tags               String[]     @default([])
+  /// Where bills go when it isn't the job address.
+  billTo             String       @default("")
+  referredBy         String       @default("")
+  /// Staff can't start new leads or jobs for them while this is on.
+  doNotService       Boolean      @default(false)
+  doNotServiceReason String       @default("")
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
   properties Property[]
   leads      Lead[]
   activities Activity[]
   messages   Message[]
   jobs       Job[]
+  contacts   CustomerContact[]
+  plans      CustomerPlan[]
 
   @@index([phone])
   @@index([email])
@@ -183,9 +192,11 @@ model Property {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  leads    Lead[]
-  jobs     Job[]
+  customer  Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  leads     Lead[]
+  jobs      Job[]
+  equipment Equipment[]
+  plans     CustomerPlan[]
 
   @@index([customerId])
 }
@@ -218,6 +229,7 @@ model Lead {
   enrollments Enrollment[]
   messages    Message[]
   bookings    BookingRequest[]
+  planVisits  PlanVisit[]
 
   @@index([stage])
   @@index([assignedToId])
@@ -1346,4 +1358,134 @@ model InvoicePayment {
 
   @@index([invoiceId])
   @@index([paidOn])
+}
+
+/// More people at a customer: spouse, tenant, site manager, accounts payable.
+model CustomerContact {
+  id         String   @id @default(cuid())
+  customerId String
+  name       String
+  /// "Tenant", "Accounts payable"…
+  label      String   @default("")
+  phone      String?
+  email      String?
+  createdAt  DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+}
+
+/// A furnace, water heater, panel… at a property. Dates are YYYY-MM-DD.
+model Equipment {
+  id             String   @id @default(cuid())
+  propertyId     String
+  /// "Furnace", "Water heater"…
+  kind           String
+  make           String   @default("")
+  model          String   @default("")
+  serial         String   @default("")
+  /// "Basement", "Roof"…
+  location       String   @default("")
+  installedOn    String?
+  lastServicedOn String?
+  warrantyUntil  String?
+  notes          String   @default("")
+  /// Taken out or replaced.
+  removed        Boolean  @default(false)
+  addedByName    String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+}
+
+enum PlanBilling {
+  yearly
+  monthly
+}
+
+enum PlanStatus {
+  active
+  cancelled
+}
+
+/// A maintenance plan Degree sells, e.g. "Comfort Club, 2 tune-ups a year".
+model PlanTemplate {
+  id            String      @id @default(cuid())
+  name          String
+  description   String      @default("")
+  trade         Trade
+  /// Per year or per month, following `billing`.
+  priceCents    Int
+  billing       PlanBilling
+  visitsPerYear Int
+  active        Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  plans CustomerPlan[]
+}
+
+/// One customer's plan. Terms are 12 months; the price and visits are copied from the template when it starts.
+model CustomerPlan {
+  id            String      @id @default(cuid())
+  customerId    String
+  propertyId    String?
+  templateId    String?
+  name          String
+  trade         Trade
+  priceCents    Int
+  billing       PlanBilling
+  visitsPerYear Int
+  status        PlanStatus  @default(active)
+  /// First day of the current 12 months, and the day after its last.
+  startsOn      String
+  renewsOn      String
+  cancelledOn   String?
+  notes         String      @default("")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  customer Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  property Property?     @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  template PlanTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  visits   PlanVisit[]
+  bills    PlanBill[]
+
+  @@index([customerId])
+  @@index([status, renewsOn])
+}
+
+model PlanVisit {
+  id     String  @id @default(cuid())
+  planId String
+  dueOn  String
+  /// The lead it was booked through.
+  leadId String?
+  doneOn String?
+
+  plan CustomerPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  lead Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([planId])
+  @@index([doneOn, dueOn])
+}
+
+/// What's owed for a plan. Paying is recorded by hand; nothing is charged.
+model PlanBill {
+  id          String            @id @default(cuid())
+  planId      String
+  dueOn       String
+  amountCents Int
+  paidOn      String?
+  method      InvoicePayMethod?
+  reference   String            @default("")
+
+  plan CustomerPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId])
+  @@index([paidOn, dueOn])
 }

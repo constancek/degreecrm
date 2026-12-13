@@ -1,5 +1,5 @@
 // Invoice sums and labels. Safe to import from client components.
-import type { InvoicePayMethod, InvoiceStatus } from "@/generated/prisma/enums";
+import type { InvoicePayMethod, InvoiceStatus, PlanBilling } from "@/generated/prisma/enums";
 import { lineTotalCents } from "@/lib/money";
 
 export const PAY_METHOD_LABEL: Record<InvoicePayMethod, string> = {
@@ -37,3 +37,5 @@ export function invoiceSums(inv: Sums, today: string) {
     inv.status !== "sent" ? inv.status : balanceCents <= 0 ? "paid" : inv.dueOn < today ? "overdue" : paidCents > 0 ? "partial" : "sent";
   return { subtotalCents, totalCents, paidCents, balanceCents, state };
 }
+
+export const perBilling = (b: PlanBilling) => (b === "monthly" ? "a month" : "a year");

@@ -1,0 +1,300 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { EquipmentList } from "@/components/ops/equipment";
+import { CancelPlanButton, PlanPayButton, PlanVisitButtons, RenewPlanButton, StartPlanButton, UndoPlanPayment, UndoVisitDone } from "@/components/ops/plan-parts";
+import { ActionButton } from "@/components/ui/action-button";
+import { Badge } from "@/components/ui/badge";
+import { Field, FormDialog } from "@/components/ui/form-dialog";
+import { formatDateTime, formatYmd } from "@/lib/format";
+import { PAY_METHOD_LABEL, perBilling } from "@/lib/invoice-labels";
+import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
+import { formatCents } from "@/lib/money";
+import { formatAddress } from "@/lib/notifications/discord-embeds";
+import { formatPhone } from "@/lib/phone";
+import { NotFoundError, runsService } from "@/lib/services/actor";
+import { listCompanies } from "@/lib/services/companies";
+import { customerHistory, getCustomer } from "@/lib/services/customers";
+import { easternYmd } from "@/lib/services/dispatch";
+import { customerPlans, listPlanTemplates } from "@/lib/services/plans";
+import { requireOffice } from "@/lib/session";
+import { TRADES, stageInfo } from "@/lib/stages";
+import { addMonths } from "@/lib/ymd";
+import { addAddressAction, addContactAction, customerLeadAction, deleteContactAction, deleteCustomerAction, updateCustomerAction } from "../../customer-actions";
+import { CustomerFields } from "../customer-fields";
+
+export const metadata: Metadata = { title: "Customer" };
+
+export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
+  const user = await requireOffice();
+  const { id } = await params;
+  const c = await getCustomer(user, id).catch((e) => {
+    if (e instanceof NotFoundError) notFound();
+    throw e;
+  });
+  const service = runsService(user);
+  const [{ leads, jobs, activity }, plans, templates, companies] = await Promise.all([customerHistory(user, id), customerPlans(user, id), service ? listPlanTemplates(user) : [], listCompanies(user)]);
+  const today = easternYmd(new Date());
+  const remodel = companies.find((x) => x.kind === "remodel");
+  const sellable = templates.filter((t) => t.active);
+
+  return (
+    <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 lg:grid-cols-[1fr_340px]">
+      <div className="min-w-0 space-y-4">
+        <div>
+          <Link href="/customers" className="text-sm text-brand hover:underline">
+            ← Customers
+          </Link>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-semibold">{c.name}</h1>
+            {c.type === "commercial" && <Badge label="Business" tone="bg-gray-100 text-gray-700" />}
+            {c.tags.map((t) => (
+              <Badge key={t} label={t} tone="bg-gray-100 text-gray-700" />
+            ))}
+          </div>
+        </div>
+        {c.doNotService && (
+          <p role="status" className="rounded-md bg-rose-50 p-3 text-sm text-rose-900">
+            <strong>Do not service.</strong> {c.doNotServiceReason}
+          </p>
+        )}
+
+        <section className="card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">Work</h2>
+            <div className="flex flex-wrap gap-2">
+              {service && (
+                <FormDialog button="New lead" title={`New lead for ${c.name}`} submit="Create lead" action={customerLeadAction.bind(null, id)}>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label="What do they need" name="title" wide required maxLength={200} />
+                    <label>
+                      <span className="label">Trade</span>
+                      <select name="trade" className="input">
+                        {TRADES.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {c.properties.length > 0 && (
+                      <label>
+                        <span className="label">Address</span>
+                        <select name="propertyId" className="input">
+                          {c.properties.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.street}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                </FormDialog>
+              )}
+              {remodel && (
+                <Link href={`/jobs/new?customer=${id}`} className="btn-secondary">
+                  New {remodel.shortName} job
+                </Link>
+              )}
+            </div>
+          </div>
+          {leads.length + jobs.length === 0 ? (
+            <p className="mt-2 text-sm text-gray-600">Nothing yet.</p>
+          ) : (
+            <ul className="mt-2 divide-y text-sm">
+              {jobs.map((j) => (
+                <li key={j.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                  <Link href={`/jobs/${j.id}`} className="font-medium text-brand hover:underline">
+                    {j.title}
+                  </Link>
+                  <Badge label={JOB_STATUS_LABEL[j.status]} tone={JOB_STATUS_TONE[j.status]} />
+                  <span className="text-gray-500">{[`${j.company.shortName} job`, j.number].filter(Boolean).join(" ")}</span>
+                  <span className="ml-auto tabular-nums">{j.totalCents ? formatCents(j.totalCents) : ""}</span>
+                </li>
+              ))}
+              {leads.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                  <Link href={`/leads/${l.id}`} className="font-medium text-brand hover:underline">
+                    {l.title}
+                  </Link>
+                  <span className="text-gray-500">
+                    Lead, {stageInfo(l.stage).label.toLowerCase()}, {formatYmd(easternYmd(l.createdAt))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {c.properties.map((p) => (
+          <section key={p.id} className="card p-4">
+            <h2 className="font-semibold">{formatAddress(p)}</h2>
+            {p.notes && <p className="text-sm text-gray-600">Access: {p.notes}</p>}
+            <EquipmentList propertyId={p.id} today={today} items={p.equipment.map(({ id, kind, make, model, serial, location, installedOn, lastServicedOn, warrantyUntil, notes, removed }) => ({ id, kind, make, model, serial, location, installedOn, lastServicedOn, warrantyUntil, notes, removed }))} />
+          </section>
+        ))}
+        <FormDialog button="Add an address" title="Add an address" submit="Add address" action={addAddressAction.bind(null, id)}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Street" name="street" required maxLength={200} />
+            <Field label="Unit" name="unit" maxLength={50} />
+            <Field label="City" name="city" defaultValue="Cincinnati" maxLength={100} />
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="State" name="state" defaultValue="OH" maxLength={2} />
+              <Field label="ZIP" name="zip" inputMode="numeric" maxLength={10} />
+            </div>
+            <Field label="Access notes" name="notes" wide maxLength={2000} placeholder="Gate code, dog, where to park" />
+          </div>
+        </FormDialog>
+
+        {service && (
+          <section className="card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Service plans</h2>
+              {sellable.length > 0 && c.properties.length > 0 && !c.doNotService && (
+                <StartPlanButton customerId={id} today={today} templates={sellable.map((t) => ({ id: t.id, label: `${t.name}, ${formatCents(t.priceCents)} ${perBilling(t.billing)}` }))} properties={c.properties.map(({ id, street }) => ({ id, street }))} />
+              )}
+            </div>
+            {plans.length === 0 && <p className="mt-2 text-sm text-gray-600">{sellable.length === 0 ? "Set up a plan type on the Plans page first." : c.properties.length === 0 ? "Add an address first." : "No plan."}</p>}
+            {plans.map((p) => (
+              <div key={p.id} className="mt-3 border-t pt-3 text-sm">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-medium">{p.name}</span>
+                  <Badge label={p.status === "cancelled" ? "Cancelled" : p.renewsOn <= today ? "Ended" : "Active"} tone={p.status === "active" && p.renewsOn > today ? "bg-emerald-50 text-emerald-800" : "bg-gray-100 text-gray-600"} />
+                  <span className="text-gray-600">
+                    {formatCents(p.priceCents)} {perBilling(p.billing)}
+                    {p.property && `, ${p.property.street}`}, {p.status === "cancelled" ? `cancelled ${formatYmd(p.cancelledOn)}` : `good until ${formatYmd(p.renewsOn)}`}
+                  </span>
+                </div>
+                {p.notes && <p className="text-gray-600">{p.notes}</p>}
+                <div className="mt-2 grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <h3 className="text-gray-600">Visits</h3>
+                    <ul className="divide-y">
+                      {p.visits.map((v) => (
+                        <li key={v.id} className="flex flex-wrap justify-between gap-2 py-1.5">
+                          <span>{v.doneOn ? `Done ${formatYmd(v.doneOn)}` : `Due ${formatYmd(v.dueOn)}`}</span>
+                          {v.doneOn ? <UndoVisitDone id={v.id} /> : <PlanVisitButtons id={v.id} leadId={v.leadId} />}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h3 className="text-gray-600">Bills</h3>
+                    <ul className="divide-y">
+                      {p.bills.map((b) => (
+                        <li key={b.id} className="flex flex-wrap justify-between gap-2 py-1.5">
+                          <span className={!b.paidOn && b.dueOn < today ? "text-red-700" : ""}>
+                            {formatCents(b.amountCents)} {b.paidOn ? `paid ${formatYmd(b.paidOn)} (${b.method ? PAY_METHOD_LABEL[b.method] : ""})` : `due ${formatYmd(b.dueOn)}`}
+                          </span>
+                          {b.paidOn ? user.role === "owner" && <UndoPlanPayment billId={b.id} /> : <PlanPayButton billId={b.id} amount={formatCents(b.amountCents)} today={today} />}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                {p.status === "active" && (
+                  <div className="mt-3 flex flex-wrap items-center gap-4">
+                    {p.renewsOn <= addMonths(today, 2) && <RenewPlanButton id={p.id} until={formatYmd(addMonths(p.renewsOn, 12))} />}
+                    <CancelPlanButton id={p.id} name={p.name} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
+      </div>
+
+      <aside className="min-w-0 space-y-4">
+        <section className="card space-y-3 p-4 text-sm">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Details</h2>
+            <FormDialog button="Edit" title={`Edit ${c.name}`} wide action={updateCustomerAction.bind(null, id)}>
+              <CustomerFields c={{ name: c.name, phone: formatPhone(c.phone), email: c.email ?? "", type: c.type, notes: c.notes ?? "", tags: c.tags.join(", "), billTo: c.billTo, referredBy: c.referredBy, doNotService: c.doNotService, doNotServiceReason: c.doNotServiceReason }} />
+            </FormDialog>
+          </div>
+          <Reach phone={c.phone} email={c.email} />
+          {c.smsOptOut && <p className="text-gray-600">Asked not to get texts.</p>}
+          {c.billTo && (
+            <div>
+              <div className="text-gray-500">Bill to</div>
+              <div className="whitespace-pre-line">{c.billTo}</div>
+            </div>
+          )}
+          {c.referredBy && (
+            <div>
+              <div className="text-gray-500">Referred by</div>
+              {c.referredBy}
+            </div>
+          )}
+          {c.notes && <p className="break-words whitespace-pre-line">{c.notes}</p>}
+        </section>
+
+        <section className="card p-4 text-sm">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Other contacts</h2>
+            <FormDialog button="Add" title="Add a contact" submit="Add contact" action={addContactAction.bind(null, id)}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Name" name="name" required maxLength={200} />
+                <Field label="Who they are" name="label" maxLength={80} placeholder="Spouse, tenant, accounts payable" />
+                <Field label="Phone" name="phone" type="tel" />
+                <Field label="Email" name="email" type="email" />
+              </div>
+            </FormDialog>
+          </div>
+          <ul className="mt-1 divide-y">
+            {c.contacts.map((x) => (
+              <li key={x.id} className="flex items-start justify-between gap-2 py-2">
+                <div className="min-w-0">
+                  <span className="font-medium">{x.name}</span> <span className="text-gray-500">{x.label}</span>
+                  <Reach phone={x.phone} email={x.email} />
+                </div>
+                <ActionButton className="icon-btn" label={`Remove ${x.name}`} ask={`Remove ${x.name}?`} action={deleteContactAction.bind(null, x.id)}>
+                  ✕
+                </ActionButton>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {activity.length > 0 && (
+          <section className="card p-4 text-sm">
+            <h2 className="font-semibold">Activity</h2>
+            <ul className="mt-2 max-h-80 space-y-2 overflow-y-auto">
+              {activity.map((a) => (
+                <li key={a.id}>
+                  {a.body ?? a.type.replaceAll("_", " ")}
+                  <div className="text-xs text-gray-500">
+                    {a.user?.name ?? "System"} · {formatDateTime(a.createdAt)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {user.role === "owner" && leads.length + jobs.length + plans.length === 0 && (
+          <ActionButton className="text-sm text-gray-500 underline hover:text-red-700" ask={`Delete ${c.name}? This can't be undone.`} action={deleteCustomerAction.bind(null, id)}>
+            Delete customer
+          </ActionButton>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+function Reach({ phone, email }: { phone: string | null; email: string | null }) {
+  return (
+    <div>
+      {phone && (
+        <a href={`tel:${phone}`} className="block text-brand hover:underline">
+          {formatPhone(phone)}
+        </a>
+      )}
+      {email && (
+        <a href={`mailto:${email}`} className="block break-all text-brand hover:underline">
+          {email}
+        </a>
+      )}
+    </div>
+  );
+}

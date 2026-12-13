@@ -73,7 +73,11 @@ export async function RemodelJob({ user, id }: { user: StaffActor; id: string })
           </div>
         </div>
         <p className="text-sm text-gray-600">
-          {[job.number, c.name !== job.title && c.name, address].filter(Boolean).join(" · ")}
+          {job.number} ·{" "}
+          <Link href={`/customers/${c.id}`} className="underline">
+            {c.name}
+          </Link>
+          {address && ` · ${address}`}
           {c.phone && (
             <>
               {" · "}
@@ -83,6 +87,7 @@ export async function RemodelJob({ user, id }: { user: StaffActor; id: string })
             </>
           )}
         </p>
+        {c.doNotService && <p className="text-sm font-medium text-red-700">This customer is marked do not service{c.doNotServiceReason && `: ${c.doNotServiceReason}`}</p>}
         {(job.startDate || job.endDate) && (
           <p className="text-sm text-gray-600">
             {[job.startDate && `Starts ${formatYmd(job.startDate)}`, job.endDate && `target finish ${formatYmd(job.endDate)}`].filter(Boolean).join(", ")}

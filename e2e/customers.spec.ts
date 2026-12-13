@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+import { login } from "./helpers";
+
+const shots = process.env.SHOTS;
+
+test("a customer's record, equipment, a service plan and a Bulldog job", async ({ page }) => {
+  const stamp = Date.now();
+  const name = `Pat ${stamp}`;
+  await login(page);
+  const d = page.getByRole("dialog");
+
+  await page.goto("/plans");
+  await page.getByRole("button", { name: "New plan type" }).click();
+  await d.getByLabel("Plan name").fill(`Club ${stamp}`);
+  await d.getByLabel("Price ($)").fill("199");
+  await d.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(`Club ${stamp}`)).toBeVisible();
+
+  await page.getByRole("link", { name: "Customers", exact: true }).click();
+  await page.getByRole("button", { name: "Add customer" }).click();
+  await d.getByLabel("Name").fill(name);
+  await d.getByLabel("Mobile phone").fill(`937${String(stamp).slice(-7)}`.replace(/^937[01]/, "9375"));
+  await d.getByLabel("Tags, separated by commas").fill("Landlord");
+  await d.getByRole("button", { name: "Add customer" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+
+  await page.getByRole("button", { name: "Add an address" }).click();
+  await d.getByLabel("Street").fill("12 Oak St");
+  await d.getByRole("button", { name: "Add address" }).click();
+  await expect(page.getByRole("heading", { name: "12 Oak St, Cincinnati" })).toBeVisible();
+  await page.getByRole("button", { name: "Add equipment" }).click();
+  await d.getByLabel("What it is").fill("Furnace");
+  await d.getByLabel("Make").fill("Acme");
+  await d.getByLabel("Installed").fill("2019-05-01");
+  await d.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("installed May 1, 2019")).toBeVisible();
+
+  await page.getByRole("button", { name: "Start a plan" }).click();
+  await d.getByRole("combobox", { name: "Plan" }).selectOption({ label: `Club ${stamp}, $199 a year` });
+  await d.getByRole("button", { name: "Start plan" }).click();
+  await expect(page.getByText("Active", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Record payment" }).click();
+  await d.getByRole("button", { name: "Record payment" }).click();
+  await expect(page.getByText(/\$199 paid .*\(Check\)/)).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/customer.png`, fullPage: true });
+  await page.goto("/plans");
+  await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(1);
+  if (shots) await page.screenshot({ path: `${shots}/plans.png`, fullPage: true });
+  page.on("dialog", (x) => x.accept());
+  await page.getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: "Book it" }).click();
+  await expect(page.getByRole("heading", { name: `Club ${stamp} visit` })).toBeVisible();
+
+  await page.getByRole("link", { name, exact: true }).click();
+  await page.getByRole("link", { name: "New Bulldog job" }).click();
+  await page.getByLabel("Job name").fill(`Bath ${stamp}`);
+  await expect(page.getByLabel("Job address")).toHaveValue("12 Oak St");
+  await page.getByRole("button", { name: "Create job" }).click();
+  await expect(page.getByRole("heading", { name: `Bath ${stamp}` })).toBeVisible();
+  await page.getByRole("link", { name, exact: true }).click();
+  await expect(page.getByRole("link", { name: `Bath ${stamp}` })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of [page.url(), "/customers", "/plans"]) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
+  }
+});

@@ -16,6 +16,8 @@ const NAV = {
     { href: "/calendar", label: "Calendar" },
     { href: "/dispatch", label: "Dispatch" },
     { href: "/jobs", label: "Jobs" },
+    { href: "/customers", label: "Customers" },
+    { href: "/plans", label: "Plans" },
     { href: "/purchase-orders", label: "Purchase orders" },
     { href: "/crew", label: "Crew" },
     { href: "/pay", label: "Pay" },
@@ -25,6 +27,7 @@ const NAV = {
   ],
   remodel: [
     { href: "/jobs", label: "Jobs" },
+    { href: "/customers", label: "Customers" },
     { href: "/invoices", label: "Invoices" },
     { href: "/purchase-orders", label: "Purchase orders" },
     { href: "/crew", label: "Crew" },
@@ -48,7 +51,7 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="bg-brand text-white" style={scope ? { backgroundColor: scope.current.color } : undefined}>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:flex-nowrap sm:gap-x-6">
+        <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:gap-x-6 ${isTech ? "sm:flex-nowrap" : ""}`}>
           {scope && scope.companies.length > 1 ? (
             <CompanySwitcher companies={scope.companies.map(({ id, name, shortName }) => ({ id, name, shortName }))} currentId={scope.current.id} />
           ) : (
@@ -56,8 +59,8 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
               {scope?.current.name ?? "Degree of Comfort"}
             </Link>
           )}
-          {/* Phones: the menu gets its own row. */}
-          <nav className="order-last flex w-full min-w-0 gap-4 overflow-x-auto py-1 text-sm sm:order-none sm:w-auto sm:py-0 whitespace-nowrap text-white/80">
+          {/* The menu gets its own row on phones, and everywhere for the office, whose menu is long. */}
+          <nav className={`order-last flex w-full min-w-0 gap-4 overflow-x-auto py-1 text-sm whitespace-nowrap text-white/80 ${isTech ? "sm:order-none sm:w-auto sm:py-0" : "md:flex-wrap md:gap-x-5 md:gap-y-1"}`}>
             {nav.map((n) => (
               <Link key={n.href} href={n.href} className="hover:text-white">
                 {n.label}

@@ -1,0 +1,77 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { FormDialog } from "@/components/ui/form-dialog";
+import { companyScope } from "@/lib/company-scope";
+import { formatAddress } from "@/lib/notifications/discord-embeds";
+import { formatPhone } from "@/lib/phone";
+import { listCustomers } from "@/lib/services/customers";
+import { createCustomerAction } from "../customer-actions";
+import { CustomerFields } from "./customer-fields";
+
+export const metadata: Metadata = { title: "Customers" };
+
+export default async function CustomersPage({ searchParams }: PageProps<"/customers">) {
+  const { user, current } = await companyScope();
+  const sp = await searchParams;
+  const q = String(sp.q ?? "");
+  const tag = String(sp.tag ?? "");
+  const rows = await listCustomers(user, { companyKind: current.kind, companyId: current.id, q, tag });
+
+  return (
+    <div className="mx-auto w-full max-w-6xl p-4">
+      <div className="flex items-start justify-between gap-3">
+        <h1 className="text-lg font-semibold">Customers</h1>
+        <FormDialog button="Add customer" title="Add customer" submit="Add customer" className="btn-primary" wide action={createCustomerAction}>
+          <CustomerFields />
+        </FormDialog>
+      </div>
+      <form action="/customers" className="mt-3 flex max-w-md gap-2">
+        {tag && <input type="hidden" name="tag" value={tag} />}
+        <input name="q" type="search" defaultValue={q} className="input" aria-label="Search name, phone, email or address" placeholder="Search name, phone, email or address" />
+        <button className="btn-secondary">Search</button>
+      </form>
+      {tag && (
+        <p className="mt-2 text-sm">
+          Tagged “{tag}”.{" "}
+          <Link href="/customers" className="text-brand underline">
+            Show everyone
+          </Link>
+        </p>
+      )}
+      {rows.length === 0 ? (
+        <p className="card mt-4 p-6 text-sm text-gray-600">{q || tag ? "No customers match." : "No customers yet. They're added with their first lead or job."}</p>
+      ) : (
+        <ul className="card mt-4 divide-y text-sm">
+          {rows.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+              <div className="min-w-0 flex-1 basis-56">
+                <Link href={`/customers/${c.id}`} className="font-medium text-brand hover:underline">
+                  {c.name}
+                </Link>
+                <div className="text-gray-500">
+                  {formatAddress(c.properties[0] ?? null)}
+                  {c._count.properties > 1 && ` and ${c._count.properties - 1} more`}
+                </div>
+              </div>
+              <span className="flex flex-wrap gap-1">
+                {c.doNotService && <Badge label="Do not service" tone="bg-rose-50 text-rose-800" />}
+                {c.tags.map((t) => (
+                  <Link key={t} href={`/customers?tag=${encodeURIComponent(t)}`}>
+                    <Badge label={t} tone="bg-gray-100 text-gray-700" />
+                  </Link>
+                ))}
+              </span>
+              {c.phone && (
+                <a href={`tel:${c.phone}`} className="whitespace-nowrap underline">
+                  {formatPhone(c.phone)}
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length === 300 && <p className="mt-2 text-sm text-gray-600">Showing the first 300. Search to find someone else.</p>}
+    </div>
+  );
+}

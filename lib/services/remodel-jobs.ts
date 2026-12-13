@@ -9,6 +9,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { nextNumber, requireCompany } from "./companies";
+import { checkServiceable, getCustomer } from "./customers";
 import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
 import { poTotalCents } from "./purchase-orders";
 
@@ -67,16 +68,19 @@ async function remodelCompany(actor: Actor, companyId: string) {
   return company;
 }
 
-export async function createRemodelJob(actor: Actor, companyId: string, raw: RemodelJobInput) {
+export async function createRemodelJob(actor: Actor, companyId: string, raw: RemodelJobInput, opts: { customerId?: string } = {}) {
   const input = remodelJobInput.parse(raw);
   const company = await remodelCompany(actor, companyId);
   return db.$transaction(async (tx) => {
-    const customer = await findOrCreateCustomer(tx, actor, {
-      name: input.customerName || input.title,
-      phone: input.customerPhone || undefined,
-      email: input.customerEmail || undefined,
-      type: "residential",
-    });
+    const customer = opts.customerId
+      ? await getCustomer(actor, opts.customerId)
+      : await findOrCreateCustomer(tx, actor, {
+          name: input.customerName || input.title,
+          phone: input.customerPhone || undefined,
+          email: input.customerEmail || undefined,
+          type: "residential",
+        });
+    await checkServiceable(actor, customer.id);
     const property = await propertyFor(tx, customer.id, input);
     const number = `${company.jobPrefix}-${await nextNumber(tx, `job_${company.id}`)}`;
     const job = await tx.job.create({

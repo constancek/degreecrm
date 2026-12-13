@@ -17,7 +17,7 @@ import {
 } from "./schemas";
 
 const leadSummaryInclude = {
-  customer: { select: { id: true, name: true, phone: true, email: true, type: true } },
+  customer: { select: { id: true, name: true, phone: true, email: true, type: true, doNotService: true, doNotServiceReason: true } },
   property: { select: { id: true, street: true, unit: true, city: true, state: true, zip: true } },
   assignedTo: { select: { id: true, name: true } },
   bookings: { where: { status: "pending" }, select: { date: true, window: true }, take: 1 },
@@ -132,6 +132,8 @@ export async function createLead(actor: Actor, raw: CreateLeadInput) {
     } else {
       customerId = (await findOrCreateCustomer(tx, actor, input.customer!)).id;
     }
+    const { checkServiceable } = await import("./customers");
+    await checkServiceable(actor, customerId);
 
     let propertyId = input.propertyId ?? null;
     if (propertyId) {

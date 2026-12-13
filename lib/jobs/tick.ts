@@ -8,6 +8,7 @@ import { pollCalendars, syncPendingVisits } from "@/lib/services/visits";
 import { pollInvoices, requestReviews } from "@/lib/services/jobs";
 import { refreshTokens } from "@/lib/services/quickbooks-auth";
 import { pollDepositInvoices, pollServiceFeeInvoices } from "@/lib/services/payments";
+import { closePlanVisits } from "@/lib/services/plans";
 import { retrySignedCopies } from "@/lib/services/signing";
 
 const HOUR = 3_600_000;
@@ -75,6 +76,7 @@ export async function runTick(now = new Date()) {
     serviceFees: await step("serviceFees", () => (now.getUTCMinutes() % 10 === 5 ? pollServiceFeeInvoices() : Promise.resolve(0))),
     depositInvoices: await step("depositInvoices", () => (now.getUTCMinutes() % 10 === 2 ? pollDepositInvoices() : Promise.resolve(0))),
     reviews: await step("reviews", () => requestReviews(now)),
+    planVisits: await step("planVisits", () => closePlanVisits()),
     signedCopies: await step("signedCopies", () => retrySignedCopies()),
     quickbooks: await step("quickbooks", () => keepQuickBooksAlive(now)),
     outbox: await step("outbox", () => processOutbox(50)),

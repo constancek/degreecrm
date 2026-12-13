@@ -20,18 +20,25 @@ export type JobFieldValues = {
 
 const dollars = (c?: number) => (c ? (c / 100).toFixed(2) : "");
 
-/** Shared by New job and Edit job. */
-export function RemodelJobFields({ job }: { job?: JobFieldValues }) {
+/** Shared by New job and Edit job. `fixedCustomer`: the job is for a customer already on file, whose details are edited on their page. */
+export function RemodelJobFields({ job, fixedCustomer }: { job?: JobFieldValues; fixedCustomer?: boolean }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="sm:col-span-2">
         <span className="label">Job name</span>
         <input name="title" defaultValue={job?.title} className="input" placeholder="e.g. Maple St kitchen" required maxLength={200} />
       </label>
-      <label>
-        <span className="label">Customer</span>
-        <input name="customerName" defaultValue={job?.customerName} className="input" placeholder={job ? undefined : "Same as the job name if blank"} />
-      </label>
+      {fixedCustomer ? (
+        <div className="text-sm">
+          <span className="label">Customer</span>
+          <p className="py-2">{job?.customerName}</p>
+        </div>
+      ) : (
+        <label>
+          <span className="label">Customer</span>
+          <input name="customerName" defaultValue={job?.customerName} className="input" placeholder={job ? undefined : "Same as the job name if blank"} />
+        </label>
+      )}
       <label>
         <span className="label">Status</span>
         <select name="status" defaultValue={job?.status ?? "scheduled"} className="input">
@@ -42,14 +49,18 @@ export function RemodelJobFields({ job }: { job?: JobFieldValues }) {
           ))}
         </select>
       </label>
-      <label>
-        <span className="label">Customer phone</span>
-        <input name="customerPhone" type="tel" defaultValue={job?.customerPhone} className="input" />
-      </label>
-      <label>
-        <span className="label">Customer email</span>
-        <input name="customerEmail" type="email" defaultValue={job?.customerEmail} className="input" />
-      </label>
+      {!fixedCustomer && (
+        <>
+          <label>
+            <span className="label">Customer phone</span>
+            <input name="customerPhone" type="tel" defaultValue={job?.customerPhone} className="input" />
+          </label>
+          <label>
+            <span className="label">Customer email</span>
+            <input name="customerEmail" type="email" defaultValue={job?.customerEmail} className="input" />
+          </label>
+        </>
+      )}
       <label className="sm:col-span-2">
         <span className="label">Job address</span>
         <input name="street" defaultValue={job?.street} className="input" placeholder="Street" />

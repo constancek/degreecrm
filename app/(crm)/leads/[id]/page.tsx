@@ -57,7 +57,16 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         <section className="card grid gap-4 p-4 sm:grid-cols-2">
           <div>
             <h2 className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Customer</h2>
-            <p className="mt-1 font-medium">{lead.customer.name}</p>
+            <p className="mt-1 font-medium">
+              {user.role === "tech" ? (
+                lead.customer.name
+              ) : (
+                <Link href={`/customers/${lead.customerId}`} className="text-brand hover:underline">
+                  {lead.customer.name}
+                </Link>
+              )}
+            </p>
+            {lead.customer.doNotService && <p className="text-sm font-medium text-red-700">Do not service{lead.customer.doNotServiceReason && `: ${lead.customer.doNotServiceReason}`}</p>}
             <p className="text-sm text-gray-600 capitalize">{lead.customer.type}</p>
             {lead.customer.phone && (
               <a href={`tel:${lead.customer.phone}`} className="block text-sm text-brand hover:underline">
