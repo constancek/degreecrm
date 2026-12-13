@@ -1,0 +1,22 @@
+// Settings sections, in menu order. Plain module so server and client code can share it.
+export const SETTINGS_SECTIONS = [
+  { key: "company", label: "Company", owner: true },
+  { key: "team", label: "Team and logins", owner: true },
+  { key: "crew", label: "Crew paperwork", owner: true },
+  { key: "invoices", label: "Invoices", owner: true },
+  { key: "taxes", label: "Sales tax", owner: true },
+  { key: "terms", label: "Terms and conditions", owner: true },
+  { key: "texts", label: "Automatic texts", owner: true, href: "/settings/texts" },
+  { key: "notifications", label: "Discord alerts", owner: true },
+  { key: "connections", label: "Connections", owner: false },
+] as const;
+
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]["key"];
+
+export function sectionsFor(isOwner: boolean) {
+  return SETTINGS_SECTIONS.filter((s) => isOwner || !s.owner);
+}
+
+export function sectionHref(s: (typeof SETTINGS_SECTIONS)[number]) {
+  return "href" in s ? s.href : `/settings?section=${s.key}`;
+}

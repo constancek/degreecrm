@@ -4,7 +4,7 @@ import { appUrl } from "@/lib/env";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const back = (q: string) => Response.redirect(`${appUrl()}/settings?quickbooks=${q}#integrations`, 303);
+  const back = (q: string) => Response.redirect(`${appUrl()}/settings?section=connections&quickbooks=${q}#integrations`, 303);
   const user = await getCurrentUser();
   if (!user || user.role !== "owner") return back("forbidden");
   if (url.searchParams.get("error")) return back("cancelled");

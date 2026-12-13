@@ -70,6 +70,23 @@ test("left menu, Create menu and Search records", async ({ page }) => {
   await expect(page).toHaveURL(/\/calendar/);
 });
 
+test("settings has its own left menu and opens one section at a time", async ({ page }) => {
+  await login(page);
+  await page.goto("/settings");
+  const nav = page.getByRole("navigation", { name: "Settings sections" });
+  await expect(nav.getByRole("link", { name: "Company" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "Save company details" })).toBeVisible();
+  await nav.getByRole("link", { name: "Sales tax" }).click();
+  await expect(page.getByRole("heading", { name: "Sales tax rates" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save company details" })).toHaveCount(0);
+  await nav.getByRole("link", { name: "Connections" }).click();
+  await expect(page.getByRole("heading", { name: "Connect Claude" })).toBeVisible();
+  await nav.getByRole("link", { name: "Automatic texts" }).click();
+  await expect(page.getByRole("heading", { name: "Automatic texts" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Automatic texts" })).toHaveAttribute("aria-current", "page");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/settings.png`, fullPage: true });
+});
+
 test("techs only see Today and Calendar, and no search or Create", async ({ page }) => {
   await login(page, "tech1@example.com");
   const menu = page.getByRole("navigation", { name: "Main" });

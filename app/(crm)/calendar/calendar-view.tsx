@@ -244,7 +244,7 @@ export function CalendarView(props: {
             {props.myCalendar.connected ? (
               <span className="text-emerald-700">Connected{props.myCalendar.email ? ` · ${props.myCalendar.email}` : ""}</span>
             ) : (
-              <Link href="/settings" className="text-amber-700 underline">
+              <Link href="/settings?section=connections" className="text-amber-700 underline">
                 Not connected – connect in Settings
               </Link>
             )}

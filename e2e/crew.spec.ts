@@ -112,7 +112,7 @@ test("add a crew member, they fill in their paperwork on a phone, the office app
 
 test("crew settings: new agreement wording makes a new version", async ({ page }) => {
   await login(page);
-  await page.goto("/settings");
+  await page.goto("/settings?section=crew");
   const section = page.locator("section", { hasText: "Degree of Comfort: crew paperwork" });
   await section.getByText("Degree of Comfort: crew paperwork").click();
   const box = section.getByRole("textbox", { name: /Contractor agreement/ });

@@ -4,7 +4,7 @@ import { appUrl } from "@/lib/env";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const back = (q: string) => Response.redirect(`${appUrl()}/settings?calendar=${q}#calendar`, 303);
+  const back = (q: string) => Response.redirect(`${appUrl()}/settings?section=connections&calendar=${q}#calendar`, 303);
   const user = await getCurrentUser();
   const stateUser = calendarStateUser(url.searchParams.get("state"));
   if (!user || !stateUser || stateUser !== user.id) return back("invalid");

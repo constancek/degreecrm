@@ -9,7 +9,7 @@ test("owner sets up company + price book, drafts with Claude, prices, sends; cus
   await login(page);
 
   // Company details
-  await page.goto("/settings");
+  await page.goto("/settings?section=company");
   await page.getByLabel("Phone number").fill("513-555-0100");
   await page.getByLabel("Support email").fill("hello@cincydegreeofcomfort.com");
   await page.getByRole("button", { name: "Save company details" }).click();

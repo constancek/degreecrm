@@ -39,6 +39,8 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Customer page tabs: Profile / Jobs and leads / Service plans (Degree) / Activity (?tab=).
 - Degree jobs list: table with status filters (Open, Unscheduled, Scheduled, In progress, Finished not paid, Paid, All),
   search, next visit, tech, total and still owed. Bulldog's list already had this.
+- Settings: its own left menu (?section=company|team|crew|invoices|taxes|terms|notifications|connections, plus
+  /settings/texts); one section per page. Non-owners see only Connections.
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).

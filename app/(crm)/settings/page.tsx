@@ -14,7 +14,6 @@ import { listTaxRates } from "@/lib/services/tax";
 import { CompanySettings, TaxSettings, TermsSettings } from "./owner-settings";
 import { CalendarPanel, IntegrationsPanel } from "./integrations";
 import { connectionStatus, getIncomeAccountSetting, getQuickBooksClient } from "@/lib/services/quickbooks-auth";
-import Link from "next/link";
 import { agreementOf } from "@/lib/services/crew";
 import { listCompanies } from "@/lib/services/companies";
 import { TeamSettings } from "./team-settings";
@@ -22,8 +21,6 @@ import { CrewSettings } from "./crew-settings";
 import { InvoiceSettings } from "./invoice-settings";
 
 export const metadata: Metadata = { title: "Settings" };
-
-const isOwnerUser = (u: { role: string }) => u.role === "owner";
 
 const NOTICES: Record<string, string> = {
   connected: "Connected.",
@@ -33,33 +30,15 @@ const NOTICES: Record<string, string> = {
   forbidden: "Only the owner can connect QuickBooks.",
 };
 
+import { sectionsFor, type SettingsSection } from "./sections";
+
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const user = await requireUser();
   const sp = await searchParams;
-  const me = await db.user.findUniqueOrThrow({ where: { id: user.id } });
-  const qbo = await connectionStatus();
-  const incomeAccount = await getIncomeAccountSetting();
-  const incomeAccounts =
-    isOwnerUser(user) && qbo.connected
-      ? await getQuickBooksClient()
-          .then((c) => c?.listIncomeAccounts() ?? null)
-          .catch(() => null)
-      : null;
   const isOwner = user.role === "owner";
-  const [staff, discordStages, connections, company, terms, taxRates] = await Promise.all([
-    isOwner ? listTeam(user) : Promise.resolve([]),
-    getDiscordStages(),
-    db.oAuthToken.findMany({
-      where: { userId: user.id, revokedAt: null, refreshExpiresAt: { gt: new Date() } },
-      include: { client: true },
-      orderBy: { createdAt: "desc" },
-    }),
-    getCompany(),
-    currentTerms(),
-    isOwner ? listTaxRates() : Promise.resolve([]),
-  ]);
-
-  const crewCompanies = isOwner ? await listCompanies(user) : [];
+  const allowed = sectionsFor(isOwner).filter((s) => !("href" in s));
+  const fromLinks = sp.calendar || sp.quickbooks ? "connections" : null;
+  const section: SettingsSection = allowed.find((s) => s.key === sp.section)?.key ?? fromLinks ?? allowed[0]!.key;
 
   async function disconnect(formData: FormData) {
     "use server";
@@ -78,13 +57,105 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     revalidatePath("/settings");
   }
 
+  if (section === "company") {
+    const company = await getCompany();
+    return <CompanySettings company={company} phoneDisplay={formatPhone(company.phone)} alertPhoneDisplay={formatPhone(company.ownerAlertPhone)} />;
+  }
+
+  if (section === "terms") {
+    const terms = await currentTerms();
+    return <TermsSettings version={terms?.version ?? null} body={terms?.body ?? PLACEHOLDER_TERMS} keyTerms={terms?.keyTerms ?? PLACEHOLDER_KEY_TERMS} />;
+  }
+
+  if (section === "taxes") {
+    const taxRates = await listTaxRates();
+    return <TaxSettings rates={taxRates.map((r) => ({ state: r.state, county: r.county, rateBps: r.rateBps }))} />;
+  }
+
+  if (section === "crew") {
+    const companies = await listCompanies(user);
+    return (
+      <div className="space-y-4">
+        {companies.map((c) => (
+          <CrewSettings key={c.id} companyId={c.id} name={c.name} legalName={c.legalName} phone={formatPhone(c.phone)} textFrom={formatPhone(c.textFrom)} agreementText={agreementOf(c)} version={c.agreementVersion} usesMainNumber={c.kind === "service"} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "invoices") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-gray-600">Degree of Comfort invoices come from QuickBooks; these settings are for Bulldog&apos;s own invoices.</p>
+        {companies.map((c) => (
+          <InvoiceSettings key={c.id} companyId={c.id} name={c.name} payInstructions={c.payInstructions} dueDays={c.invoiceDueDays} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "team") {
+    const [staff, companies] = await Promise.all([listTeam(user), listCompanies(user)]);
+    return (
+      <TeamSettings
+        companies={companies.map(({ id, shortName }) => ({ id, name: shortName }))}
+        people={staff.map((s) => ({
+          id: s.id,
+          name: s.name,
+          email: s.email,
+          role: s.role,
+          companyIds: s.companyIds,
+          active: s.active,
+          detail: [s.googleRefreshToken && "calendar connected", s.lastLoginAt ? `last signed in ${formatDateTime(s.lastLoginAt)}` : "never signed in"].filter(Boolean).join(", "),
+        }))}
+      />
+    );
+  }
+
+  if (section === "notifications") {
+    const discordStages = await getDiscordStages();
+    return (
+      <section className="card p-4">
+        <h2 className="font-semibold">Discord: #degree-service-call</h2>
+        <p className="mt-1 text-sm text-gray-600">Post to the channel when a lead enters these stages.</p>
+        <form action={saveDiscord} className="mt-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {STAGES.map((s) => (
+              <label key={s.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="stage" value={s.id} defaultChecked={discordStages.has(s.id)} />
+                {s.label}
+              </label>
+            ))}
+          </div>
+          <button className="btn-secondary mt-3">Save</button>
+        </form>
+      </section>
+    );
+  }
+
+  // Connections: everyone's own calendar and Claude; the owner also sees QuickBooks and the service checks.
+  const [me, connections] = await Promise.all([
+    db.user.findUniqueOrThrow({ where: { id: user.id } }),
+    db.oAuthToken.findMany({
+      where: { userId: user.id, revokedAt: null, refreshExpiresAt: { gt: new Date() } },
+      include: { client: true },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+  const qbo = isOwner ? await connectionStatus() : null;
+  const incomeAccount = isOwner ? await getIncomeAccountSetting() : null;
+  const incomeAccounts =
+    isOwner && qbo?.connected
+      ? await getQuickBooksClient()
+          .then((c) => c?.listIncomeAccounts() ?? null)
+          .catch(() => null)
+      : null;
   // One row per connected client (refreshes create new token rows).
   const clients = [...new Map(connections.map((c) => [c.clientId, c])).values()];
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 p-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-
+    <div className="space-y-4">
       <CalendarPanel
         connected={Boolean(me.googleRefreshToken)}
         email={me.googleCalendarEmail}
@@ -92,7 +163,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         notice={typeof sp.calendar === "string" ? (NOTICES[sp.calendar] ?? null) : null}
       />
 
-      {isOwner && (
+      {qbo && (
         <IntegrationsPanel
           notice={typeof sp.quickbooks === "string" ? `QuickBooks: ${NOTICES[sp.quickbooks] ?? sp.quickbooks}` : null}
           incomeAccounts={incomeAccounts}
@@ -113,38 +184,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             { label: "File storage", ok: Boolean(process.env.BLOB_READ_WRITE_TOKEN), detail: "Vercel Blob" },
           ]}
         />
-      )}
-
-      {isOwner && (
-        <section className="card flex items-center justify-between p-4">
-          <div>
-            <h2 className="font-semibold">Automatic texts</h2>
-            <p className="text-sm text-gray-600">Follow-ups, reminders and maintenance texts.</p>
-          </div>
-          <Link href="/settings/texts" className="btn-secondary">
-            Edit texts
-          </Link>
-        </section>
-      )}
-
-      {isOwner && (
-        <>
-          <CompanySettings company={company} phoneDisplay={formatPhone(company.phone)} alertPhoneDisplay={formatPhone(company.ownerAlertPhone)} />
-          <TermsSettings
-            version={terms?.version ?? null}
-            body={terms?.body ?? PLACEHOLDER_TERMS}
-            keyTerms={terms?.keyTerms ?? PLACEHOLDER_KEY_TERMS}
-          />
-          {crewCompanies.map((c) => (
-            <CrewSettings key={c.id} companyId={c.id} name={c.name} legalName={c.legalName} phone={formatPhone(c.phone)} textFrom={formatPhone(c.textFrom)} agreementText={agreementOf(c)} version={c.agreementVersion} usesMainNumber={c.kind === "service"} />
-          ))}
-          {crewCompanies
-            .filter((c) => c.kind === "remodel")
-            .map((c) => (
-              <InvoiceSettings key={c.id} companyId={c.id} name={c.name} payInstructions={c.payInstructions} dueDays={c.invoiceDueDays} />
-            ))}
-          <TaxSettings rates={taxRates.map((r) => ({ state: r.state, county: r.county, rateBps: r.rateBps }))} />
-        </>
       )}
 
       <section className="card p-4">
@@ -174,39 +213,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           </ul>
         )}
       </section>
-
-      {user.role === "owner" && (
-        <section className="card p-4">
-          <h2 className="font-semibold">Discord: #degree-service-call</h2>
-          <p className="mt-1 text-sm text-gray-600">Post to the channel when a lead enters these stages.</p>
-          <form action={saveDiscord} className="mt-3">
-            <div className="grid gap-2 sm:grid-cols-2">
-              {STAGES.map((s) => (
-                <label key={s.id} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="stage" value={s.id} defaultChecked={discordStages.has(s.id)} />
-                  {s.label}
-                </label>
-              ))}
-            </div>
-            <button className="btn-secondary mt-3">Save</button>
-          </form>
-        </section>
-      )}
-
-      {isOwner && (
-        <TeamSettings
-          companies={crewCompanies.map(({ id, shortName }) => ({ id, name: shortName }))}
-          people={staff.map((s) => ({
-            id: s.id,
-            name: s.name,
-            email: s.email,
-            role: s.role,
-            companyIds: s.companyIds,
-            active: s.active,
-            detail: [s.googleRefreshToken && "calendar connected", s.lastLoginAt ? `last signed in ${formatDateTime(s.lastLoginAt)}` : "never signed in"].filter(Boolean).join(", "),
-          }))}
-        />
-      )}
     </div>
   );
 }

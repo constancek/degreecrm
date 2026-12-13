@@ -6,7 +6,7 @@ const shots = process.env.SHOTS;
 test("the owner adds Bulldog office staff, who see only Bulldog, then turns them off", async ({ page, browser }) => {
   const email = `office${Date.now()}@example.com`;
   await login(page);
-  await page.goto("/settings");
+  await page.goto("/settings?section=team");
   const form = page.getByRole("form", { name: "Add someone" });
   await form.getByLabel("Name").fill("Lee Office");
   await form.getByLabel("Google sign-in email").fill(email);
@@ -29,8 +29,9 @@ test("the owner adds Bulldog office staff, who see only Bulldog, then turns them
     await o.goto(path);
     await expect(o).toHaveURL(/\/jobs$/);
   }
-  await o.goto("/settings");
+  await o.goto("/settings?section=team");
   await expect(o.getByRole("heading", { name: "Team" })).toHaveCount(0);
+  await expect(o.getByRole("navigation", { name: "Settings sections" }).getByRole("link")).toHaveText(["Connections"]);
   expect((await o.request.get("/pay/totals?year=2026")).status()).toBe(403);
 
   const row = page.getByRole("listitem").filter({ hasText: email });
