@@ -34,6 +34,8 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   the office can press the next step (texting the customer is a box, off by default). Customer page: Summary card with
   lifetime value and outstanding balance across both companies. Modeled on a walk-through of the Housecall Pro trial
   with a made-up customer (nothing sent or charged).
+- Bulldog job page: step row Estimating -> Scheduled -> In progress -> Completed -> Invoiced -> Paid, stamped from the
+  status history; the next status can be pressed (setRemodelStatus).
 
 ## Next
 3. Copy the live Bulldog data (Doris, Anahita, Patel, POs, crew) with an import script. SSNs/bank numbers there use a

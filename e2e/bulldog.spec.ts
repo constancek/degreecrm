@@ -20,6 +20,16 @@ test("switch to Bulldog, add a job, fill in a purchase order, see it on the job"
   await page.getByRole("button", { name: "Create job" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
 
+  // The step row moves the job along and stamps each step.
+  const progress = page.getByRole("navigation", { name: "Job progress" });
+  const status = await page.locator("h1 + span").first().textContent();
+  const next = status === "Estimating" ? "Scheduled" : "In progress";
+  await progress.getByRole("button", { name: new RegExp(next) }).click();
+  await page.getByRole("dialog", { name: next }).getByRole("button", { name: next }).click();
+  await expect(page.locator("h1 + span").first()).toHaveText(next);
+  await expect(progress).toContainText(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun), /);
+  await expect(page.getByText(`Status changed to ${next}`)).toBeVisible();
+
   await page.getByRole("button", { name: "New PO" }).click();
   await expect(page.getByRole("heading", { name: /^PO-\d+$/ })).toBeVisible();
   await page.getByLabel("Vendor", { exact: true }).fill("Test Supply");

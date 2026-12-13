@@ -5,15 +5,24 @@ import { useState, useTransition } from "react";
 import * as I from "@/components/ui/icons";
 import { Modal } from "@/lib/client/modal";
 import { finalInvoiceAction, visitStatusAction } from "@/app/(crm)/ops-actions";
+import { setJobStatusAction } from "@/app/(crm)/job-actions";
+import type { RemodelStatus } from "@/lib/job-labels";
 
 type StatusStep = "en_route" | "in_progress" | "done";
 export type ProgressAction =
   | { kind: "status"; visitId: string; status: StatusStep; title: string; body: string; canText: boolean }
   | { kind: "invoice"; jobId: string }
+  | { kind: "remodel"; jobId: string; status: RemodelStatus; title: string; body: string }
   | { kind: "anchor"; href: string };
 export type ProgressStep = { key: string; label: string; done: boolean; at?: string; note?: string; action?: ProgressAction };
 
 const ICONS: Record<string, (p: { className?: string }) => React.ReactElement> = {
+  estimating: I.InvoiceIcon,
+  scheduled: I.CalendarIcon,
+  in_progress: I.PlayIcon,
+  completed: I.Check,
+  invoiced: I.InvoiceIcon,
+  paid: I.DollarIcon,
   schedule: I.CalendarIcon,
   omw: I.TruckIcon,
   start: I.PlayIcon,
@@ -79,11 +88,11 @@ function StepDialog({ step, action, onClose }: { step: ProgressStep; action: Exc
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState(false);
-  const title = action.kind === "status" ? action.title : "Create the final invoice";
+  const title = action.kind === "invoice" ? "Create the final invoice" : action.title;
   return (
     <Modal title={title} onClose={onClose}>
       <p className="mt-2 text-sm text-gray-700">
-        {action.kind === "status" ? action.body : "Bills the balance in QuickBooks and emails it to the customer. The job page shows the link once it's made."}
+        {action.kind === "invoice" ? "Bills the balance in QuickBooks and emails it to the customer. The job page shows the link once it's made." : action.body}
       </p>
       {action.kind === "status" && action.status === "en_route" && action.canText && (
         <label className="mt-3 flex items-center gap-2 text-sm">
@@ -102,8 +111,8 @@ function StepDialog({ step, action, onClose }: { step: ProgressStep; action: Exc
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const r = action.kind === "status" ? await visitStatusAction(action.visitId, action.status, text) : await finalInvoiceAction(action.jobId);
-              if (r.error) setError(r.error);
+              const r = action.kind === "status" ? await visitStatusAction(action.visitId, action.status, text) : action.kind === "remodel" ? await setJobStatusAction(action.jobId, action.status) : await finalInvoiceAction(action.jobId);
+              if (r?.error) setError(r.error);
               else {
                 onClose();
                 router.refresh();

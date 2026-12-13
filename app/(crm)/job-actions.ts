@@ -7,7 +7,8 @@ import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
 import { createPurchaseOrder, deletePurchaseOrder, savePurchaseOrder, type PoInput } from "@/lib/services/purchase-orders";
-import { createRemodelJob, deleteRemodelJob, updateRemodelJob, type RemodelJobInput } from "@/lib/services/remodel-jobs";
+import { createRemodelJob, deleteRemodelJob, setRemodelStatus, updateRemodelJob, type RemodelJobInput } from "@/lib/services/remodel-jobs";
+import type { RemodelStatus } from "@/lib/job-labels";
 import type { PoStatus } from "@/generated/prisma/enums";
 
 function jobInput(fd: FormData): RemodelJobInput {
@@ -105,4 +106,16 @@ export async function deletePoAction(id: string): Promise<FormResult> {
   revalidatePath("/purchase-orders");
   revalidatePath(`/jobs/${jobId}`);
   redirect(`/jobs/${jobId}`);
+}
+
+export async function setJobStatusAction(jobId: string, status: RemodelStatus): Promise<FormResult> {
+  const user = await requireOffice();
+  try {
+    await setRemodelStatus(user, jobId, status);
+  } catch (e) {
+    return { error: message(e) };
+  }
+  revalidatePath(`/jobs/${jobId}`);
+  revalidatePath("/jobs");
+  return { ok: "Updated" };
 }

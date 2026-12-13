@@ -17,6 +17,38 @@ import { easternYmd } from "@/lib/services/dispatch";
 import { crewOptions, jobCosts, listChecklistTemplates, listTasks } from "@/lib/services/work";
 import type { StaffActor } from "@/lib/session";
 import { DeleteJobButton, EditJobButton, NewPoButton } from "../remodel-parts";
+import { JobProgress, type ProgressStep } from "@/components/ops/job-progress";
+import type { RemodelStatus } from "@/lib/job-labels";
+
+const when = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d);
+const ORDER: RemodelStatus[] = ["estimating", "scheduled", "in_progress", "completed"];
+const NEXT_TEXT: Partial<Record<RemodelStatus, string>> = {
+  scheduled: "The work has a date. Moves the job to Scheduled.",
+  in_progress: "The crew has started. Moves the job to In progress.",
+  completed: "The work is finished. Moves the job to Completed and counts it in the reports as finished today.",
+};
+
+/** Estimating → Scheduled → In progress → Completed → Invoiced → Paid, from the status, its history and the invoices. */
+function remodelSteps(job: { id: string; status: string; totalCents: number }, log: { type: string; body: string | null; createdAt: Date }[], sums: { billedCents: number; owedCents: number; toBillCents: number }): ProgressStep[] {
+  const level = job.status === "on_hold" ? 2 : ORDER.indexOf(job.status as RemodelStatus);
+  const changedAt = (st: RemodelStatus) => log.find((a) => a.type === "job_status" && a.body === `Status changed to ${JOB_STATUS_LABEL[st]}`)?.createdAt;
+  const steps: ProgressStep[] = ORDER.map((st, i) => {
+    const at = changedAt(st);
+    const isNext = i === level + 1 && job.status !== "on_hold";
+    return {
+      key: st,
+      label: JOB_STATUS_LABEL[st],
+      done: i <= level,
+      at: i <= level && at ? when(at) : undefined,
+      note: st === "in_progress" && job.status === "on_hold" ? "On hold" : undefined,
+      action: isNext ? { kind: "remodel", jobId: job.id, status: st, title: JOB_STATUS_LABEL[st], body: NEXT_TEXT[st] ?? "" } : undefined,
+    };
+  });
+  const paid = job.totalCents > 0 && sums.billedCents > 0 && sums.owedCents === 0 && sums.toBillCents === 0;
+  steps.push({ key: "invoiced", label: "Invoiced", done: sums.billedCents > 0, note: sums.billedCents > 0 && sums.toBillCents > 0 ? `${formatCents(sums.toBillCents)} left to bill` : undefined, action: { kind: "anchor", href: "#invoices" } });
+  steps.push({ key: "paid", label: "Paid", done: paid, note: sums.owedCents > 0 ? `Owed ${formatCents(sums.owedCents)}` : paid ? "Paid in full" : undefined, action: sums.owedCents > 0 ? { kind: "anchor", href: "#invoices" } : undefined });
+  return steps;
+}
 
 /** Bulldog: a remodel job with its materials and money. */
 export async function RemodelJob({ user, id }: { user: StaffActor; id: string }) {
@@ -43,11 +75,15 @@ export async function RemodelJob({ user, id }: { user: StaffActor; id: string })
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 p-4">
       <div>
-        <Link href="/jobs" className="text-sm text-brand hover:underline">
-          ← Jobs
-        </Link>
+        <nav aria-label="Breadcrumb" className="text-sm text-gray-500">
+          <Link href="/jobs" className="text-brand hover:underline">
+            Jobs
+          </Link>
+          {" › "}
+          {job.number}
+        </nav>
         <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{job.title}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">{job.title}</h1>
           <Badge label={JOB_STATUS_LABEL[job.status]} tone={JOB_STATUS_TONE[job.status]} />
           <div className="flex gap-2 sm:ml-auto">
             <EditJobButton
@@ -94,6 +130,7 @@ export async function RemodelJob({ user, id }: { user: StaffActor; id: string })
           </p>
         )}
       </div>
+      {job.status !== "cancelled" && <JobProgress steps={remodelSteps(job, log, contractSummary(job.totalCents, invoices))} />}
 
       <dl className="card grid grid-cols-2 gap-x-6 gap-y-3 p-4 text-sm md:grid-cols-4">
         <Figure label="Contract price" value={job.totalCents ? formatCents(job.totalCents) : "Not set"} />
@@ -110,7 +147,9 @@ export async function RemodelJob({ user, id }: { user: StaffActor; id: string })
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
           <ChecklistCard jobId={job.id} tasks={tasks.map((t) => ({ id: t.id, title: t.title, dueOn: t.dueOn, done: Boolean(t.doneAt), doneByName: t.doneByName }))} templates={templates.map(({ id, name }) => ({ id, name }))} today={today} />
-          <JobInvoices jobId={job.id} invoices={invoices} sums={contractSummary(job.totalCents, invoices)} />
+          <div id="invoices" className="scroll-mt-20">
+            <JobInvoices jobId={job.id} invoices={invoices} sums={contractSummary(job.totalCents, invoices)} />
+          </div>
           <JobPoList pos={pos} action={<NewPoButton jobId={job.id} />} />
           <MissingMaterials items={openItems} />
           <WorkCard jobId={job.id} work={costs.work} crew={crew} today={today} />

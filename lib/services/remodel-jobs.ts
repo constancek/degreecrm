@@ -125,6 +125,22 @@ export async function updateRemodelJob(actor: Actor, id: string, raw: RemodelJob
   });
 }
 
+/** The job's step row: move a remodel job to its next status. Same rules and history line as editing the status. */
+export async function setRemodelStatus(actor: Actor, id: string, status: RemodelStatus) {
+  if (!REMODEL_STATUSES.includes(status)) throw new ValidationError("Unknown status");
+  const job = await getRemodelJob(actor, id);
+  if (job.status === status) return job;
+  return db.$transaction(async (tx) => {
+    const updated = await tx.job.update({
+      where: { id },
+      data: { status, ...(status === "completed" ? { completedAt: job.completedAt ?? new Date() } : { completedAt: null }) },
+      include,
+    });
+    await recordActivity(tx, actor, { type: "job_status", jobId: id, body: `Status changed to ${JOB_STATUS_LABEL[status]}` });
+    return updated;
+  });
+}
+
 /** Owner only. Takes its purchase orders and history with it. */
 export async function deleteRemodelJob(actor: Actor, id: string) {
   const job = await getRemodelJob(actor, id);

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { createMockQuoClient, setQuoClient } from "@/lib/integrations/quo";
 import { invoiceSums } from "@/lib/invoice-labels";
 import { contractSummary, createInvoice, deleteDraftInvoice, deleteInvoicePayment, getInvoice, invoiceByToken, listInvoices, markSent, recordInvoicePayment, saveInvoice, textInvoice, voidInvoice, type InvoiceInput } from "@/lib/services/invoices";
-import { createRemodelJob, deleteRemodelJob } from "@/lib/services/remodel-jobs";
+import { createRemodelJob, deleteRemodelJob, setRemodelStatus } from "@/lib/services/remodel-jobs";
 import { customerMoney } from "@/lib/services/customers";
 import type { StaffActor } from "@/lib/session";
 import { makeUser, resetDb } from "./helpers";
@@ -56,6 +56,18 @@ describe("invoices", () => {
     const after = await listInvoices(owner, { companyId: "bulldog", jobId: job.id, filter: "all" });
     expect(contractSummary(1_000_000, after)).toEqual({ contractCents: 1_000_000, billedCents: 300_000, receivedCents: 100_000, owedCents: 200_000, toBillCents: 700_000 });
     expect(await invoiceByToken("x".repeat(32))).toBeNull();
+  });
+
+  it("moves a job along from the step row, only for people in that company", async () => {
+    const owner = await makeUser("owner", "o@x.test");
+    const job = await newJob(owner);
+    const done = await setRemodelStatus(owner, job.id, "completed");
+    expect(done.completedAt).toBeInstanceOf(Date);
+    expect((await setRemodelStatus(owner, job.id, "in_progress")).completedAt).toBeNull();
+    expect(await db.activity.count({ where: { jobId: job.id, type: "job_status" } })).toBe(2);
+    const degreeOnly = await makeUser("office", "d@x.test", ["degree"]);
+    await expect(setRemodelStatus(degreeOnly, job.id, "completed")).rejects.toThrow("Job not found");
+    await expect(setRemodelStatus(owner, job.id, "bogus" as never)).rejects.toThrow("Unknown status");
   });
 
   it("adds up a customer's lifetime value and what they owe", async () => {
