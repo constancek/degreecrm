@@ -131,7 +131,22 @@ test("texts: one-off text, signed inbound webhook, sequences editor", async ({ p
   expect(bad.status()).toBe(401);
   const ok = await request.post("/api/webhooks/quo", { headers: { "openphone-signature": `hmac;1;${ts};${sig}`, "content-type": "application/json" }, data: body });
   expect(ok.status()).toBe(200);
-  await page.reload();
+  // It waits in the shared inbox until someone opens it.
+  await page.goto("/texts?show=unread");
+  await expect(page.getByRole("link", { name: "Texts 1 unread" })).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/texts.png` });
+  await page.getByRole("link", { name: /Sarah Mitchell.*Tuesday works/ }).click();
+  await expect(page.getByRole("list", { name: "Text messages" })).toContainText("Thanks, Tuesday works");
+  await page.getByLabel("Text message", { exact: true }).fill("Great, booked");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Text messages" })).toContainText("Great, booked");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/thread.png` });
+  await page.getByRole("link", { name: "← Texts" }).click();
+  await expect(page.getByRole("link", { name: "Texts", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Unread" }).click();
+  await expect(page.getByText("You've seen everything.")).toBeVisible();
+  await page.goto("/pipeline");
+  await page.getByRole("link", { name: "Sarah Mitchell" }).click();
   await expect(page.getByRole("list", { name: "Text messages" })).toContainText("Thanks, Tuesday works");
 
   await page.goto("/settings/texts");

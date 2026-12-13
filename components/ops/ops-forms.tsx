@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { ArrivalFields, ReasonSelect, TechField } from "./visit-fields";
 import {
   cancelVisitAction,
@@ -9,7 +9,6 @@ import {
   recordDepositAction,
   recordFinalPaymentAction,
   scheduleVisitAction,
-  sendTextAction,
   stopEnrollmentAction,
   type Result,
 } from "@/app/(crm)/ops-actions";
@@ -255,11 +254,18 @@ export function RecordFinalPaymentForm({ jobId, defaultDollars }: { jobId: strin
 
 export type MessageRow = { id: string; direction: string; body: string; when: string; status: string; by: string | null };
 
-export function TextThread({ leadId, messages, canText, reason }: { leadId: string; messages: MessageRow[]; canText: boolean; reason?: string }) {
-  const [state, action, pending] = useActionState(sendTextAction.bind(null, leadId), undefined);
+/** `send` is a server action already bound to the lead or customer. */
+export function TextThread({ send, messages, canText, reason, tall }: { send: (prev: { error?: string; ok?: string } | undefined, fd: FormData) => Promise<{ error?: string; ok?: string }>; messages: MessageRow[]; canText: boolean; reason?: string; tall?: boolean }) {
+  const [state, action, pending] = useActionState(send, undefined);
+  const list = useRef<HTMLOListElement>(null);
+  const last = messages.at(-1)?.id;
+  // Open on the newest text, and follow new ones.
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [last]);
   return (
     <div>
-      <ol className="max-h-96 space-y-2 overflow-y-auto" aria-label="Text messages">
+      <ol ref={list} tabIndex={0} className={`space-y-2 overflow-y-auto ${tall ? "max-h-[60vh]" : "max-h-96"}`} aria-label="Text messages">
         {messages.length === 0 && <li className="text-sm text-gray-500">No texts yet.</li>}
         {messages.map((m) => (
           <li key={m.id} className={`flex ${m.direction === "out" ? "justify-end" : "justify-start"}`}>

@@ -21,6 +21,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Bulldog invoices: percent-of-contract lines, private customer page + PDF, texts/reminders, payments, contract balance.
 - Office staff logins, per company, managed in Settings -> Team (also turns people's sign-in off).
 - Customers (both companies): search, tags, other contacts, addresses, equipment, history, do-not-service block.
+- Texts (Degree): one shared inbox with unread counts; opening a thread or its lead marks it read for the whole office.
 - Customer import from a CSV file (owner only): preview first, people already on file are left alone.
 - Reports (owner only, both companies): money in and out, owed, job profit, sales, visits, spreadsheet downloads.
 - Service plans (Degree): plan types, yearly visits booked as leads, bills recorded as paid, renewals.
@@ -28,7 +29,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 ## Next
 3. Copy the live Bulldog data (Doris, Anahita, Patel, POs, crew) with an import script. SSNs/bank numbers there use a
    different encryption key, so they must be decrypted and re-encrypted. Owner must approve before touching live data.
-4. Overdue reminders, text inbox, then the rest of gap-analysis.md.
+4. Job templates, time clock, recurring jobs, overdue reminders, then the rest of gap-analysis.md.
 
 ## Open
 - npm audit still lists 7 high (transitive: prisma tooling, @vercel/blob -> zod); fixing needs breaking changes.

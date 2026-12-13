@@ -214,6 +214,11 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             </FormDialog>
           </div>
           <Reach phone={c.phone} email={c.email} />
+          {c.phone && runsService(user) && (
+            <Link href={`/texts/${c.id}`} className="mt-1 block text-sm text-brand underline">
+              Texts with Degree
+            </Link>
+          )}
           {c.smsOptOut && <p className="text-gray-600">Asked not to get texts.</p>}
           {c.billTo && (
             <div>

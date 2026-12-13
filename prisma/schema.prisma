@@ -156,6 +156,8 @@ model Customer {
   /// Staff can't start new leads or jobs for them while this is on.
   doNotService       Boolean      @default(false)
   doNotServiceReason String       @default("")
+  /// Texts up to here were seen by the office. Newer ones from the customer count as unread.
+  textsReadAt        DateTime     @default(now())
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 

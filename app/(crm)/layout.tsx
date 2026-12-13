@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signOut } from "@/lib/auth";
 import { companyScope } from "@/lib/company-scope";
+import { unreadTexts } from "@/lib/services/text-inbox";
 import { requireUser } from "@/lib/session";
 import { Plus } from "@/components/ui/icons";
 import { CompanySwitcher } from "./company-switcher";
@@ -17,6 +18,7 @@ const NAV = {
     { href: "/dispatch", label: "Dispatch" },
     { href: "/jobs", label: "Jobs" },
     { href: "/customers", label: "Customers" },
+    { href: "/texts", label: "Texts" },
     { href: "/plans", label: "Plans" },
     { href: "/purchase-orders", label: "Purchase orders" },
     { href: "/crew", label: "Crew" },
@@ -45,6 +47,8 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
   const remodel = scope?.current.kind === "remodel";
   const nav = scope ? NAV[scope.current.kind].filter((n) => !("owner" in n) || user.role === "owner") : TECH_NAV;
 
+  const unread = scope?.current.kind === "service" ? await unreadTexts(user) : 0;
+
   async function logout() {
     "use server";
     await signOut({ redirectTo: "/login" });
@@ -66,6 +70,13 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
             {nav.map((n) => (
               <Link key={n.href} href={n.href} className="hover:text-white">
                 {n.label}
+                {n.href === "/texts" && unread > 0 && " "}
+                {n.href === "/texts" && unread > 0 && (
+                  <span className="rounded-full bg-white px-1.5 text-xs font-semibold text-brand">
+                    {unread}
+                    <span className="sr-only"> unread</span>
+                  </span>
+                )}
               </Link>
             ))}
           </nav>

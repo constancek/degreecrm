@@ -23,6 +23,7 @@ import {
 import { recordManualDeposit } from "@/lib/services/payments";
 import { createFinalInvoice, recordFinalPayment, updateJob } from "@/lib/services/jobs";
 import { sendCustomerText } from "@/lib/services/messages";
+import { markTextsRead, replyToCustomer } from "@/lib/services/text-inbox";
 import { saveSequence, stopEnrollmentManually } from "@/lib/services/sequences";
 import { findSlots } from "@/lib/services/dispatch";
 import { disconnect as disconnectQuickBooks, getQuickBooksClient, setIncomeAccount } from "@/lib/services/quickbooks-auth";
@@ -267,6 +268,24 @@ export async function sendTextAction(leadId: string, _prev: Result | undefined, 
   }
   revalidatePath(`/leads/${leadId}`);
   return { ok: "Sent" };
+}
+
+/** A reply from the Texts page. */
+export async function replyTextAction(customerId: string, _prev: Result | undefined, fd: FormData): Promise<Result> {
+  const user = await requireUser();
+  try {
+    const res = await replyToCustomer(user, customerId, String(fd.get("body") ?? ""));
+    if (!res.ok) return { error: `Not sent: ${res.reason}` };
+  } catch (err) {
+    return fail(err);
+  }
+  revalidatePath("/texts", "layout");
+  return { ok: "Sent" };
+}
+
+export async function markTextsReadAction(customerId: string, upTo: string): Promise<void> {
+  await markTextsRead(await requireUser(), customerId, new Date(upTo));
+  revalidatePath("/", "layout");
 }
 
 export async function stopEnrollmentAction(enrollmentId: string, leadId: string): Promise<void> {

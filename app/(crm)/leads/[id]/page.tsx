@@ -9,6 +9,9 @@ import { listFieldStaff } from "@/lib/services/users";
 import { SOURCES, stageInfo, tradeLabel } from "@/lib/stages";
 import { formatPhone } from "@/lib/phone";
 import { formatDateTime, timeAgo } from "@/lib/format";
+import { customerTexts } from "@/lib/services/text-inbox";
+import { sendTextAction } from "../../ops-actions";
+import { MarkRead } from "../../texts/live";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { AssignForm, LeadDetailsForm, NoteForm, StageForm } from "./lead-forms";
 import { listLeadProposals } from "@/lib/services/proposals";
@@ -34,11 +37,13 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     listLeadProposals(user, lead.id),
     db.visit.findMany({ where: { leadId: lead.id }, orderBy: { start: "desc" }, include: { tech: { select: { name: true } } } }),
     db.job.findMany({ where: { leadId: lead.id }, orderBy: { createdAt: "desc" } }),
-    db.message.findMany({ where: { customerId: lead.customerId }, orderBy: { createdAt: "asc" }, take: 200, include: { sentBy: { select: { name: true } } } }),
+    customerTexts(lead.customerId),
     leadEnrollments(lead.id),
   ]);
   const canText = Boolean(lead.customer.phone) && !lead.customer.smsOptOut;
   const address = formatAddress(lead.property);
+
+  const newestText = messages.filter((m) => m.direction === "in").at(-1);
 
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 md:grid-cols-[1fr_280px] lg:grid-cols-[1fr_340px]">
@@ -194,18 +199,12 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
 
         <section className="card p-4">
           <h2 className="mb-3 font-semibold">Texts</h2>
+          {runsService(user) && newestText && <MarkRead customerId={lead.customerId} upTo={newestText.at} />}
           <TextThread
-            leadId={lead.id}
+            send={sendTextAction.bind(null, lead.id)}
             canText={canText}
             reason={!lead.customer.phone ? "no phone number" : "customer opted out (replied STOP)"}
-            messages={messages.map((m) => ({
-              id: m.id,
-              direction: m.direction,
-              body: m.body,
-              when: formatDateTime(m.createdAt),
-              status: m.status,
-              by: m.sentBy?.name ?? (m.enrollmentId ? "automatic" : null),
-            }))}
+            messages={messages}
           />
           <h3 className="mt-4 mb-1 text-sm font-semibold">Automatic texts</h3>
           <EnrollmentList
