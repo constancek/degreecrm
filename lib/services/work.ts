@@ -2,6 +2,7 @@
 // Paying here is a record: the money itself moves by Zelle, check or cash outside the app.
 
 import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { EXPENSE_CATEGORIES, EXPENSE_LABEL, threshold1099Cents, workLine } from "@/lib/work-labels";
 import { formatCents } from "@/lib/money";
@@ -99,28 +100,34 @@ export async function deleteExpense(actor: Actor, id: string) {
   return e.jobId;
 }
 
-/** Everything the job has cost so far against its price. Service jobs are measured before sales tax. */
-export async function jobCosts(actor: Actor, jobId: string) {
-  await findJob(actor, jobId);
-  const job = await db.job.findUniqueOrThrow({
-    where: { id: jobId },
-    include: {
-      purchaseOrders: { include: { items: true } },
-      expenses: { orderBy: [{ date: "desc" }, { createdAt: "desc" }] },
-      workEntries: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], include: { worker: { select: { firstName: true, lastName: true } } } },
-      proposal: { select: { signedOptionId: true, selectedOptionId: true, options: { select: { id: true, subtotalCents: true, taxCents: true } } } },
-    },
-  });
+/** What `costSums` needs from a job. */
+export const costInclude = {
+  purchaseOrders: { include: { items: true } },
+  expenses: { orderBy: [{ date: "desc" }, { createdAt: "desc" }] },
+  workEntries: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], include: { worker: { select: { firstName: true, lastName: true } } } },
+  proposal: { select: { signedOptionId: true, selectedOptionId: true, options: { select: { id: true, subtotalCents: true, taxCents: true } } } },
+} satisfies Prisma.JobInclude;
+
+export function costSums(job: Prisma.JobGetPayload<{ include: typeof costInclude }>) {
   const option = job.proposal?.options.find((o) => o.id === (job.proposal!.signedOptionId ?? job.proposal!.selectedOptionId));
   const priceCents = Math.max(0, job.totalCents - (option?.taxCents ?? 0));
   const materialsCents = job.purchaseOrders.reduce((s, p) => s + poTotalCents(p), 0);
   const laborCents = job.workEntries.reduce((s, w) => s + w.amountCents, 0);
   const otherCents = job.expenses.reduce((s, e) => s + e.amountCents, 0);
   const costCents = materialsCents + laborCents + otherCents;
+  return { priceCents, materialsCents, laborCents, otherCents, costCents, profitCents: priceCents - costCents, marginPercent: priceCents > 0 ? Math.round(((priceCents - costCents) / priceCents) * 100) : null };
+}
+
+/** Everything the job has cost so far against its price. Service jobs are measured before sales tax. */
+export async function jobCosts(actor: Actor, jobId: string) {
+  await findJob(actor, jobId);
+  const job = await db.job.findUniqueOrThrow({
+    where: { id: jobId },
+    include: costInclude,
+  });
+  const sums = costSums(job);
   return {
-    priceCents, materialsCents, laborCents, otherCents, costCents,
-    profitCents: priceCents - costCents,
-    marginPercent: priceCents > 0 ? Math.round(((priceCents - costCents) / priceCents) * 100) : null,
+    ...sums,
     unpaidLaborCents: job.workEntries.filter((w) => !w.paymentId).reduce((s, w) => s + w.amountCents, 0),
     work: job.workEntries.map((w) => ({ id: w.id, date: w.date, who: `${w.worker.firstName} ${w.worker.lastName}`, workerId: w.workerId, line: workLine(w), amountCents: w.amountCents, note: w.note, paid: Boolean(w.paymentId) })),
     expenses: job.expenses.map((e) => ({ id: e.id, date: e.date, label: EXPENSE_LABEL[e.category], vendor: e.vendor, note: e.note, amountCents: e.amountCents })),

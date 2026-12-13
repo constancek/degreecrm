@@ -21,6 +21,7 @@ const NAV = {
     { href: "/purchase-orders", label: "Purchase orders" },
     { href: "/crew", label: "Crew" },
     { href: "/pay", label: "Pay" },
+    { href: "/reports", label: "Reports", owner: true },
     { href: "/my-day", label: "My day" },
     { href: "/pricebook", label: "Price book" },
     { href: "/settings", label: "Settings" },
@@ -32,6 +33,7 @@ const NAV = {
     { href: "/purchase-orders", label: "Purchase orders" },
     { href: "/crew", label: "Crew" },
     { href: "/pay", label: "Pay" },
+    { href: "/reports", label: "Reports", owner: true },
     { href: "/settings", label: "Settings" },
   ],
 };
@@ -41,7 +43,7 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
   const isTech = user.role === "tech";
   const scope = isTech ? null : await companyScope();
   const remodel = scope?.current.kind === "remodel";
-  const nav = scope ? NAV[scope.current.kind] : TECH_NAV;
+  const nav = scope ? NAV[scope.current.kind].filter((n) => !("owner" in n) || user.role === "owner") : TECH_NAV;
 
   async function logout() {
     "use server";

@@ -149,6 +149,8 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   work in. `checkServiceable` blocks new work for do-not-service customers. Techs reach equipment only where they have a visit.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
+- services/reports.ts (owner only): worked out from the records each time, nothing stored. Dates are Eastern days. Sales follow the
+  leads that came in during the range. `costSums` (work.ts) is the one place job profit is calculated.
 - `scripts/release.sh` runs every check, then pushes the branch to main (production).
 - Roles: `isOwner` = settings, price book, tax, terms, texts, full SSN/bank numbers, crew payments, deletes. `runsService` = owner
   or office staff who work in Degree: leads, visits, jobs, customer money. `canWorkIn(companyId)` = one company. Office staff never

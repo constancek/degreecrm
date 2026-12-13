@@ -84,7 +84,7 @@ export async function createRemodelJob(actor: Actor, companyId: string, raw: Rem
     const property = await propertyFor(tx, customer.id, input);
     const number = `${company.jobPrefix}-${await nextNumber(tx, `job_${company.id}`)}`;
     const job = await tx.job.create({
-      data: { companyId: company.id, number, customerId: customer.id, propertyId: property?.id ?? null, depositCents: 0, ...jobColumns(input) },
+      data: { companyId: company.id, number, customerId: customer.id, propertyId: property?.id ?? null, depositCents: 0, ...jobColumns(input), completedAt: input.status === "completed" ? new Date() : null },
       include,
     });
     await recordActivity(tx, actor, { type: "job_created", jobId: job.id, body: `Job ${number} created` });
