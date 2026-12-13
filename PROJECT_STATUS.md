@@ -3,8 +3,8 @@
 **Goal:** one master CRM for Degree of Comfort (service) and Bulldog Remodel Group (remodeling), with Housecall Pro-type
 features built independently. Research and gap analysis: `~/bulldog-degree-crm/docs/housecallpro/`.
 
-**Branch:** `feature/master-crm`, local only, not committed or pushed. `main` deploys to production: don't merge or push
-without the owner's approval.
+**Release:** `main` deploys to production. The owner authorized building these features and putting them live (2026-12-12).
+Run every check first; never push `feature/master-crm` on its own (a preview build would run migrations).
 
 ## Owner decisions
 - 2026-12-12: this app is the base; Bulldog's crew onboarding, jobs and purchase orders move in here.
