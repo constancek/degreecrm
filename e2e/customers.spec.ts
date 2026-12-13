@@ -65,3 +65,18 @@ test("a customer's record, equipment, a service plan and a Bulldog job", async (
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
   }
 });
+
+test("import customers from a CSV file", async ({ page }) => {
+  const stamp = Date.now();
+  await login(page);
+  await page.goto("/customers");
+  await page.getByRole("link", { name: "Import" }).click();
+  const csv = `Name,Phone,Email,Street\nImported ${stamp},,i${stamp}@x.test,9 Elm St\n,,,\nNo Phone ${stamp},12,,`;
+  await page.getByLabel("CSV file").setInputFiles({ name: "people.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByText("2 customers to add, with 1 address.")).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/import.png`, fullPage: true });
+  await page.getByRole("button", { name: "Add 2 customers" }).click();
+  await expect(page.getByText("2 customers added.")).toBeVisible();
+  await page.getByRole("link", { name: "See customers" }).click();
+  await expect(page.getByRole("link", { name: `Imported ${stamp}` })).toBeVisible();
+});

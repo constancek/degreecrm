@@ -22,9 +22,16 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
     <div className="mx-auto w-full max-w-6xl p-4">
       <div className="flex items-start justify-between gap-3">
         <h1 className="text-lg font-semibold">Customers</h1>
-        <FormDialog button="Add customer" title="Add customer" submit="Add customer" className="btn-primary" wide action={createCustomerAction}>
-          <CustomerFields />
-        </FormDialog>
+        <div className="flex flex-wrap justify-end gap-2">
+          {user.role === "owner" && (
+            <Link href="/customers/import" className="btn-secondary">
+              Import
+            </Link>
+          )}
+          <FormDialog button="Add customer" title="Add customer" submit="Add customer" className="btn-primary" wide action={createCustomerAction}>
+            <CustomerFields />
+          </FormDialog>
+        </div>
       </div>
       <form action="/customers" className="mt-3 flex max-w-md gap-2">
         {tag && <input type="hidden" name="tag" value={tag} />}

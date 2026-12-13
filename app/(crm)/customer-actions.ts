@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
 import { addAddress, addContact, createCustomer, deleteContact, deleteCustomer, saveEquipment, updateCustomer, type CustomerInput } from "@/lib/services/customers";
+import { importCustomers, previewCustomerImport, type ImportSummary } from "@/lib/services/customer-import";
 import { createLead } from "@/lib/services/leads";
 import { bookPlanVisit, cancelPlan, recordPlanPayment, renewPlan, savePlanTemplate, setPlanVisitDone, startPlan, undoPlanPayment, type TemplateInput } from "@/lib/services/plans";
 import { requireOffice, requireUser, type StaffActor } from "@/lib/session";
@@ -128,4 +129,24 @@ export async function planPaymentAction(billId: string, _prev: FormResult, fd: F
 }
 export async function undoPlanPaymentAction(billId: string) {
   return run((u) => undoPlanPayment(u, billId));
+}
+
+/** The import page's two steps: what the file would add, then adding it. */
+export async function previewImportAction(text: string): Promise<ImportSummary | { error: string }> {
+  const user = await requireOffice();
+  try {
+    return await previewCustomerImport(user, String(text));
+  } catch (e) {
+    return { error: message(e) };
+  }
+}
+export async function importCustomersAction(text: string): Promise<ImportSummary | { error: string }> {
+  const user = await requireOffice();
+  try {
+    const done = await importCustomers(user, String(text));
+    revalidatePath("/customers", "layout");
+    return done;
+  } catch (e) {
+    return { error: message(e) };
+  }
 }
