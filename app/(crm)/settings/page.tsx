@@ -4,19 +4,20 @@ import { db } from "@/lib/db";
 import { appUrl } from "@/lib/env";
 import { formatDateTime } from "@/lib/format";
 import { requireUser } from "@/lib/session";
-import { listActiveStaff } from "@/lib/services/users";
+import { listTeam } from "@/lib/services/users";
 import { getDiscordStages, setDiscordStages } from "@/lib/services/settings";
 import { STAGES } from "@/lib/stages";
 import { formatPhone } from "@/lib/phone";
 import { getCompany } from "@/lib/services/company";
 import { PLACEHOLDER_KEY_TERMS, PLACEHOLDER_TERMS, currentTerms } from "@/lib/services/terms";
 import { listTaxRates } from "@/lib/services/tax";
-import { CompanySettings, TaxSettings, TermsSettings, AddTechForm } from "./owner-settings";
+import { CompanySettings, TaxSettings, TermsSettings } from "./owner-settings";
 import { CalendarPanel, IntegrationsPanel } from "./integrations";
 import { connectionStatus, getIncomeAccountSetting, getQuickBooksClient } from "@/lib/services/quickbooks-auth";
 import Link from "next/link";
 import { agreementOf } from "@/lib/services/crew";
 import { listCompanies } from "@/lib/services/companies";
+import { TeamSettings } from "./team-settings";
 import { CrewSettings } from "./crew-settings";
 import { InvoiceSettings } from "./invoice-settings";
 
@@ -46,7 +47,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       : null;
   const isOwner = user.role === "owner";
   const [staff, discordStages, connections, company, terms, taxRates] = await Promise.all([
-    isOwner ? listActiveStaff() : Promise.resolve([]),
+    isOwner ? listTeam(user) : Promise.resolve([]),
     getDiscordStages(),
     db.oAuthToken.findMany({
       where: { userId: user.id, revokedAt: null, refreshExpiresAt: { gt: new Date() } },
@@ -192,26 +193,19 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </section>
       )}
 
-      {user.role === "owner" && (
-        <section className="card p-4">
-          <h2 className="font-semibold">Team</h2>
-          <p className="mt-1 text-sm text-gray-600">Techs sign in with Google using the address you add here.</p>
-          <ul className="mt-2 divide-y text-sm">
-            {staff.map((s) => (
-              <li key={s.id} className="flex justify-between py-2">
-                <span>
-                  {s.name} <span className="text-gray-500">{s.email}</span>
-                </span>
-                <span className="text-gray-500">
-                  {s.role}
-                  {s.googleRefreshToken ? " · calendar connected" : " · calendar not connected"}
-                  {s.lastLoginAt ? ` · last seen ${formatDateTime(s.lastLoginAt)}` : " · never signed in"}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <AddTechForm />
-        </section>
+      {isOwner && (
+        <TeamSettings
+          companies={crewCompanies.map(({ id, shortName }) => ({ id, name: shortName }))}
+          people={staff.map((s) => ({
+            id: s.id,
+            name: s.name,
+            email: s.email,
+            role: s.role,
+            companyIds: s.companyIds,
+            active: s.active,
+            detail: [s.googleRefreshToken && "calendar connected", s.lastLoginAt ? `last signed in ${formatDateTime(s.lastLoginAt)}` : "never signed in"].filter(Boolean).join(", "),
+          }))}
+        />
       )}
     </div>
   );

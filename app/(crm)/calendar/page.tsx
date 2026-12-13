@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { runsService } from "@/lib/services/actor";
 import { requireUser } from "@/lib/session";
 import { addDaysYmd, easternMidnight, easternYmd } from "@/lib/services/dispatch";
 import { UNASSIGNED, calendarItems, calendarUsers } from "@/lib/services/calendar";
@@ -34,7 +35,7 @@ function visibleDates(view: CalendarViewName, date: string): string[] {
 
 export default async function CalendarPage({ searchParams }: PageProps<"/calendar">) {
   const user = await requireUser();
-  const owner = user.role === "owner";
+  const office = runsService(user);
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
 
@@ -45,8 +46,8 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
 
   const users = await calendarUsers(user);
   const userParam = one("user");
-  const selectedUser = owner ? (users.some((u) => u.id === userParam) || userParam === UNASSIGNED ? userParam! : "all") : user.id;
-  const userIds = selectedUser === "all" ? [...users.map((u) => u.id), ...(owner ? [UNASSIGNED] : [])] : [selectedUser];
+  const selectedUser = office ? (users.some((u) => u.id === userParam) || userParam === UNASSIGNED ? userParam! : "all") : user.id;
+  const userIds = selectedUser === "all" ? [...users.map((u) => u.id), ...(office ? [UNASSIGNED] : [])] : [selectedUser];
 
   const dates = visibleDates(view, date);
   const endYmd = addDaysYmd(dates.at(-1)!, 1);
@@ -68,12 +69,12 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
       showHolidays={showHolidays}
       type={type}
       users={users.map((u) => ({ id: u.id, name: u.name, connected: u.connected }))}
-      showUnassigned={owner}
+      showUnassigned={office}
       selectedUser={selectedUser}
       meId={user.id}
       myCalendar={{ connected: Boolean(me?.connected), email: me?.calendarEmail ?? null }}
       failed={failed}
-      canBook={owner}
+      canBook={office}
       mapsKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || undefined}
     />
   );

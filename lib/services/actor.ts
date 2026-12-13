@@ -21,6 +21,11 @@ export function canWorkIn(actor: Actor, companyId: string): boolean {
   return actor.kind === "user" && actor.role === "office" && (actor.companyIds ?? []).includes(companyId);
 }
 
+/** Runs Degree's service side (leads, visits, jobs, customer money): the owner, or office staff who work in Degree. */
+export function runsService(actor: Actor): boolean {
+  return canWorkIn(actor, "degree");
+}
+
 export class NotFoundError extends Error {
   constructor(what = "Not found") {
     super(what);

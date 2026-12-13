@@ -7,7 +7,7 @@ import { formatCents } from "@/lib/money";
 import { formatAddress, leadStageEmbed } from "@/lib/notifications/discord-embeds";
 import { QuickBooksError, type QboLine } from "@/lib/integrations/quickbooks";
 import { getQuickBooksClient } from "./quickbooks-auth";
-import { ForbiddenError, SYSTEM, ValidationError, actorUserId, isOwner, type Actor } from "./actor";
+import { ForbiddenError, SYSTEM, ValidationError, actorUserId, runsService, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { depositPercentFor, getCompany } from "./company";
 import { enqueueDiscord, flushOutboxSoon } from "./outbox";
@@ -171,7 +171,7 @@ export async function recordManualDeposit(
   proposalId: string,
   input: { method: PaymentMethod; amountCents: number; note?: string },
 ) {
-  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can record payments");
+  if (!runsService(actor)) throw new ForbiddenError("Only the office can record payments");
   const { p } = await loadSigned(proposalId);
   if (p.depositPaidAt) throw new ValidationError("The deposit is already recorded");
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) throw new ValidationError("Enter the amount received");

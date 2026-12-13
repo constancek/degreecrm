@@ -2,9 +2,9 @@ import { visitRow } from "@/lib/visit-row";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { StaffActor } from "@/lib/session";
-import { NotFoundError } from "@/lib/services/actor";
+import { NotFoundError, runsService } from "@/lib/services/actor";
 import { balanceCents, getJob } from "@/lib/services/jobs";
-import { listActiveStaff } from "@/lib/services/users";
+import { listFieldStaff } from "@/lib/services/users";
 import { formatCents, percentOf } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
@@ -24,16 +24,16 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const staff = user.role === "owner" ? await listActiveStaff() : [];
+  const staff = runsService(user) ? await listFieldStaff() : [];
   const balance = balanceCents(job);
   const option = job.proposal.options.find((o) => o.id === (job.proposal.signedOptionId ?? job.proposal.selectedOptionId));
   const address = formatAddress(job.lead.property);
-  const isOwner = user.role === "owner";
-  const office = isOwner
+  const canRun = runsService(user);
+  const office = canRun
     ? await Promise.all([jobCosts(user, job.id), crewOptions(user, job.companyId), listTasks(user, job.id), listChecklistTemplates(user, job.companyId)]).then(([costs, crew, tasks, templates]) => ({ costs, crew, tasks, templates }))
     : null;
   const today = easternYmd(new Date());
-  const pos = isOwner ? await listPurchaseOrders(user, { companyId: job.companyId, jobId: job.id, filter: "all" }) : [];
+  const pos = canRun ? await listPurchaseOrders(user, { companyId: job.companyId, jobId: job.id, filter: "all" }) : [];
 
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 md:grid-cols-[1fr_280px] lg:grid-cols-[1fr_340px]">
@@ -53,13 +53,13 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
           <h2 className="font-semibold">Visits</h2>
           <div className="mt-2">
             <VisitList
-              canEdit={isOwner}
+              canEdit={canRun}
               visits={job.visits.map(visitRow)}
               techs={staff.map((s) => ({ id: s.id, name: s.name }))}
               canText={Boolean(job.lead.customer.phone) && !job.lead.customer.smsOptOut}
             />
           </div>
-          {isOwner && ["unscheduled", "scheduled", "in_progress"].includes(job.status) && (
+          {canRun && ["unscheduled", "scheduled", "in_progress"].includes(job.status) && (
             <div className="mt-4 border-t pt-4">
               <h3 className="mb-2 text-sm font-semibold">Schedule a job visit</h3>
               <ScheduleVisitForm
@@ -94,7 +94,7 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
           </section>
         )}
         {office && <ChecklistCard jobId={job.id} tasks={office.tasks.map((t) => ({ id: t.id, title: t.title, dueOn: t.dueOn, done: Boolean(t.doneAt), doneByName: t.doneByName }))} templates={office.templates.map(({ id, name }) => ({ id, name }))} today={today} />}
-        {isOwner && <JobPoList pos={pos} action={<NewPoButton jobId={job.id} />} />}
+        {canRun && <JobPoList pos={pos} action={<NewPoButton jobId={job.id} />} />}
         {office && <WorkCard jobId={job.id} work={office.costs.work} crew={office.crew} today={today} />}
         {office && <ExpenseCard jobId={job.id} expenses={office.costs.expenses} today={today} />}
       </div>
@@ -142,14 +142,14 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
                         <span className="block text-xs text-gray-600">Billed as the final invoice</span>
                       ) : null}
                     </span>
-                    {isOwner && !last && !m.invoiceId && <MilestoneInvoiceButton jobId={job.id} milestoneId={m.id} label={m.label} />}
+                    {canRun && !last && !m.invoiceId && <MilestoneInvoiceButton jobId={job.id} milestoneId={m.id} label={m.label} />}
                   </li>
                 );
               })}
             </ul>
           </section>
         )}
-        {isOwner && balance > 0 && !job.quickbooksInvoiceId && ["completed", "in_progress", "scheduled"].includes(job.status) && (
+        {canRun && balance > 0 && !job.quickbooksInvoiceId && ["completed", "in_progress", "scheduled"].includes(job.status) && (
           <section className="card p-4 text-sm">
             <h2 className="font-semibold">Final invoice</h2>
             <p className="mt-1 text-gray-600">Created automatically when the last visit is completed. You can also send it now.</p>
@@ -158,13 +158,13 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
             </div>
           </section>
         )}
-        {isOwner && balance > 0 && (
+        {canRun && balance > 0 && (
           <section className="card p-4">
             <h2 className="mb-2 text-sm font-semibold">Record a payment</h2>
             <RecordFinalPaymentForm jobId={job.id} defaultDollars={(balance / 100).toFixed(2)} />
           </section>
         )}
-        {isOwner && (
+        {canRun && (
           <section className="card p-4">
             <JobDurationForm jobId={job.id} hours={job.durationHours} />
           </section>

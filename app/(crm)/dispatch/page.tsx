@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireOwner } from "@/lib/session";
+import { requireServiceOffice } from "@/lib/session";
 import { addDaysYmd, boardData, easternMidnight, easternYmd } from "@/lib/services/dispatch";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { DispatchBoard } from "./dispatch-board";
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Dispatch" };
 const COLORS = ["#1d4ed8", "#c2410c", "#15803d", "#7e22ce", "#be185d", "#0e7490", "#a16207"]; // 700 steps: readable as text on white
 
 export default async function DispatchPage({ searchParams }: PageProps<"/dispatch">) {
-  const user = await requireOwner();
+  const user = await requireServiceOffice();
   const sp = await searchParams;
   const view = sp.view === "week" ? "week" : "day";
   const date = typeof sp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : easternYmd(new Date());

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
-import { NotFoundError } from "@/lib/services/actor";
+import { NotFoundError, runsService } from "@/lib/services/actor";
 import { getProposal, proposalLink, proposalTextStatus, sendProblems } from "@/lib/services/proposals";
 import { listPriceBook } from "@/lib/services/pricebook";
 import { getCompany } from "@/lib/services/company";
@@ -163,7 +163,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
                 Open the job →
               </Link>
             )}
-            {!p.depositPaidAt && user.role === "owner" && (
+            {!p.depositPaidAt && runsService(user) && (
               <div className="border-t pt-3">
                 <RecordDepositForm proposalId={p.id} defaultDollars={(depositCents / 100).toFixed(2)} />
               </div>
@@ -185,7 +185,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
           </div>
         </section>
 
-        {editable && user.role === "owner" && (
+        {editable && runsService(user) && (
           <SendPanel
             proposalId={p.id}
             problems={sendProblems(p)}
@@ -194,7 +194,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
             optedOut={customer.smsOptOut}
           />
         )}
-        {editable && user.role !== "owner" && (
+        {editable && !runsService(user) && (
           <section className="card space-y-2 p-4 text-sm">
             <h2 className="font-semibold">Go over it with the customer</h2>
             {sendProblems(p).length > 0 ? (
@@ -205,7 +205,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
               </a>
             )}
             <p className="text-xs text-gray-500">
-              Presenting locks this version so the customer can sign on this device. To text the link instead, ask the owner.
+              Presenting locks this version so the customer can sign on this device. To text the link instead, ask the office.
             </p>
           </section>
         )}

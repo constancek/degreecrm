@@ -40,7 +40,7 @@ export default async function PrivacyPage() {
               <strong>Customers and people who contact us</strong>, for example through our booking form, a proposal link, or a text message.
             </li>
             <li>
-              <strong>Our staff</strong> (the owner and our technicians), who sign in to the CRM with their Google accounts.
+              <strong>Our staff</strong> (the owner, office staff and technicians), who sign in to the CRM with their Google accounts.
             </li>
           </ul>
           <p className="mt-2">The CRM is a business tool for our own company. It isn&apos;t offered to the public as an app.</p>

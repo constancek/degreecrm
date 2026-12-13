@@ -13,7 +13,7 @@ import { formatAddress, leadStageEmbed } from "@/lib/notifications/discord-embed
 import { CALENDAR_SCOPE, CalendarError, getCalendarClient } from "@/lib/integrations/google-calendar";
 import type { Prisma } from "@/generated/prisma/client";
 import type { LeadStage, VisitStatus } from "@/generated/prisma/enums";
-import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, isOwner, type Actor } from "./actor";
+import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, runsService, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { changeStage } from "./leads";
 import { enqueueDiscord, flushOutboxSoon } from "./outbox";
@@ -40,7 +40,7 @@ export type FullVisit = Prisma.VisitGetPayload<{ include: typeof visitInclude }>
 
 /** Owner sees everything; techs see their own visits. */
 function visitScope(actor: Actor): Prisma.VisitWhereInput {
-  return isOwner(actor) ? {} : { techId: (actor as { id: string }).id };
+  return runsService(actor) ? {} : { techId: (actor as { id: string }).id };
 }
 
 export async function getVisit(actor: Actor, id: string) {
@@ -94,7 +94,7 @@ const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
 const visitNoun = (v: { kind: string; job?: { title: string } | null }) => (v.kind === "job" && v.job ? `your ${v.job.title.split(" — ")[0]!.toLowerCase()}` : "your service call");
 
 export async function scheduleVisit(actor: Actor, raw: z.input<typeof scheduleInput>) {
-  if (!isOwner(actor)) throw new ForbiddenError("Only the owner schedules visits");
+  if (!runsService(actor)) throw new ForbiddenError("Only the office schedules visits");
   const input = scheduleInput.parse(raw);
   const lead = await db.lead.findUnique({ where: { id: input.leadId } });
   if (!lead) throw new NotFoundError("Lead not found");
@@ -190,7 +190,7 @@ export async function rescheduleVisit(
   input: { start: Date; end: Date; techId?: string; arrivalStart?: Date | null; arrivalEnd?: Date | null },
   opts: { source?: "crm" | "google"; notifyCustomer?: boolean } = {},
 ) {
-  if (opts.source !== "google" && !isOwner(actor)) throw new ForbiddenError("Only the owner reschedules visits");
+  if (opts.source !== "google" && !runsService(actor)) throw new ForbiddenError("Only the office reschedules visits");
   if (!(input.end > input.start)) throw new ValidationError("The end time must be after the start");
   const v = await db.visit.findUnique({ where: { id }, include: { tech: true, lead: { include: { customer: true, property: true, assignedTo: { select: { name: true } } } } } });
   if (!v) throw new NotFoundError("Visit not found");
@@ -254,7 +254,7 @@ export async function cancelVisit(
   reason?: string,
   opts: { notifyCustomer?: boolean; source?: "crm" | "google" } = {},
 ) {
-  if (opts.source !== "google" && !isOwner(actor)) throw new ForbiddenError("Only the owner cancels visits");
+  if (opts.source !== "google" && !runsService(actor)) throw new ForbiddenError("Only the office cancels visits");
   const v = await db.visit.findUnique({ where: { id }, include: { lead: { include: { customer: true, property: true, assignedTo: { select: { name: true } } } } } });
   if (!v) throw new NotFoundError("Visit not found");
   if (v.status === "cancelled") return;
@@ -351,7 +351,7 @@ export async function needsReschedule(actor: Actor, id: string, input: { reason:
     });
     await flushOutboxSoon();
   }
-  if (actor.kind === "user" && !isOwner(actor)) {
+  if (actor.kind === "user" && !runsService(actor)) {
     await alertOwner(`${actor.name} can't make ${v.lead.customer.name} (${when(v.start)}): ${reason.label}${note ? ` — ${note}` : ""}. Reschedule: ${appUrl()}/leads/${v.leadId}`);
   }
   const notify = input.notifyCustomer ?? input.reason !== "customer_request";

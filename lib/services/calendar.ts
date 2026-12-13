@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { decrypt } from "@/lib/crypto";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { getCalendarClient } from "@/lib/integrations/google-calendar";
-import { isOwner, type Actor } from "./actor";
+import { runsService, type Actor } from "./actor";
 import { listVisits } from "./visits";
 
 export type CalendarUser = { id: string; name: string; connected: boolean; calendarEmail: string | null };
@@ -47,7 +47,7 @@ export type CalendarItem =
 export async function calendarUsers(actor: Actor): Promise<CalendarUser[]> {
   const me = (actor as { id: string }).id;
   const users = await db.user.findMany({
-    where: { active: true, ...(isOwner(actor) ? {} : { id: me }) },
+    where: { active: true, ...(runsService(actor) ? { OR: [{ role: { not: "office" } }, { id: me }] } : { id: me }) },
     orderBy: [{ role: "asc" }, { name: "asc" }],
     select: { id: true, name: true, googleRefreshToken: true, googleCalendarEmail: true },
   });
@@ -60,7 +60,7 @@ export async function calendarItems(
 ): Promise<{ items: CalendarItem[]; failed: string[] }> {
   const me = (actor as { id: string }).id;
   const allowed = new Set((await calendarUsers(actor)).map((u) => u.id));
-  if (isOwner(actor)) allowed.add(UNASSIGNED);
+  if (runsService(actor)) allowed.add(UNASSIGNED);
   const userIds = opts.userIds.filter((id) => allowed.has(id));
   if (userIds.length === 0) return { items: [], failed: [] };
 

@@ -8,7 +8,7 @@ import { ForbiddenError, ValidationError } from "@/lib/services/actor";
 import { removeLogo, saveCompanyDetails, saveLogo } from "@/lib/services/company";
 import { saveTerms } from "@/lib/services/terms";
 import { saveTaxRates } from "@/lib/services/tax";
-import { addTech } from "@/lib/services/users";
+import { addStaff, updateStaff, type StaffAccess } from "@/lib/services/users";
 
 export type SettingsState = { error?: string; ok?: string } | undefined;
 
@@ -104,12 +104,25 @@ export async function saveTaxRatesAction(_prev: SettingsState, fd: FormData): Pr
   return { ok: "Tax rates saved" };
 }
 
-export async function addTechAction(_prev: SettingsState, fd: FormData): Promise<SettingsState> {
+const access = (fd: FormData) => ({ role: s(fd, "role") as StaffAccess["role"], companyIds: fd.getAll("companyIds").map(String) });
+
+export async function addStaffAction(_prev: SettingsState, fd: FormData): Promise<SettingsState> {
   const user = await requireUser();
   try {
-    const tech = await addTech(user, { name: s(fd, "name"), email: s(fd, "email") });
+    const added = await addStaff(user, { name: s(fd, "name"), email: s(fd, "email"), ...access(fd) });
     revalidatePath("/settings");
-    return { ok: `${tech.name} can now sign in with Google as ${tech.email}.` };
+    return { ok: `${added.name} can now sign in with Google as ${added.email}.` };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function updateStaffAction(id: string, _prev: SettingsState, fd: FormData): Promise<SettingsState> {
+  const user = await requireUser();
+  try {
+    const { openVisits } = await updateStaff(user, id, { ...access(fd), active: fd.get("active") === "on" });
+    revalidatePath("/settings");
+    return { ok: openVisits ? `Saved. They still have ${openVisits} open ${openVisits === 1 ? "visit" : "visits"} to give to someone else.` : "Saved" };
   } catch (err) {
     return fail(err);
   }

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/session";
 import { parseDollars } from "@/lib/money";
-import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/services/actor";
+import { ForbiddenError, NotFoundError, ValidationError, runsService } from "@/lib/services/actor";
 import {
   RESCHEDULE_REASONS,
   cancelVisit,
@@ -217,7 +217,7 @@ export async function milestoneInvoiceAction(jobId: string, milestoneId: string)
 
 export async function finalInvoiceAction(jobId: string): Promise<Result> {
   const user = await requireUser();
-  if (user.role !== "owner") return { error: "Only the owner can invoice" };
+  if (!runsService(user)) return { error: "Only the office can invoice" };
   try {
     await createFinalInvoice(user, jobId);
   } catch (err) {
@@ -259,7 +259,7 @@ export async function sendTextAction(leadId: string, _prev: Result | undefined, 
   const user = await requireUser();
   try {
     const lead = await db.lead.findUniqueOrThrow({ where: { id: leadId } });
-    if (user.role !== "owner" && lead.assignedToId !== user.id) throw new ForbiddenError("Not your lead");
+    if (!runsService(user) && lead.assignedToId !== user.id) throw new ForbiddenError("Not your lead");
     const res = await sendCustomerText(user, { customerId: lead.customerId, leadId, body: String(fd.get("body") ?? "") });
     if (!res.ok) return { error: `Not sent: ${res.reason}` };
   } catch (err) {

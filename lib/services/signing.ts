@@ -12,7 +12,7 @@ import { getBlobStore } from "@/lib/integrations/blob";
 import { getEmailClient } from "@/lib/integrations/email";
 import { renderUrlToPdf, printUrl } from "@/lib/pdf";
 import { leadStageEmbed } from "@/lib/notifications/discord-embeds";
-import { ForbiddenError, SYSTEM, ValidationError, isOwner, type Actor } from "./actor";
+import { ForbiddenError, SYSTEM, ValidationError, runsService, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { changeStage } from "./leads";
 import { enqueueDiscord, flushOutboxSoon } from "./outbox";
@@ -124,7 +124,7 @@ export async function signProposal(
 
 /** Owner records that the customer signed a paper copy (or approved another way). */
 export async function recordPaperApproval(actor: Actor, proposalId: string, input: { optionId: string; signerName: string; note?: string }) {
-  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can record an approval");
+  if (!runsService(actor)) throw new ForbiddenError("Only the office can record an approval");
   const p = await db.proposal.findUnique({ where: { id: proposalId }, include: { lead: { include: { customer: true } } } });
   if (!p) throw new ValidationError("Proposal not found");
   if (p.status === "signed") throw new ValidationError("This proposal is already signed");

@@ -7,7 +7,7 @@ import { appUrl } from "@/lib/env";
 import { TRADE_IDS } from "@/lib/stages";
 import { WINDOWS, bookableDates, dateLabel, windowLabel } from "@/lib/booking";
 import { easternMidnight } from "./dispatch";
-import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, isOwner, type Actor } from "./actor";
+import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, runsService, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { createLead } from "./leads";
 import { enqueueDiscord, flushOutboxSoon } from "./outbox";
@@ -171,7 +171,7 @@ export function windowTimes(date: string, windowId: string) {
  * With a tech the customer gets the confirmation text; without one it waits in "Needs tech".
  */
 export async function confirmBooking(actor: Actor, bookingId: string, input: { techId?: string | null; date?: string; window?: string; hours?: number }) {
-  if (!isOwner(actor)) throw new ForbiddenError("Only the owner confirms bookings");
+  if (!runsService(actor)) throw new ForbiddenError("Only the office confirms bookings");
   const b = await db.bookingRequest.findUnique({ where: { id: bookingId } });
   if (!b) throw new NotFoundError("Booking request not found");
   if (b.status !== "pending") throw new ValidationError("This request was already handled");
@@ -190,7 +190,7 @@ export async function confirmBooking(actor: Actor, bookingId: string, input: { t
 }
 
 export async function declineBooking(actor: Actor, bookingId: string, opts: { textCustomer?: string } = {}) {
-  if (!isOwner(actor)) throw new ForbiddenError("Only the owner handles bookings");
+  if (!runsService(actor)) throw new ForbiddenError("Only the office handles bookings");
   const b = await db.bookingRequest.findUnique({ where: { id: bookingId }, include: { lead: true } });
   if (!b || b.status !== "pending") throw new ValidationError("This request was already handled");
   await db.bookingRequest.update({ where: { id: bookingId }, data: { status: "declined" } });

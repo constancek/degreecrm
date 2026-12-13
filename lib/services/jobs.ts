@@ -6,7 +6,7 @@ import { formatCents, percentOf } from "@/lib/money";
 import type { Prisma } from "@/generated/prisma/client";
 import { QuickBooksError } from "@/lib/integrations/quickbooks";
 import { getQuickBooksClient } from "./quickbooks-auth";
-import { NotFoundError, SYSTEM, ValidationError, isOwner, ForbiddenError, type Actor } from "./actor";
+import { NotFoundError, SYSTEM, ValidationError, runsService, ForbiddenError, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { changeStage, leadScope } from "./leads";
 import { enqueueDiscord, flushOutboxSoon } from "./outbox";
@@ -40,7 +40,7 @@ export function requireServiceJob<T extends { leadId: string | null; proposalId:
 
 export async function getJob(actor: Actor, id: string) {
   const job = await db.job.findFirst({
-    where: { id, leadId: { not: null }, ...(isOwner(actor) ? {} : { OR: [{ assignedToId: (actor as { id: string }).id }, { lead: leadScope(actor) }, { visits: { some: { techId: (actor as { id: string }).id } } }] }) },
+    where: { id, leadId: { not: null }, ...(runsService(actor) ? {} : { OR: [{ assignedToId: (actor as { id: string }).id }, { lead: leadScope(actor) }, { visits: { some: { techId: (actor as { id: string }).id } } }] }) },
     include: jobInclude,
   });
   if (!job || !isServiceJob(job)) throw new NotFoundError("Job not found");
@@ -52,7 +52,7 @@ export async function listJobs(actor: Actor, opts: { status?: string[] } = {}) {
     where: {
       leadId: { not: null },
       ...(opts.status ? { status: { in: opts.status as never } } : {}),
-      ...(isOwner(actor) ? {} : { assignedToId: (actor as { id: string }).id }),
+      ...(runsService(actor) ? {} : { assignedToId: (actor as { id: string }).id }),
     },
     include: { lead: { include: { customer: true, property: true } }, visits: { where: { status: { not: "cancelled" } }, orderBy: { start: "asc" } } },
     orderBy: { createdAt: "desc" },
@@ -66,7 +66,7 @@ export function balanceCents(job: { totalCents: number; payments: { status: stri
 }
 
 export async function updateJob(actor: Actor, id: string, input: { durationHours?: number; assignedToId?: string | null }) {
-  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can change jobs");
+  if (!runsService(actor)) throw new ForbiddenError("Only the office can change jobs");
   if (input.durationHours !== undefined && !(input.durationHours > 0 && input.durationHours <= 80)) throw new ValidationError("Hours must be between 0 and 80");
   return db.job.update({ where: { id }, data: input });
 }
@@ -106,7 +106,7 @@ async function qboCustomerFor(qbo: NonNullable<Awaited<ReturnType<typeof getQuic
  * milestone isn't invoiced here; it's the final invoice for the balance when the job is complete.
  */
 export async function createMilestoneInvoice(actor: Actor, jobId: string, milestoneId: string) {
-  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can send invoices");
+  if (!runsService(actor)) throw new ForbiddenError("Only the office can send invoices");
   const job = requireServiceJob(await db.job.findUniqueOrThrow({ where: { id: jobId }, include: { lead: { include: { customer: true, property: true } }, proposal: { include: { milestones: { orderBy: { sortOrder: "asc" } } } } } }));
   const milestones = job.proposal.milestones;
   const m = milestones.find((x) => x.id === milestoneId);
@@ -199,7 +199,7 @@ export async function createFinalInvoice(actor: Actor, jobId: string) {
 
 /** Owner records the final payment by hand (check, cash…). */
 export async function recordFinalPayment(actor: Actor, jobId: string, input: { method: "check" | "cash" | "card" | "other"; amountCents: number; note?: string }) {
-  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can record payments");
+  if (!runsService(actor)) throw new ForbiddenError("Only the office can record payments");
   if (!(input.amountCents > 0)) throw new ValidationError("Enter the amount received");
   requireServiceJob(await db.job.findUniqueOrThrow({ where: { id: jobId } }));
   await db.payment.create({

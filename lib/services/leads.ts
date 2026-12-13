@@ -3,7 +3,7 @@ import { normalizeEmail, normalizePhone } from "@/lib/phone";
 import { leadStageEmbed } from "@/lib/notifications/discord-embeds";
 import type { LeadStage } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
-import { ForbiddenError, NotFoundError, ValidationError, isOwner, type Actor } from "./actor";
+import { ForbiddenError, NotFoundError, ValidationError, runsService, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { enqueueDiscord, flushOutboxSoon } from "./outbox";
 import { geocodePropertySoon } from "./geocode";
@@ -31,7 +31,7 @@ export function leadScope(actor: Actor): Prisma.LeadWhereInput {
 }
 
 function scope(actor: Actor): Prisma.LeadWhereInput {
-  return isOwner(actor) ? {} : { assignedToId: (actor as { id: string }).id };
+  return runsService(actor) ? {} : { assignedToId: (actor as { id: string }).id };
 }
 
 async function loadScoped(tx: Tx | typeof db, actor: Actor, id: string) {
@@ -115,7 +115,8 @@ export async function createLead(actor: Actor, raw: CreateLeadInput) {
   const input = createLeadInput.parse(raw);
 
   let assignedToId = input.assignedToId ?? null;
-  if (!isOwner(actor)) {
+  if (!runsService(actor)) {
+    if (actor.kind === "user" && actor.role === "office") throw new ForbiddenError("You don't have access to that company");
     // Techs can create leads but they land on their own board.
     assignedToId = (actor as { id: string }).id;
   } else if (assignedToId) {
@@ -262,7 +263,7 @@ export async function changeStage(
 }
 
 export async function assignLead(actor: Actor, leadId: string, userId: string | null) {
-  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can assign leads");
+  if (!runsService(actor)) throw new ForbiddenError("Only the office can assign leads");
   return db.$transaction(async (tx) => {
     const lead = await loadScoped(tx, actor, leadId);
     if (lead.assignedToId === userId) return lead;

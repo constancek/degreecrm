@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { formatPhone } from "@/lib/phone";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
-import { ForbiddenError, NotFoundError, ValidationError, isOwner } from "@/lib/services/actor";
+import { ForbiddenError, NotFoundError, ValidationError, runsService } from "@/lib/services/actor";
 import { createLead, searchLeads } from "@/lib/services/leads";
 import { scheduleVisit } from "@/lib/services/visits";
 import { bookingTimes } from "@/lib/services/booking";
@@ -17,7 +17,7 @@ export type AppointmentResult = { error?: string; ok?: string; leadId?: string }
 /** Lead picker in "New appointment" (owner only, like scheduling itself). */
 export async function lookupLeadsAction(query: string): Promise<LeadOption[]> {
   const user = await requireUser();
-  if (!isOwner(user)) return [];
+  if (!runsService(user)) return [];
   const leads = await searchLeads(user, query.slice(0, 100), { limit: 8 });
   const withJobs = new Set(
     (await db.job.findMany({ where: { leadId: { in: leads.map((l) => l.id) } }, select: { leadId: true } })).map((j) => j.leadId),
@@ -37,7 +37,7 @@ export async function createAppointmentAction(_prev: AppointmentResult | undefin
   const s = (k: string) => String(fd.get(k) ?? "").trim();
   const opt = (k: string) => s(k) || undefined;
   try {
-    if (!isOwner(user)) throw new ForbiddenError("Only the owner books appointments");
+    if (!runsService(user)) throw new ForbiddenError("Only the office books appointments");
     const kind = s("kind") === "job" ? "job" : "estimate";
     // No tech = book the time now; it waits in "Needs tech" and the customer is texted once one is assigned.
     const techId = s("techId") || null;

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { getLead } from "@/lib/services/leads";
-import { NotFoundError } from "@/lib/services/actor";
-import { listActiveStaff } from "@/lib/services/users";
+import { NotFoundError, runsService } from "@/lib/services/actor";
+import { listFieldStaff } from "@/lib/services/users";
 import { SOURCES, stageInfo, tradeLabel } from "@/lib/stages";
 import { formatPhone } from "@/lib/phone";
 import { formatDateTime, timeAgo } from "@/lib/format";
@@ -30,7 +30,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   });
   const booking = await db.bookingRequest.findFirst({ where: { leadId: lead.id, status: "pending" }, orderBy: { createdAt: "desc" } });
   const [staff, proposals, visits, jobs, messages, enrollments] = await Promise.all([
-    user.role === "owner" ? listActiveStaff() : Promise.resolve([]),
+    runsService(user) ? listFieldStaff() : Promise.resolve([]),
     listLeadProposals(user, lead.id),
     db.visit.findMany({ where: { leadId: lead.id }, orderBy: { start: "desc" }, include: { tech: { select: { name: true } } } }),
     db.job.findMany({ where: { leadId: lead.id }, orderBy: { createdAt: "desc" } }),
@@ -103,7 +103,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             techs={staff.map((s) => ({ id: s.id, name: s.name }))}
             defaultTechId={lead.assignedToId}
             dates={bookableDates()}
-            canConfirm={user.role === "owner"}
+            canConfirm={runsService(user)}
           />
         )}
 
@@ -161,13 +161,13 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           <h2 className="font-semibold">Visits</h2>
           <div className="mt-2">
             <VisitList
-              canEdit={user.role === "owner"}
+              canEdit={runsService(user)}
               visits={visits.map(visitRow)}
               techs={staff.map((s) => ({ id: s.id, name: s.name }))}
               canText={Boolean(lead.customer.phone) && !lead.customer.smsOptOut}
             />
           </div>
-          {user.role === "owner" && (
+          {runsService(user) && (
             <details className="mt-3">
               <summary className="cursor-pointer text-sm font-medium text-brand">Book an estimate visit</summary>
               <div className="mt-3">
@@ -254,7 +254,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         </section>
         <section className="card p-4">
           <h2 className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Assigned to</h2>
-          {user.role === "owner" ? (
+          {runsService(user) ? (
             <AssignForm
               leadId={lead.id}
               assignedToId={lead.assignedToId}

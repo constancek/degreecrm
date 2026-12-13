@@ -119,7 +119,7 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Calendar page: Google events are read live, never stored. Titles/links only for the viewer's own calendar; others see
   "Busy" (the privacy policy promises this). CRM-created events (crmVisitId) are skipped there and drawn from the DB.
 - Times: store UTC, show/compute in America/New_York (`easternMidnight`, `easternYmd` in dispatch.ts).
-- Adding a tech: owner uses Settings → Team → Add a tech (`addTech` creates an active User row, which is enough to sign
+- Adding a tech: owner uses Settings → Team → Add someone (`addStaff` creates an active User row, which is enough to sign
   in; no ALLOWED_EMAILS change). Deactivating the row blocks sign-in.
 - Techs see only Today + Calendar (+ Account). Office pages use `requireOffice()` (tech → /my-day). A visit's buttons
   come from `visitPhase()`: only the current step's action plus the exits that fit; don't add buttons outside it.
@@ -146,7 +146,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   `invoiceSums`. Customers open go.<host>/i/<token> once sent. Payments are typed in, nothing is charged; an invoice with
   payments can't be edited or voided. Changes lock the row (`lock`).
 - `scripts/release.sh` runs every check, then pushes the branch to main (production).
-- Role `office` exists in the schema but can't be assigned yet: most services still only know owner and tech.
+- Roles: `isOwner` = settings, price book, tax, terms, texts, full SSN/bank numbers, crew payments, deletes. `runsService` = owner
+  or office staff who work in Degree: leads, visits, jobs, customer money. `canWorkIn(companyId)` = one company. Office staff never
+  get leads or visits (`listFieldStaff`). Settings -> Team (users.ts `addStaff` / `updateStaff`).
 
 ## Commands
 

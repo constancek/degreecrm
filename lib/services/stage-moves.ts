@@ -7,7 +7,7 @@ import { STAGES } from "@/lib/stages";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import type { LeadStage } from "@/generated/prisma/enums";
-import { ValidationError, isOwner, type Actor } from "./actor";
+import { ValidationError, runsService, type Actor } from "./actor";
 import { changeStage, getLead } from "./leads";
 import { getCompany, depositPercentFor } from "./company";
 import { sendProblems, getProposal, sendProposal } from "./proposals";
@@ -41,7 +41,7 @@ export type StagePlan =
   | { kind: "requestReview"; hasReviewLink: boolean };
 
 const ownerOnly = (actor: Actor): StagePlan | null =>
-  isOwner(actor) ? null : { kind: "blocked", message: "Only the owner can do this step. Ask them, or use the job's buttons on My day." };
+  runsService(actor) ? null : { kind: "blocked", message: "Only the office can do this step. Ask them, or use the job's buttons on My day." };
 
 export async function planStageMove(actor: Actor, leadId: string, stage: LeadStage): Promise<StagePlan> {
   const lead = await getLead(actor, leadId);
@@ -58,7 +58,7 @@ export async function planStageMove(actor: Actor, leadId: string, stage: LeadSta
     : "";
   // Cancelling for a reschedule works from any column.
   if (stage === "needs_reschedule" && openVisit && ["scheduled", "en_route"].includes(openVisit.status)) {
-    if (!isOwner(actor) && openVisit.techId !== (actor as { id: string }).id) return { kind: "blocked", message: "Only the owner or the assigned tech can do this." };
+    if (!runsService(actor) && openVisit.techId !== (actor as { id: string }).id) return { kind: "blocked", message: "Only the office or the assigned tech can do this." };
     return { kind: "reschedule", visitId: openVisit.id, label: visitLabel };
   }
   // Moving backwards (or to the early stages) just moves the card.
@@ -67,7 +67,7 @@ export async function planStageMove(actor: Actor, leadId: string, stage: LeadSta
   const [proposals, job, techs] = await Promise.all([
     db.proposal.findMany({ where: { leadId }, orderBy: { version: "desc" }, include: { options: { orderBy: { sortOrder: "asc" } } } }),
     db.job.findFirst({ where: { leadId }, orderBy: { createdAt: "desc" }, include: { visits: { orderBy: { start: "asc" } }, payments: true } }),
-    db.user.findMany({ where: { active: true }, orderBy: [{ role: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
+    db.user.findMany({ where: { active: true, role: { not: "office" } }, orderBy: [{ role: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
   ]);
   const signed = proposals.find((p) => p.status === "signed");
   const live = proposals.find((p) => p.status === "sent" || p.status === "viewed");
@@ -97,7 +97,7 @@ export async function planStageMove(actor: Actor, leadId: string, stage: LeadSta
     case "on_site": {
       if (!openVisit) return { kind: "blocked", message: "There's no booked visit to update. Book one first." };
       if (!openVisit.techId) return { kind: "blocked", message: "Assign a tech to the visit first." };
-      if (!isOwner(actor) && openVisit.techId !== (actor as { id: string }).id) return { kind: "blocked", message: "This visit belongs to another tech." };
+      if (!runsService(actor) && openVisit.techId !== (actor as { id: string }).id) return { kind: "blocked", message: "This visit belongs to another tech." };
       return {
         kind: "visitStatus",
         visitId: openVisit.id,

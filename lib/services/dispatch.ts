@@ -32,7 +32,7 @@ export function addDaysYmd(ymd: string, days: number): string {
 }
 
 export async function boardData(actor: Actor, opts: { from: Date; to: Date }) {
-  const techs = await db.user.findMany({ where: { active: true }, orderBy: [{ role: "asc" }, { name: "asc" }] });
+  const techs = await db.user.findMany({ where: { active: true, role: { not: "office" } }, orderBy: [{ role: "asc" }, { name: "asc" }] });
   const [visits, busy, unscheduledJobs, leadsNeedingEstimate, needsTech] = await Promise.all([
     listVisits(actor, { from: opts.from, to: opts.to }),
     busyBlocks(techs.map((t) => t.id), opts.from, opts.to),
@@ -96,7 +96,7 @@ export async function findSlots(actor: Actor, raw: z.input<typeof slotQuery>, no
   const startYmd = q.fromDate ?? easternYmd(now);
   const from = easternMidnight(startYmd);
   const to = easternMidnight(addDaysYmd(startYmd, q.days));
-  const techs = await db.user.findMany({ where: { active: true, ...(q.techId ? { id: q.techId } : {}) }, orderBy: { name: "asc" } });
+  const techs = await db.user.findMany({ where: { active: true, role: { not: "office" }, ...(q.techId ? { id: q.techId } : {}) }, orderBy: { name: "asc" } });
   const visits = await db.visit.findMany({
     where: { techId: { in: techs.map((t) => t.id) }, status: { notIn: ["cancelled"] }, start: { lt: to }, end: { gt: from } },
     include: { lead: { include: { property: true } } },

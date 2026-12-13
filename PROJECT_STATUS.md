@@ -19,9 +19,9 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   Bulldog's texting number has to be added in Settings; until then the office copies the link.
 - Job checklists + saved checklists, crew work logs, other costs, job costing (both companies), Pay page, 1099 totals.
 - Bulldog invoices: percent-of-contract lines, private customer page + PDF, texts/reminders, payments, contract balance.
+- Office staff logins, per company, managed in Settings -> Team (also turns people's sign-in off).
 
 ## Next
-2. `office` role: decide per action in services, add to Settings -> Team.
 3. Copy the live Bulldog data (Doris, Anahita, Patel, POs, crew) with an import script. SSNs/bank numbers there use a
    different encryption key, so they must be decrypted and re-encrypted. Owner must approve before touching live data.
 4. Customer record, equipment + service plans, reports, then the rest of gap-analysis.md.

@@ -3,7 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import type { Actor } from "@/lib/services/actor";
+import { runsService, type Actor } from "@/lib/services/actor";
 
 export type StaffActor = Extract<Actor, { kind: "user" }>;
 
@@ -36,5 +36,12 @@ export async function requireOwner(): Promise<StaffActor> {
 export async function requireOffice(): Promise<StaffActor> {
   const user = await requireUser();
   if (user.role === "tech") redirect("/my-day");
+  return user;
+}
+
+/** Degree's office pages (pipeline, dispatch, price book): not for office staff who only work in Bulldog. */
+export async function requireServiceOffice(): Promise<StaffActor> {
+  const user = await requireOffice();
+  if (!runsService(user)) redirect("/jobs");
   return user;
 }

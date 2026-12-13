@@ -4,7 +4,7 @@ import { appUrl } from "@/lib/env";
 import { formatPhone } from "@/lib/phone";
 import { SOURCE_IDS, STAGE_IDS, TRADE_IDS, stageInfo } from "@/lib/stages";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
-import { ForbiddenError, NotFoundError, ValidationError, type Actor } from "@/lib/services/actor";
+import { ForbiddenError, NotFoundError, ValidationError, runsService, type Actor } from "@/lib/services/actor";
 import { createLead, getLead, logNote, searchLeads, type LeadSummary } from "@/lib/services/leads";
 import { listPriceBook } from "@/lib/services/pricebook";
 import {
@@ -94,7 +94,7 @@ export function buildMcpServer(actor: StaffActor) {
         "For estimates: read the lead and get_price_book, draft the three packages (Essential = tier good, Premium = better, Supreme = best) " +
         "in the chat and confirm with the user, then create_proposal_draft. Each package is sold at one lump-sum price that the user gives you " +
         "(update_proposal_option packagePriceDollars); never invent a price. Included lines are the scope list (no prices); only optional add-ons are priced. " +
-        "Drafts are reviewed and sent by the owner (send_proposal is owner-only). " +
+        "Drafts are reviewed and sent by the office (send_proposal is office-only). " +
         (actor.role === "tech" ? "As a tech you only see leads assigned to you." : ""),
     },
   );
@@ -344,13 +344,13 @@ export function buildMcpServer(actor: StaffActor) {
     }),
   );
 
-  if (actor.role === "owner") {
+  if (runsService(actor)) {
     server.registerTool(
       "send_proposal",
       {
         title: "Send proposal",
         description:
-          "Owner only. Send a draft proposal to the customer: creates the private link (valid 30 days), moves the lead to Estimate sent " +
+          "Office only. Send a draft proposal to the customer: creates the private link (valid 30 days), moves the lead to Estimate sent " +
           "and optionally texts the link from the company number. Confirm with the user before calling.",
         inputSchema: { proposalId: z.string(), textCustomer: z.boolean().default(true) },
         annotations: { destructiveHint: false, openWorldHint: true },
@@ -480,7 +480,7 @@ export function buildMcpServer(actor: StaffActor) {
     }),
   );
 
-  if (actor.role === "owner") {
+  if (runsService(actor)) {
     server.registerTool(
       "list_booking_requests",
       {
@@ -490,7 +490,7 @@ export function buildMcpServer(actor: StaffActor) {
         annotations: { readOnlyHint: true },
       },
       run(actor, "list_booking_requests", async () => {
-        const [list, team] = await Promise.all([pendingBookings(), db.user.findMany({ where: { active: true }, select: { id: true, name: true, role: true } })]);
+        const [list, team] = await Promise.all([pendingBookings(), db.user.findMany({ where: { active: true, role: { not: "office" } }, select: { id: true, name: true, role: true } })]);
         return {
           result: {
             requests: list.map((b) => ({
