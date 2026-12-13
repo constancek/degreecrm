@@ -7,7 +7,7 @@ test("left menu, Create menu and Search records", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   const menu = page.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link", { name: "Pipeline" })).toHaveAttribute("aria-current", "page");
+  await expect(menu.getByRole("link", { name: "Pipeline", exact: true })).toHaveAttribute("aria-current", "page");
 
   // Home: the office's first screen.
   await page.goto("/");
@@ -48,15 +48,16 @@ test("left menu, Create menu and Search records", async ({ page }) => {
   // Bulldog has its own menu and Create list.
   await page.getByRole("button", { name: "Bulldog" }).click();
   await expect(menu.getByRole("link", { name: "Invoices" })).toBeVisible();
+  for (const title of ["Sales", "Jobs", "Documents", "Team"]) await expect(menu.getByRole("list", { name: title })).toBeVisible();
   await expect(page.getByRole("region", { name: "Open jobs" })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/home-bulldog.png`, fullPage: true });
-  await expect(menu.getByRole("link", { name: "Pipeline" })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "Pipeline", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Job", "Customer", "Crew member"]);
   await page.keyboard.press("Escape");
   if (shots) await page.screenshot({ path: `${shots}/shell-bulldog.png` });
   await page.getByRole("button", { name: "Degree" }).click();
-  await expect(menu.getByRole("link", { name: "Pipeline" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Pipeline", exact: true })).toBeVisible();
 
   // Phones: the menu slides in from the left and closes after picking a page.
   await page.setViewportSize({ width: 390, height: 844 });

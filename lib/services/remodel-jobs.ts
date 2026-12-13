@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import { db, type Tx } from "@/lib/db";
+import { invoiceSums } from "@/lib/invoice-labels";
 import { JOB_STATUS_LABEL, OPEN_ITEM_STATUSES, REMODEL_STATUSES, type RemodelStatus } from "@/lib/job-labels";
 import { normalizeEmail, normalizePhone } from "@/lib/phone";
 import type { Prisma } from "@/generated/prisma/client";
@@ -183,4 +184,41 @@ export async function listRemodelJobs(actor: Actor, opts: { companyId: string; f
 /** Latest entries on a job's timeline. */
 export function jobActivity(jobId: string) {
   return db.activity.findMany({ where: { jobId }, orderBy: { createdAt: "desc" }, take: 40, include: { user: { select: { name: true } } } });
+}
+
+/** Bulldog's jobs pipeline: each live job with what it's worth, what's been received, and materials still to come. */
+export async function remodelBoard(actor: Actor, companyId: string, today: string) {
+  requireCompany(actor, companyId);
+  const jobs = await db.job.findMany({
+    where: { companyId, leadId: null, status: { not: "cancelled" } },
+    include: {
+      customer: { select: { id: true, name: true } },
+      property: { select: { street: true, city: true } },
+      invoices: { include: { items: { select: { qty: true, unitCents: true } }, payments: { select: { amountCents: true } } } },
+      purchaseOrders: { where: { status: { not: "cancelled" } }, include: { items: { select: { status: true } } } },
+    },
+    orderBy: [{ startDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+    take: 500,
+  });
+  return jobs.map((j) => {
+    const sums = j.invoices.map((i) => invoiceSums(i, today));
+    const paidCents = sums.reduce((s, x) => s + x.paidCents, 0);
+    const invoicedCents = j.invoices.reduce((s, i, n) => s + (i.status === "sent" ? sums[n]!.totalCents : 0), 0);
+    return {
+      id: j.id,
+      number: j.number,
+      title: j.title,
+      status: j.status,
+      customer: j.customer,
+      street: j.property?.street ?? null,
+      startDate: j.startDate,
+      endDate: j.endDate,
+      totalCents: j.totalCents,
+      paidCents,
+      invoicedCents,
+      balanceCents: Math.max(0, j.totalCents - paidCents),
+      itemsToCome: j.purchaseOrders.reduce((n, p) => n + p.items.filter((i) => OPEN_ITEM_STATUSES.includes(i.status)).length, 0),
+      updatedAt: j.updatedAt,
+    };
+  });
 }

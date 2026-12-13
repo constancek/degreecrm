@@ -97,6 +97,7 @@ export async function customerMoney(actor: Actor, id: string, today: string) {
   ]);
   let paidCents = 0;
   let owedCents = 0;
+  let unpaidInvoices = 0;
   for (const j of jobs) {
     const jobPaid = j.payments.reduce((s, p) => s + p.amountCents, 0);
     paidCents += jobPaid;
@@ -105,13 +106,14 @@ export async function customerMoney(actor: Actor, id: string, today: string) {
       const sums = invoiceSums(inv, today);
       paidCents += sums.paidCents;
       if (inv.status === "sent") owedCents += Math.max(0, sums.balanceCents);
+      if (inv.status === "sent" && sums.balanceCents > 0) unpaidInvoices++;
     }
   }
   for (const b of bills) {
     if (b.paidOn) paidCents += b.amountCents;
     else if (b.dueOn <= today) owedCents += b.amountCents;
   }
-  return { paidCents, owedCents };
+  return { paidCents, owedCents, unpaidInvoices };
 }
 
 const contactFields = { phone: z.string().trim().max(40), email: z.string().trim().max(200) };

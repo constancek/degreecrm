@@ -29,6 +29,7 @@ import {
 } from "@/lib/services/customers";
 import { easternYmd } from "@/lib/services/dispatch";
 import { customerPlans, listPlanTemplates } from "@/lib/services/plans";
+import { companyScope } from "@/lib/company-scope";
 import { requireOffice } from "@/lib/session";
 import { TRADES, stageInfo } from "@/lib/stages";
 import { addMonths } from "@/lib/ymd";
@@ -73,9 +74,48 @@ export default async function CustomerPage({
   const money = await customerMoney(user, id, today);
   const remodel = companies.find((x) => x.kind === "remodel");
   const sellable = templates.filter((t) => t.active);
+  // Bulldog's look: money cards across the top and pill tabs, like the remodeling CRM the office used before.
+  const bulldogLook = (await companyScope()).current.kind === "remodel";
+  const PILL: Record<Tab, string> = {
+    profile: "bg-violet-50",
+    work: "bg-emerald-50",
+    plans: "bg-sky-50",
+    activity: "bg-amber-50",
+  };
 
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 lg:grid-cols-[1fr_340px]">
+      {bulldogLook && (
+        <section
+          aria-label="Money"
+          className="grid gap-3 sm:grid-cols-3 lg:col-span-2"
+        >
+          <div className="rounded-lg border border-brand/30 bg-brand/10 p-4">
+            <div className="text-xs font-medium tracking-wide text-gray-600 uppercase">
+              Open balance
+            </div>
+            <div className="mt-1 text-2xl font-semibold tabular-nums">
+              {formatCents(money.owedCents, { cents: true })}
+            </div>
+          </div>
+          <div className="card p-4">
+            <div className="text-xs font-medium tracking-wide text-gray-600 uppercase">
+              Lifetime revenue
+            </div>
+            <div className="mt-1 text-2xl font-semibold tabular-nums">
+              {formatCents(money.paidCents, { cents: true })}
+            </div>
+          </div>
+          <div className="card p-4">
+            <div className="text-xs font-medium tracking-wide text-gray-600 uppercase">
+              Unpaid invoices
+            </div>
+            <div className="mt-1 text-2xl font-semibold">
+              {money.unpaidInvoices} open
+            </div>
+          </div>
+        </section>
+      )}
       <div className="min-w-0 space-y-4">
         <div>
           <nav aria-label="Breadcrumb" className="text-sm text-gray-500">
@@ -95,6 +135,11 @@ export default async function CustomerPage({
             ))}
           </div>
         </div>
+        {bulldogLook && (
+          <p className="-mt-2 text-sm text-gray-500">
+            Customer since {formatYmd(easternYmd(c.createdAt))}
+          </p>
+        )}
         {c.doNotService && (
           <p
             role="status"
@@ -106,7 +151,11 @@ export default async function CustomerPage({
 
         <nav
           aria-label="Customer sections"
-          className="flex gap-1 overflow-x-auto border-b border-gray-200"
+          className={
+            bulldogLook
+              ? "flex flex-wrap gap-2"
+              : "flex gap-1 overflow-x-auto border-b border-gray-200"
+          }
         >
           {(
             [
@@ -126,7 +175,11 @@ export default async function CustomerPage({
                   : `/customers/${id}?tab=${key}`
               }
               aria-current={tab === key ? "page" : undefined}
-              className={`-mb-px border-b-2 px-3 py-2.5 text-sm whitespace-nowrap ${tab === key ? "border-brand font-semibold text-gray-900" : "border-transparent text-gray-600 hover:text-gray-900"}`}
+              className={
+                bulldogLook
+                  ? `rounded-full border-2 px-4 py-1.5 text-sm whitespace-nowrap text-gray-800 ${PILL[key]} ${tab === key ? "border-brand font-semibold" : "border-transparent hover:border-gray-300"}`
+                  : `-mb-px border-b-2 px-3 py-2.5 text-sm whitespace-nowrap ${tab === key ? "border-brand font-semibold text-gray-900" : "border-transparent text-gray-600 hover:text-gray-900"}`
+              }
             >
               {label}
               {count > 0 && (
@@ -475,6 +528,7 @@ export default async function CustomerPage({
         <section
           aria-label="Summary"
           className="card grid grid-cols-3 gap-3 p-4 text-sm lg:grid-cols-1"
+          hidden={bulldogLook}
         >
           <h2 className="col-span-3 font-semibold lg:col-span-1">Summary</h2>
           <div>

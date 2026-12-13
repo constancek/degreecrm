@@ -24,7 +24,7 @@ test("the owner adds Bulldog office staff, who see only Bulldog, then turns them
   await o.getByLabel("Test login (E2E_AUTH)").fill(email);
   await o.getByRole("button", { name: "Sign in without Google" }).click();
   await expect(o.getByRole("heading", { name: "Hi Lee" })).toBeVisible();
-  await expect(o.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Pipeline" })).toHaveCount(0);
+  await expect(o.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Pipeline", exact: true })).toHaveCount(0);
   for (const path of ["/pipeline", "/dispatch", "/pricebook", "/leads/new"]) {
     await o.goto(path);
     await expect(o).toHaveURL(/\/jobs$/);

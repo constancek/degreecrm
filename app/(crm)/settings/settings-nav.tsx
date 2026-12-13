@@ -20,7 +20,7 @@ export function SettingsNav({ isOwner }: { isOwner: boolean }) {
             <Link
               href={sectionHref(s)}
               aria-current={active === s.key ? "page" : undefined}
-              className={`block rounded-lg px-3 py-2 text-sm whitespace-nowrap ${active === s.key ? "bg-blue-50 font-medium text-brand" : "text-gray-700 hover:bg-gray-100"}`}
+              className={`block rounded-lg px-3 py-2 text-sm whitespace-nowrap ${active === s.key ? "bg-brand/10 font-medium text-brand" : "text-gray-700 hover:bg-gray-100"}`}
             >
               {s.label}
             </Link>

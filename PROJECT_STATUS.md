@@ -41,6 +41,12 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   search, next visit, tech, total and still owed. Bulldog's list already had this.
 - Settings: its own left menu (?section=company|team|crew|invoices|taxes|terms|notifications|connections, plus
   /settings/texts); one section per page. Non-owners see only Connections.
+- Bulldog look (owner asked for DripJobs-like, 2026-12-13): purple accent ([data-theme="remodel"] in globals.css),
+  titled menu groups Sales / Jobs / Documents / Team, Jobs pipeline board at /jobs/board (status columns, balance,
+  dates, materials still to come, "Move to"), customer page money cards (open balance, lifetime revenue, unpaid
+  invoices) and pill tabs. Layout only; no DripJobs logo, art or code. Degree keeps the Housecall Pro look.
+- Customer import also reads Lead Source (kept in notes) and Created Date (customer since). DripJobs contacts export
+  (55 rows -> 53 customers) dry-run clean; live import waits for the owner's OK.
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).

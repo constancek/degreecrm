@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, switchCompany } from "./helpers";
 
 const shots = process.env.SHOTS;
 
@@ -61,6 +61,18 @@ test("a customer's record, equipment, a service plan and a Bulldog job", async (
   await page.getByRole("link", { name, exact: true }).click();
   await page.getByRole("navigation", { name: "Customer sections" }).getByRole("link", { name: "Jobs and leads" }).click();
   await expect(page.getByRole("link", { name: `Bath ${stamp}` })).toBeVisible();
+
+  // Bulldog's look of the same page: money cards on top and pill tabs; Degree keeps its Summary card.
+  const customerUrl = page.url().replace(/\?.*$/, "");
+  await expect(page.getByRole("region", { name: "Money" })).toHaveCount(0);
+  await switchCompany(page, "Bulldog", customerUrl);
+  const money = page.getByRole("region", { name: "Money" });
+  await expect(money).toContainText("Open balance");
+  await expect(money).toContainText("Lifetime revenue");
+  await expect(money).toContainText("0 open");
+  await expect(page.getByText(/^Customer since /)).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/customer-bulldog.png`, fullPage: true });
+  await switchCompany(page, "Degree", customerUrl);
 
   await page.setViewportSize({ width: 390, height: 844 });
   for (const path of [page.url(), "/customers", "/plans"]) {

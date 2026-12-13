@@ -6,7 +6,7 @@ test("switch to Bulldog, add a job, fill in a purchase order, see it on the job"
   await switchCompany(page, "Bulldog");
   await expect(page.getByRole("heading", { name: "Jobs", exact: true })).toBeVisible();
   // Degree's screens are gone from the menu.
-  await expect(page.getByRole("navigation").getByRole("link", { name: "Pipeline" })).toHaveCount(0);
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Pipeline", exact: true })).toHaveCount(0);
 
   const name = `E2E kitchen ${Date.now()}`;
   await page.getByRole("link", { name: "New job" }).first().click();
@@ -57,6 +57,15 @@ test("switch to Bulldog, add a job, fill in a purchase order, see it on the job"
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Status changed to On hold")).toBeVisible();
+
+  // Jobs pipeline: the job sits in On hold; "Move to" puts it in another column.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Jobs pipeline" }).click();
+  await expect(page.getByRole("heading", { name: "Jobs pipeline" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "On hold" }).getByRole("link", { name }).first()).toBeVisible();
+  await page.getByRole("combobox", { name: `Move ${name}` }).selectOption("in_progress");
+  await expect(page.getByRole("region", { name: "In progress" }).getByRole("link", { name }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "On hold" }).getByRole("link", { name })).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bulldog-board.png` });
 
   await page.goto("/purchase-orders?q=cabinet");
   await expect(page.getByRole("link", { name })).toBeVisible();

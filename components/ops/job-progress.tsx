@@ -59,11 +59,11 @@ export function JobProgress({ steps }: { steps: ProgressStep[] }) {
               <span className="relative z-10 flex flex-col items-center px-1">
                 {clickable ? (
                   s.action!.kind === "anchor" ? (
-                    <a href={s.action!.href} className="flex flex-col items-center rounded-md p-1 hover:bg-blue-50">
+                    <a href={s.action!.href} className="flex flex-col items-center rounded-md p-1 hover:bg-brand/10">
                       {inner}
                     </a>
                   ) : (
-                    <button type="button" onClick={() => setOpen(s)} className="flex flex-col items-center rounded-md p-1 hover:bg-blue-50" aria-label={`${s.label} — mark it now`}>
+                    <button type="button" onClick={() => setOpen(s)} className="flex flex-col items-center rounded-md p-1 hover:bg-brand/10" aria-label={`${s.label} — mark it now`}>
                       {inner}
                     </button>
                   )
