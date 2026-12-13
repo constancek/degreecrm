@@ -54,7 +54,12 @@ export async function listJobs(actor: Actor, opts: { status?: string[] } = {}) {
       ...(opts.status ? { status: { in: opts.status as never } } : {}),
       ...(runsService(actor) ? {} : { assignedToId: (actor as { id: string }).id }),
     },
-    include: { lead: { include: { customer: true, property: true } }, visits: { where: { status: { not: "cancelled" } }, orderBy: { start: "asc" } } },
+    include: {
+      lead: { include: { customer: true, property: true } },
+      visits: { where: { status: { not: "cancelled" } }, orderBy: { start: "asc" } },
+      assignedTo: { select: { name: true } },
+      payments: { select: { status: true, amountCents: true } },
+    },
     orderBy: { createdAt: "desc" },
     take: 300,
   });

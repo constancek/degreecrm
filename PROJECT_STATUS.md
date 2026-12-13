@@ -36,6 +36,9 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   with a made-up customer (nothing sent or charged).
 - Bulldog job page: step row Estimating -> Scheduled -> In progress -> Completed -> Invoiced -> Paid, stamped from the
   status history; the next status can be pressed (setRemodelStatus).
+- Customer page tabs: Profile / Jobs and leads / Service plans (Degree) / Activity (?tab=).
+- Degree jobs list: table with status filters (Open, Unscheduled, Scheduled, In progress, Finished not paid, Paid, All),
+  search, next visit, tech, total and still owed. Bulldog's list already had this.
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).

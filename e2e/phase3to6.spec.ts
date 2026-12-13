@@ -113,6 +113,16 @@ test("customer signs and pays the deposit; owner schedules; tech completes; invo
   await progress.getByRole("link", { name: /Pay/ }).click();
   await expect(page).toHaveURL(/#record-payment$/);
   if (shots) await page.screenshot({ path: `${shots}/job-progress-done.png`, fullPage: true });
+
+  // ---- Jobs list: the finished job sits under "Finished, not paid", and search finds it ----
+  await page.goto("/jobs?show=completed&q=Porter");
+  const row = page.getByRole("row").filter({ hasText: "James & Linda Porter" }).filter({ hasText: "Water heater" }).first();
+  await expect(row).toContainText("Invoiced");
+  await expect(row).toContainText("Mike Reyes");
+  await page.goto("/jobs?q=zzz-no-such-job");
+  await expect(page.getByText("No jobs match “zzz-no-such-job”.")).toBeVisible();
+  await page.goto("/jobs");
+  if (shots) await page.screenshot({ path: `${shots}/jobs-list.png`, fullPage: true });
 });
 
 test("dispatch board: slot finder books an estimate for a new lead", async ({ page }) => {
