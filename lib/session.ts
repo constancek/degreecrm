@@ -17,7 +17,7 @@ export const getCurrentUser = cache(async (): Promise<StaffActor | null> => {
   if (!id) return null;
   const user = await db.user.findUnique({ where: { id } });
   if (!user || !user.active) return null;
-  return { kind: "user", id: user.id, role: user.role, name: user.name, email: user.email, via: "web" };
+  return { kind: "user", id: user.id, role: user.role, name: user.name, email: user.email, companyIds: user.companyIds, via: "web" };
 });
 
 export async function requireUser(): Promise<StaffActor> {

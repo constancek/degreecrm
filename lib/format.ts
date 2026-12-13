@@ -28,3 +28,10 @@ export function initials(name: string): string {
     .map((p) => p[0]!.toUpperCase())
     .join("");
 }
+
+/** "2026-12-12" → "Dec 12" (with the year when it isn't this one). Calendar dates have no time zone. */
+export function formatYmd(ymd: string | null | undefined, now = new Date()): string {
+  if (!ymd) return "";
+  const d = new Date(`${ymd}T12:00:00Z`);
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", ...(d.getUTCFullYear() !== now.getUTCFullYear() ? { year: "numeric" } : {}) }).format(d);
+}

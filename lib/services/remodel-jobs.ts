@@ -1,0 +1,164 @@
+// Remodel (Bulldog) jobs: added by the office, numbered BRG-1001…, no lead or Degree estimate behind them.
+// Because there is no lead, none of Degree's texts, pipeline stages, reminders or QuickBooks invoices apply.
+
+import { z } from "zod";
+import { db, type Tx } from "@/lib/db";
+import { JOB_STATUS_LABEL, OPEN_ITEM_STATUSES, REMODEL_STATUSES, type RemodelStatus } from "@/lib/job-labels";
+import { normalizeEmail, normalizePhone } from "@/lib/phone";
+import type { Prisma } from "@/generated/prisma/client";
+import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
+import { recordActivity } from "./activity";
+import { nextNumber, requireCompany } from "./companies";
+import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
+import { poTotalCents } from "./purchase-orders";
+
+const ymd = z
+  .string()
+  .trim()
+  .regex(/^(\d{4}-\d{2}-\d{2})?$/, "Dates must be YYYY-MM-DD")
+  .transform((v) => v || null);
+const cents = z.number().int().min(0, "Amounts can't be negative").max(2_000_000_000, "That amount is too large");
+
+const remodelJobInput = z
+  .object({
+    title: z.string().trim().min(1, "Give the job a name").max(200),
+    customerName: z.string().trim().max(200),
+    customerPhone: z.string().trim().max(40),
+    customerEmail: z.string().trim().max(200),
+    street: z.string().trim().max(200),
+    city: z.string().trim().max(100),
+    state: z.string().trim().max(2),
+    zip: z.string().trim().max(10),
+    status: z.enum(REMODEL_STATUSES),
+    contractCents: cents,
+    materialsBudgetCents: cents,
+    startDate: ymd,
+    endDate: ymd,
+    notes: z.string().trim().max(10_000),
+  })
+  .refine((v) => !v.startDate || !v.endDate || v.endDate >= v.startDate, { message: "The finish date is before the start date", path: ["endDate"] });
+export type RemodelJobInput = z.input<typeof remodelJobInput>;
+type Parsed = z.output<typeof remodelJobInput>;
+
+const include = { customer: true, property: true, company: true } satisfies Prisma.JobInclude;
+
+const jobColumns = (i: Parsed) => ({
+  title: i.title,
+  status: i.status,
+  totalCents: i.contractCents,
+  materialsBudgetCents: i.materialsBudgetCents,
+  startDate: i.startDate,
+  endDate: i.endDate,
+  notes: i.notes,
+});
+
+async function propertyFor(tx: Tx, customerId: string, i: Parsed) {
+  if (!i.street) return null;
+  const p = await findOrCreateProperty(tx, customerId, { street: i.street, unit: undefined, city: i.city || undefined, state: i.state || undefined, zip: i.zip || undefined, county: undefined, notes: undefined });
+  // Same street, corrected city or ZIP.
+  return tx.property.update({ where: { id: p.id }, data: { city: i.city || p.city, state: (i.state || p.state).toUpperCase(), zip: i.zip || p.zip } });
+}
+
+async function remodelCompany(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  const company = await db.company.findUnique({ where: { id: companyId } });
+  if (!company) throw new ValidationError("Pick a company");
+  if (company.kind !== "remodel") throw new ValidationError(`${company.name} jobs start from a signed estimate, not from here`);
+  return company;
+}
+
+export async function createRemodelJob(actor: Actor, companyId: string, raw: RemodelJobInput) {
+  const input = remodelJobInput.parse(raw);
+  const company = await remodelCompany(actor, companyId);
+  return db.$transaction(async (tx) => {
+    const customer = await findOrCreateCustomer(tx, actor, {
+      name: input.customerName || input.title,
+      phone: input.customerPhone || undefined,
+      email: input.customerEmail || undefined,
+      type: "residential",
+    });
+    const property = await propertyFor(tx, customer.id, input);
+    const number = `${company.jobPrefix}-${await nextNumber(tx, `job_${company.id}`)}`;
+    const job = await tx.job.create({
+      data: { companyId: company.id, number, customerId: customer.id, propertyId: property?.id ?? null, depositCents: 0, ...jobColumns(input) },
+      include,
+    });
+    await recordActivity(tx, actor, { type: "job_created", jobId: job.id, body: `Job ${number} created` });
+    return job;
+  });
+}
+
+export async function getRemodelJob(actor: Actor, id: string) {
+  const job = await db.job.findFirst({ where: { id, leadId: null }, include });
+  if (!job || !job.customer || !canWorkIn(actor, job.companyId)) throw new NotFoundError("Job not found");
+  return { ...job, customer: job.customer };
+}
+export type RemodelJob = Awaited<ReturnType<typeof getRemodelJob>>;
+
+/** Edits the job and its customer's contact details (the customer record is shared, so it changes everywhere). */
+export async function updateRemodelJob(actor: Actor, id: string, raw: RemodelJobInput) {
+  const input = remodelJobInput.parse(raw);
+  const job = await getRemodelJob(actor, id);
+  const phone = normalizePhone(input.customerPhone);
+  const email = normalizeEmail(input.customerEmail);
+  if (input.customerPhone && !phone) throw new ValidationError("Phone number doesn't look like a US number");
+  if (input.customerEmail && !email) throw new ValidationError("Email address doesn't look right");
+  return db.$transaction(async (tx) => {
+    if (phone && phone !== job.customer.phone) {
+      const other = await tx.customer.findFirst({ where: { phone, id: { not: job.customer.id } } });
+      if (other) throw new ValidationError(`That phone number already belongs to ${other.name}`);
+    }
+    await tx.customer.update({ where: { id: job.customer.id }, data: { name: input.customerName || job.customer.name, phone, email } });
+    const property = await propertyFor(tx, job.customer.id, input);
+    const updated = await tx.job.update({
+      where: { id },
+      data: { ...jobColumns(input), propertyId: property?.id ?? null, ...(input.status === "completed" ? { completedAt: job.completedAt ?? new Date() } : { completedAt: null }) },
+      include,
+    });
+    const body = input.status !== job.status ? `Status changed to ${JOB_STATUS_LABEL[input.status]}` : "Job details edited";
+    await recordActivity(tx, actor, { type: input.status !== job.status ? "job_status" : "job_edited", jobId: id, body });
+    return updated;
+  });
+}
+
+/** Owner only. Takes its purchase orders and history with it. */
+export async function deleteRemodelJob(actor: Actor, id: string) {
+  const job = await getRemodelJob(actor, id);
+  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can delete a job");
+  await db.$transaction(async (tx) => {
+    await tx.job.delete({ where: { id } });
+    await recordActivity(tx, actor, { type: "job_deleted", customerId: job.customer.id, body: `Job ${job.number} ${job.title} deleted` });
+  });
+}
+
+export async function listRemodelJobs(actor: Actor, opts: { companyId: string; filter?: "open" | "all" | RemodelStatus; q?: string }) {
+  requireCompany(actor, opts.companyId);
+  const filter = opts.filter ?? "open";
+  const q = opts.q?.trim();
+  const has = (s: string) => ({ contains: s, mode: "insensitive" as const });
+  const jobs = await db.job.findMany({
+    where: {
+      companyId: opts.companyId,
+      leadId: null,
+      ...(filter === "open" ? { status: { notIn: ["completed", "cancelled"] } } : filter === "all" ? {} : { status: filter }),
+      ...(q ? { OR: [{ title: has(q) }, { number: has(q) }, { customer: { name: has(q) } }, { property: { street: has(q) } }] } : {}),
+    },
+    include: { ...include, purchaseOrders: { include: { items: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 500,
+  });
+  return jobs.map(({ purchaseOrders, ...job }) => {
+    const live = purchaseOrders.filter((p) => p.status !== "cancelled");
+    return {
+      ...job,
+      poCount: live.length,
+      committedCents: live.reduce((s, p) => s + poTotalCents(p), 0),
+      openItems: live.reduce((n, p) => n + p.items.filter((i) => OPEN_ITEM_STATUSES.includes(i.status)).length, 0),
+    };
+  });
+}
+
+/** Latest entries on a job's timeline. */
+export function jobActivity(jobId: string) {
+  return db.activity.findMany({ where: { jobId }, orderBy: { createdAt: "desc" }, take: 40, include: { user: { select: { name: true } } } });
+}

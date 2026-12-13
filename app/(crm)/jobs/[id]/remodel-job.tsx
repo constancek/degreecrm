@@ -1,0 +1,130 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { JobPoList, MissingMaterials } from "@/components/ops/job-pos";
+import { Badge } from "@/components/ui/badge";
+import { formatDateTime, formatYmd } from "@/lib/format";
+import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
+import { formatCents } from "@/lib/money";
+import { formatPhone } from "@/lib/phone";
+import { NotFoundError } from "@/lib/services/actor";
+import { listPurchaseOrders, summarizePos } from "@/lib/services/purchase-orders";
+import { getRemodelJob, jobActivity } from "@/lib/services/remodel-jobs";
+import type { StaffActor } from "@/lib/session";
+import { DeleteJobButton, EditJobButton, NewPoButton } from "../remodel-parts";
+
+/** Bulldog: a remodel job with its materials and money. */
+export async function RemodelJob({ user, id }: { user: StaffActor; id: string }) {
+  const job = await getRemodelJob(user, id).catch((e) => {
+    if (e instanceof NotFoundError) notFound();
+    throw e;
+  });
+  const [pos, log] = await Promise.all([listPurchaseOrders(user, { companyId: job.companyId, jobId: id, filter: "all" }), jobActivity(id)]);
+  const { committedCents, paidCents, unpaidCents, openItems } = summarizePos(pos);
+  const over = job.materialsBudgetCents > 0 && committedCents > job.materialsBudgetCents;
+  const p = job.property;
+  const address = p ? `${p.street}, ${p.city}, ${p.state} ${p.zip ?? ""}`.trim() : "";
+  const c = job.customer;
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-4 p-4">
+      <div>
+        <Link href="/jobs" className="text-sm text-brand hover:underline">
+          ← Jobs
+        </Link>
+        <div className="mt-1 flex flex-wrap items-center gap-3">
+          <h1 className="text-xl font-semibold">{job.title}</h1>
+          <Badge label={JOB_STATUS_LABEL[job.status]} tone={JOB_STATUS_TONE[job.status]} />
+          <div className="flex gap-2 sm:ml-auto">
+            <EditJobButton
+              jobId={job.id}
+              number={job.number ?? job.title}
+              job={{
+                title: job.title,
+                status: job.status,
+                customerName: c.name,
+                customerPhone: formatPhone(c.phone),
+                customerEmail: c.email ?? "",
+                street: p?.street ?? "",
+                city: p?.city ?? "Cincinnati",
+                state: p?.state ?? "OH",
+                zip: p?.zip ?? "",
+                contractCents: job.totalCents,
+                materialsBudgetCents: job.materialsBudgetCents,
+                startDate: job.startDate ?? "",
+                endDate: job.endDate ?? "",
+                notes: job.notes,
+              }}
+            />
+          </div>
+        </div>
+        <p className="text-sm text-gray-600">
+          {[job.number, c.name !== job.title && c.name, address].filter(Boolean).join(" · ")}
+          {c.phone && (
+            <>
+              {" · "}
+              <a href={`tel:${c.phone}`} className="underline">
+                {formatPhone(c.phone)}
+              </a>
+            </>
+          )}
+        </p>
+        {(job.startDate || job.endDate) && (
+          <p className="text-sm text-gray-600">
+            {[job.startDate && `Starts ${formatYmd(job.startDate)}`, job.endDate && `target finish ${formatYmd(job.endDate)}`].filter(Boolean).join(", ")}
+          </p>
+        )}
+      </div>
+
+      <dl className="card grid grid-cols-2 gap-x-6 gap-y-3 p-4 text-sm md:grid-cols-4">
+        <Figure label="Contract price" value={job.totalCents ? formatCents(job.totalCents) : "Not set"} />
+        <Figure
+          label="On purchase orders"
+          value={formatCents(committedCents, { cents: true })}
+          note={job.materialsBudgetCents ? `${over ? `${formatCents(committedCents - job.materialsBudgetCents)} over the ` : "of "}${formatCents(job.materialsBudgetCents)} budget` : "No budget set"}
+          warn={over}
+        />
+        <Figure label="Paid to vendors" value={formatCents(paidCents, { cents: true })} note={unpaidCents > 0 ? `${formatCents(unpaidCents, { cents: true })} unpaid` : undefined} />
+        <Figure label="Items not here yet" value={String(openItems.length)} />
+      </dl>
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-4">
+          <JobPoList pos={pos} action={<NewPoButton jobId={job.id} />} />
+          <MissingMaterials items={openItems} />
+        </div>
+        <aside className="space-y-4">
+          {job.notes && (
+            <section className="card p-4">
+              <h2 className="font-semibold">Notes</h2>
+              <p className="mt-1 text-sm whitespace-pre-line text-gray-700">{job.notes}</p>
+            </section>
+          )}
+          <section className="card p-4">
+            <h2 className="font-semibold">Activity</h2>
+            <ul className="mt-2 max-h-96 space-y-2 overflow-y-auto text-sm">
+              {log.map((a) => (
+                <li key={a.id}>
+                  {a.body}
+                  <div className="text-xs text-gray-500">
+                    {a.user?.name ?? "System"} · {formatDateTime(a.createdAt)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {user.role === "owner" && <DeleteJobButton jobId={job.id} name={job.title} poCount={pos.length} />}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Figure({ label, value, note, warn }: { label: string; value: string; note?: string; warn?: boolean }) {
+  return (
+    <div>
+      <dt className="text-gray-600">{label}</dt>
+      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+      {note && <dd className={warn ? "text-red-700" : "text-gray-500"}>{note}</dd>}
+    </div>
+  );
+}

@@ -125,6 +125,18 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   come from `visitPhase()`: only the current step's action plus the exits that fit; don't add buttons outside it.
 - Tailwind v4: borders default to gray-200 via a base rule in globals.css (v4's default is currentColor). Shared classes are `@utility` blocks in `app/globals.css` (`input`, `label`, `btn-primary`, `btn-secondary`, `card`).
 
+## Two companies (branch feature/master-crm, 2026-12-12)
+
+- This app is becoming the master CRM for Degree of Comfort (`Company.kind = service`) and Bulldog Remodel Group
+  (`remodel`). Status, decisions and next steps: PROJECT_STATUS.md.
+- The header switcher stores the company in a cookie. Pages read it with `companyScope()` (lib/company-scope.ts);
+  services take a `companyId` and check `requireCompany()` / `canWorkIn()`. Never trust the cookie for access.
+- `getCompany()` (services/company.ts) is Degree's customer-facing profile; the businesses are in services/companies.ts.
+- One `Job` table. Service jobs have a lead + proposal (`isServiceJob` / `requireServiceJob`). Remodel jobs have neither:
+  every Degree text, stage move and QuickBooks invoice starts from the lead, so none can fire for Bulldog. Keep it so.
+- Purchase orders are internal only, never sent to vendors. Saves carry the `updatedAt` the editor loaded.
+- Role `office` exists in the schema but can't be assigned yet: most services still only know owner and tech.
+
 ## Commands
 
 ```bash

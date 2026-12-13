@@ -1,0 +1,27 @@
+# Project status (2026-12-12)
+
+**Goal:** one master CRM for Degree of Comfort (service) and Bulldog Remodel Group (remodeling), with Housecall Pro-type
+features built independently. Research and gap analysis: `~/bulldog-degree-crm/docs/housecallpro/`.
+
+**Branch:** `feature/master-crm`, local only, not committed or pushed. `main` deploys to production: don't merge or push
+without the owner's approval.
+
+## Owner decisions
+- 2026-12-12: this app is the base; Bulldog's crew onboarding, jobs and purchase orders move in here.
+- Purchase orders are internal only. Degree estimates always have three options. Techs see only Today + Calendar.
+
+## Done on this branch
+- Companies + header switcher; Bulldog jobs (BRG-1001...); purchase orders for both companies.
+- Next.js 16.4.0 -> 16.5.1 (critical advisories GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr) and `npm audit fix`.
+- tests/dispatch-flow.test.ts pins the date (its November bookings had passed).
+
+## Next
+1. Crew onboarding (W-9, photo ID, agreement, pay details) from `~/bulldog-degree-crm`. Files go in private Blob.
+2. `office` role: decide per action in services, add to Settings -> Team.
+3. Copy the live Bulldog data (Doris, Anahita, Patel, POs, crew) with an import script. SSNs/bank numbers there use a
+   different encryption key, so they must be decrypted and re-encrypted. Owner must approve before touching live data.
+4. Checklists, time tracking, job costing. Then invoices, contractor pay, equipment + service plans, reports.
+
+## Open
+- npm audit still lists 7 high (transitive: prisma tooling, @vercel/blob -> zod); fixing needs breaking changes.
+- Housecall Pro discovery is partial; see discovery-progress.md there.

@@ -1,7 +1,7 @@
 // The home-service flow: request → (needs tech) → scheduled → on the way → on site → signed / declined,
 // plus running late and rescheduling. Texts are checked for the arrival window and technician.
 
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { createMockDiscordClient, setDiscordClient } from "@/lib/integrations/discord";
 import { createMockGeocodingClient, setGeocodingClient } from "@/lib/integrations/google-maps";
@@ -40,6 +40,9 @@ setCalendarClient(createMockCalendarClient());
 setGeocodingClient(createMockGeocodingClient());
 setPdfRenderer(async () => Buffer.from("%PDF-1.4"));
 
+// The visits below are in Nov 2026, so pin "today" before them. Only Date is faked; database timers stay real.
+vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-20T15:00:00Z") });
+
 beforeEach(async () => {
   await resetDb();
   await db.$executeRawUnsafe(`TRUNCATE "TaxRate", "PriceBookItem", "TermsVersion", "Sequence", "Message", "Payment", "Signature", "Visit", "Job" CASCADE`);
@@ -47,7 +50,10 @@ beforeEach(async () => {
   await ensureDefaultSequences();
   quo.sent.length = 0;
 });
-afterAll(() => db.$disconnect());
+afterAll(async () => {
+  vi.useRealTimers();
+  await db.$disconnect();
+});
 
 const DAY = "2026-11-03"; // a Tuesday
 const texts = () => quo.sent.map((m) => m.content);

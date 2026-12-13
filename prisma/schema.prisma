@@ -13,6 +13,38 @@ datasource db {
 enum Role {
   owner
   tech
+  /// Runs the day-to-day (leads, schedule, jobs, POs, crew) for the companies in User.companyIds. No settings or money-out.
+  office
+}
+
+/// service = Degree of Comfort (leads, three-option estimates, dispatch). remodel = Bulldog (longer jobs, POs, crew).
+enum CompanyKind {
+  service
+  remodel
+}
+
+/// The businesses run from this CRM. Each has its own jobs, crew and screens; customers are shared.
+model Company {
+  /// Short stable id: "degree", "bulldog".
+  id        String      @id
+  name      String
+  shortName String
+  kind      CompanyKind
+  /// Job numbers look like BRG-1001.
+  jobPrefix String
+  /// Header color.
+  color     String      @default("#1e3a5f")
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  jobs           Job[]
+  purchaseOrders PurchaseOrder[]
+}
+
+/// Last number handed out per sequence ("job_bulldog", "po").
+model Counter {
+  key   String @id
+  value Int
 }
 
 enum CustomerType {
@@ -66,6 +98,8 @@ model User {
   phone                     String?
   image                     String?
   active                    Boolean   @default(true)
+  /// Companies an office user can work in. Owners always see every company.
+  companyIds                String[]  @default(["degree"])
   /// Encrypted with DATA_ENCRYPTION_KEY. Set when a tech connects Google Calendar.
   googleRefreshToken        String?
   googleCalendarEmail       String?
@@ -104,6 +138,7 @@ model Customer {
   leads      Lead[]
   activities Activity[]
   messages   Message[]
+  jobs       Job[]
 
   @@index([phone])
   @@index([email])
@@ -180,6 +215,7 @@ model Activity {
   data       Json?
   leadId     String?
   customerId String?
+  jobId      String?
   /// Null for system / client actions.
   userId     String?
   createdAt  DateTime @default(now())
@@ -187,10 +223,12 @@ model Activity {
 
   lead     Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
   customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  job      Job?      @relation(fields: [jobId], references: [id], onDelete: Cascade)
   user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([leadId, createdAt])
   @@index([customerId, createdAt])
+  @@index([jobId, createdAt])
 }
 
 /// Outbound notifications queue (Discord now; more channels later) so an outage never blocks the app.
@@ -553,20 +591,36 @@ model Payment {
 // ---- Phase 4: jobs, visits, calendar ----------------------------------------
 
 enum JobStatus {
+  /// Remodel jobs only.
+  estimating
   unscheduled
   scheduled
   in_progress
+  /// Remodel jobs only.
+  on_hold
   completed
   invoiced
   paid
   cancelled
 }
 
-/// Created when the deposit is recorded.
+/// Service jobs (Degree) are created when the deposit is recorded and always have a lead and a proposal.
+/// Remodel jobs (Bulldog) are added by the office and have neither, so no Degree text, stage move or
+/// QuickBooks invoice can ever fire for them (all of those start from the lead).
 model Job {
   id                   String    @id @default(cuid())
-  leadId               String
-  proposalId           String    @unique
+  companyId            String    @default("degree")
+  leadId               String?
+  proposalId           String?   @unique
+  /// Remodel jobs: BRG-1001…
+  number               String?   @unique
+  /// Remodel jobs: the customer directly (service jobs go through the lead).
+  customerId           String?
+  materialsBudgetCents Int       @default(0)
+  /// Planned start / finish, YYYY-MM-DD.
+  startDate            String?
+  endDate              String?
+  notes                String    @default("")
   propertyId           String?
   title                String
   status               JobStatus @default(unscheduled)
@@ -584,15 +638,90 @@ model Job {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
-  lead       Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  proposal   Proposal  @relation(fields: [proposalId], references: [id], onDelete: Restrict)
-  property   Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  assignedTo User?     @relation("JobAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  visits     Visit[]
-  payments   Payment[]
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  lead           Lead?           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  proposal       Proposal?       @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  customer       Customer?       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  property       Property?       @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  assignedTo     User?           @relation("JobAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  visits         Visit[]
+  payments       Payment[]
+  activities     Activity[]
+  purchaseOrders PurchaseOrder[]
 
   @@index([status])
   @@index([leadId])
+  @@index([companyId, status])
+}
+
+// ---- Purchase orders (internal only: never sent to vendors) --------------------
+
+enum PoStatus {
+  draft
+  ordered
+  partial
+  received
+  cancelled
+}
+
+enum PoItemStatus {
+  needed
+  ordered
+  backordered
+  received
+  installed
+  returned
+}
+
+/// What a job needs, where it goes, whether it's here, and whether it's paid. Dates are YYYY-MM-DD.
+model PurchaseOrder {
+  id            String   @id @default(cuid())
+  companyId     String
+  jobId         String
+  /// PO-1001… across both companies.
+  number        String   @unique
+  vendor        String   @default("")
+  status        PoStatus @default(draft)
+  orderedOn     String?
+  expectedOn    String?
+  receivedOn    String?
+  taxCents      Int      @default(0)
+  deliveryCents Int      @default(0)
+  paid          Boolean  @default(false)
+  paidOn        String?
+  paidMethod    String   @default("")
+  /// The vendor's own order or invoice number.
+  vendorRef     String   @default("")
+  notes         String   @default("")
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  job     Job                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  items   PurchaseOrderItem[]
+
+  @@index([jobId])
+  @@index([companyId, status])
+}
+
+model PurchaseOrderItem {
+  id              String       @id @default(cuid())
+  purchaseOrderId String
+  sortOrder       Int
+  description     String
+  /// Room or area.
+  location        String       @default("")
+  qty             Float        @default(1)
+  unit            String       @default("ea")
+  unitCents       Int          @default(0)
+  status          PoItemStatus @default(needed)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseOrderId, sortOrder])
 }
 
 enum VisitKind {

@@ -13,6 +13,9 @@ export const E2E_ENV = {
   OWNER_EMAIL: "owner@e2e.test",
   ALLOWED_EMAILS: "tech1@example.com,tech2@example.com",
   E2E_AUTH: "1",
+  // Test-only values so a fresh clone works without a .env file.
+  AUTH_SECRET: "e2e-only-secret",
+  DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
   AI_MOCK: "1",
   MOCK_INTEGRATIONS: "1",
   QUO_WEBHOOK_SECRET: Buffer.from("e2e-quo-signing-key").toString("base64"),

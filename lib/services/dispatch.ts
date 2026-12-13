@@ -6,6 +6,7 @@ import { driveMinutesTo, type LatLng } from "@/lib/integrations/google-maps";
 import { geocodeProperty } from "./geocode";
 import { busyBlocks, listVisits } from "./visits";
 import type { Actor } from "./actor";
+import { isServiceJob } from "./jobs";
 
 const TZ = "America/New_York";
 export const WORKDAY = { startHour: 8, endHour: 17 };
@@ -36,7 +37,7 @@ export async function boardData(actor: Actor, opts: { from: Date; to: Date }) {
     listVisits(actor, { from: opts.from, to: opts.to }),
     busyBlocks(techs.map((t) => t.id), opts.from, opts.to),
     db.job.findMany({
-      where: { status: "unscheduled" },
+      where: { status: "unscheduled", leadId: { not: null } },
       include: { lead: { include: { customer: true, property: true } } },
       orderBy: { createdAt: "asc" },
     }),
@@ -59,7 +60,7 @@ export async function boardData(actor: Actor, opts: { from: Date; to: Date }) {
       take: 50,
     }),
   ]);
-  return { techs, visits: visits.filter((v) => v.techId), busy, unscheduledJobs, leadsNeedingEstimate, needsTech };
+  return { techs, visits: visits.filter((v) => v.techId), busy, unscheduledJobs: unscheduledJobs.filter(isServiceJob), leadsNeedingEstimate, needsTech };
 }
 
 // ---- Slot finder ------------------------------------------------------------------

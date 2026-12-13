@@ -1,0 +1,68 @@
+import { expect, test } from "@playwright/test";
+import { login } from "./helpers";
+
+test("switch to Bulldog, add a job, fill in a purchase order, see it on the job", async ({ page }) => {
+  await login(page);
+  await page.getByRole("button", { name: "Bulldog" }).click();
+  await expect(page.getByRole("heading", { name: "Jobs", exact: true })).toBeVisible();
+  // Degree's screens are gone from the menu.
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Pipeline" })).toHaveCount(0);
+
+  const name = `E2E kitchen ${Date.now()}`;
+  await page.getByRole("link", { name: "New job" }).first().click();
+  await page.getByLabel("Job name").fill(name);
+  await page.getByLabel("Materials budget ($)").fill("abc");
+  await page.getByRole("button", { name: "Create job" }).click();
+  await expect(page.getByText("Materials budget isn't a dollar amount")).toBeVisible();
+  // The error didn't wipe the form.
+  await expect(page.getByLabel("Job name")).toHaveValue(name);
+  await page.getByLabel("Materials budget ($)").fill("100");
+  await page.getByRole("button", { name: "Create job" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+
+  await page.getByRole("button", { name: "New PO" }).click();
+  await expect(page.getByRole("heading", { name: /^PO-\d+$/ })).toBeVisible();
+  await page.getByLabel("Vendor", { exact: true }).fill("Test Supply");
+  await page.getByLabel("Item", { exact: true }).fill("Cabinet box");
+  await page.getByLabel("Quantity").fill("2");
+  await page.getByLabel("Unit cost").fill("62.505");
+  await page.getByRole("button", { name: "Save PO" }).click();
+  await expect(page.getByText("the unit cost isn't a dollar amount")).toBeVisible();
+  await page.getByLabel("Unit cost").fill("62.50");
+  await page.getByLabel("Tax").fill("9.75");
+  await expect(page.getByTestId("po-total")).toHaveText("$134.75");
+  await page.getByRole("button", { name: "Ordered", exact: true }).click();
+  await page.getByRole("button", { name: "Save PO" }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.reload();
+  await expect(page.getByLabel("PO status")).toHaveValue("ordered");
+  await expect(page.getByLabel("Item", { exact: true })).toHaveValue("Cabinet box");
+
+  await page.getByRole("link", { name: `← ${name}` }).click();
+  await expect(page.getByText("$34.75 over the $100 budget")).toBeVisible();
+  await expect(page.getByText("2 ea · Cabinet box")).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit job" }).click();
+  await page.getByRole("dialog").getByLabel("Status").selectOption("on_hold");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Status changed to On hold")).toBeVisible();
+
+  await page.goto("/purchase-orders?q=cabinet");
+  await expect(page.getByRole("link", { name })).toBeVisible();
+
+  // Back to Degree: its own list, none of Bulldog's POs.
+  await page.getByRole("button", { name: "Degree" }).click();
+  await expect(page.getByRole("heading", { name: "Pipeline" })).toBeVisible();
+  await page.goto("/purchase-orders?show=all");
+  await expect(page.getByRole("link", { name })).toHaveCount(0);
+});
+
+test("a tech can't open Bulldog screens", async ({ page }) => {
+  await login(page, "tech1@example.com");
+  for (const path of ["/purchase-orders", "/jobs", "/jobs/new"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/my-day$/);
+  }
+  await expect(page.getByRole("button", { name: "Bulldog" })).toHaveCount(0);
+});

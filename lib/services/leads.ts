@@ -76,7 +76,7 @@ export async function findOrCreateCustomer(
   return customer;
 }
 
-async function findOrCreateProperty(
+export async function findOrCreateProperty(
   tx: Tx,
   customerId: string,
   input: NonNullable<ReturnType<typeof createLeadInput.parse>["property"]>,

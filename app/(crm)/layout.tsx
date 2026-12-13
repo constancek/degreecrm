@@ -1,11 +1,39 @@
 import Link from "next/link";
 import { signOut } from "@/lib/auth";
+import { companyScope } from "@/lib/company-scope";
 import { requireUser } from "@/lib/session";
 import { Plus } from "@/components/ui/icons";
+import { CompanySwitcher } from "./company-switcher";
+
+// Techs: their day and their calendar, nothing else to wander into.
+const TECH_NAV = [
+  { href: "/my-day", label: "Today" },
+  { href: "/calendar", label: "Calendar" },
+];
+const NAV = {
+  service: [
+    { href: "/pipeline", label: "Pipeline" },
+    { href: "/calendar", label: "Calendar" },
+    { href: "/dispatch", label: "Dispatch" },
+    { href: "/jobs", label: "Jobs" },
+    { href: "/purchase-orders", label: "Purchase orders" },
+    { href: "/my-day", label: "My day" },
+    { href: "/pricebook", label: "Price book" },
+    { href: "/settings", label: "Settings" },
+  ],
+  remodel: [
+    { href: "/jobs", label: "Jobs" },
+    { href: "/purchase-orders", label: "Purchase orders" },
+    { href: "/settings", label: "Settings" },
+  ],
+};
 
 export default async function CrmLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const isTech = user.role === "tech";
+  const scope = isTech ? null : await companyScope();
+  const remodel = scope?.current.kind === "remodel";
+  const nav = scope ? NAV[scope.current.kind] : TECH_NAV;
 
   async function logout() {
     "use server";
@@ -14,47 +42,23 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="bg-brand text-white">
-        <div className="flex items-center gap-4 px-4 py-3 sm:gap-6">
-          <Link href={isTech ? "/my-day" : "/pipeline"} className="font-semibold tracking-tight whitespace-nowrap">
-            <span className="sm:hidden">DoC</span>
-            <span className="hidden sm:inline">Degree of Comfort</span>
-          </Link>
-          {isTech ? (
-            // Techs: their day and their calendar, nothing else to wander into.
-            <nav className="flex gap-4 text-sm whitespace-nowrap text-white/80">
-              <Link href="/my-day" className="hover:text-white">
-                Today
-              </Link>
-              <Link href="/calendar" className="hover:text-white">
-                Calendar
-              </Link>
-            </nav>
+      <header className="bg-brand text-white" style={scope ? { backgroundColor: scope.current.color } : undefined}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:flex-nowrap sm:gap-x-6">
+          {scope && scope.companies.length > 1 ? (
+            <CompanySwitcher companies={scope.companies.map(({ id, name, shortName }) => ({ id, name, shortName }))} currentId={scope.current.id} />
           ) : (
-            <nav className="flex gap-3 overflow-x-auto text-sm whitespace-nowrap text-white/80 sm:gap-4">
-              <Link href="/pipeline" className="hover:text-white">
-                Pipeline
-              </Link>
-              <Link href="/calendar" className="hover:text-white">
-                Calendar
-              </Link>
-              <Link href="/dispatch" className="hover:text-white">
-                Dispatch
-              </Link>
-              <Link href="/jobs" className="hover:text-white">
-                Jobs
-              </Link>
-              <Link href="/my-day" className="hover:text-white">
-                My day
-              </Link>
-              <Link href="/pricebook" className="hover:text-white">
-                Price book
-              </Link>
-              <Link href="/settings" className="hover:text-white">
-                Settings
-              </Link>
-            </nav>
+            <Link href="/" className="font-semibold tracking-tight whitespace-nowrap">
+              {scope?.current.name ?? "Degree of Comfort"}
+            </Link>
           )}
+          {/* Phones: the menu gets its own row. */}
+          <nav className="order-last flex w-full min-w-0 gap-4 overflow-x-auto py-1 text-sm sm:order-none sm:w-auto sm:py-0 whitespace-nowrap text-white/80">
+            {nav.map((n) => (
+              <Link key={n.href} href={n.href} className="hover:text-white">
+                {n.label}
+              </Link>
+            ))}
+          </nav>
           <div className="ml-auto flex shrink-0 items-center gap-3 text-sm">
             {isTech ? (
               <Link href="/settings" className="rounded px-2 py-1 whitespace-nowrap text-white/80 hover:bg-white/10 hover:text-white">
@@ -62,12 +66,12 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
               </Link>
             ) : (
               <Link
-                href="/leads/new"
+                href={remodel ? "/jobs/new" : "/leads/new"}
                 className="inline-flex min-h-9 items-center gap-1 rounded-md bg-white/15 px-2.5 font-medium whitespace-nowrap text-white hover:bg-white/25 md:px-3"
-                aria-label="New lead"
+                aria-label={remodel ? "New job" : "New lead"}
               >
                 <Plus />
-                <span className="hidden md:inline">New lead</span>
+                <span className="hidden md:inline">{remodel ? "New job" : "New lead"}</span>
               </Link>
             )}
             <span className="hidden whitespace-nowrap text-white/80 xl:inline">

@@ -1,8 +1,11 @@
 import { redirect } from "next/navigation";
+import { companyScope } from "@/lib/company-scope";
 import { requireUser } from "@/lib/session";
 
-/** Techs start on their Today screen; the owner on the pipeline. */
+/** Each role and company has its own home screen. */
 export default async function Home() {
   const user = await requireUser();
-  redirect(user.role === "tech" ? "/my-day" : "/pipeline");
+  if (user.role === "tech") redirect("/my-day");
+  const { current } = await companyScope();
+  redirect(current.kind === "remodel" ? "/jobs" : "/pipeline");
 }

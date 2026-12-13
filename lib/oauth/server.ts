@@ -280,5 +280,5 @@ export async function verifyAccessToken(authorization: string | null): Promise<S
   if (!row || row.revokedAt || row.expiresAt < new Date() || !row.user.active) return null;
   if (row.resource && row.resource !== mcpResourceUrl()) return null;
   const u = row.user;
-  return { kind: "user", id: u.id, role: u.role, name: u.name, email: u.email, via: "mcp" };
+  return { kind: "user", id: u.id, role: u.role, name: u.name, email: u.email, companyIds: u.companyIds, via: "mcp" };
 }

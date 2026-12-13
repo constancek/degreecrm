@@ -23,18 +23,34 @@ const jobInclude = {
 } satisfies Prisma.JobInclude;
 export type FullJob = Prisma.JobGetPayload<{ include: typeof jobInclude }>;
 
+type WithLead<T> = T extends { lead: infer L } ? { lead: NonNullable<L> } : unknown;
+type WithProposal<T> = T extends { proposal: infer P } ? { proposal: NonNullable<P> } : unknown;
+/** A job that came from a signed estimate (Degree). Everything in this file is about these. */
+export type ServiceJob<T> = T & { leadId: string; proposalId: string } & WithLead<T> & WithProposal<T>;
+
+export function isServiceJob<T extends { leadId: string | null; proposalId: string | null }>(job: T): job is ServiceJob<T> {
+  return Boolean(job.leadId && job.proposalId);
+}
+
+/** Remodel jobs have no lead, so texts, pipeline stages and QuickBooks invoices don't apply to them. */
+export function requireServiceJob<T extends { leadId: string | null; proposalId: string | null }>(job: T): ServiceJob<T> {
+  if (!isServiceJob(job)) throw new ValidationError("This only works for service jobs that came from a signed estimate");
+  return job;
+}
+
 export async function getJob(actor: Actor, id: string) {
   const job = await db.job.findFirst({
-    where: { id, ...(isOwner(actor) ? {} : { OR: [{ assignedToId: (actor as { id: string }).id }, { lead: leadScope(actor) }, { visits: { some: { techId: (actor as { id: string }).id } } }] }) },
+    where: { id, leadId: { not: null }, ...(isOwner(actor) ? {} : { OR: [{ assignedToId: (actor as { id: string }).id }, { lead: leadScope(actor) }, { visits: { some: { techId: (actor as { id: string }).id } } }] }) },
     include: jobInclude,
   });
-  if (!job) throw new NotFoundError("Job not found");
+  if (!job || !isServiceJob(job)) throw new NotFoundError("Job not found");
   return job;
 }
 
 export async function listJobs(actor: Actor, opts: { status?: string[] } = {}) {
-  return db.job.findMany({
+  const jobs = await db.job.findMany({
     where: {
+      leadId: { not: null },
       ...(opts.status ? { status: { in: opts.status as never } } : {}),
       ...(isOwner(actor) ? {} : { assignedToId: (actor as { id: string }).id }),
     },
@@ -42,6 +58,7 @@ export async function listJobs(actor: Actor, opts: { status?: string[] } = {}) {
     orderBy: { createdAt: "desc" },
     take: 300,
   });
+  return jobs.filter(isServiceJob);
 }
 
 export function balanceCents(job: { totalCents: number; payments: { status: string; amountCents: number }[] }) {
@@ -57,7 +74,7 @@ export async function updateJob(actor: Actor, id: string, input: { durationHours
 /** Last job visit done → job completed → final invoice for the balance. */
 export async function completeJob(actor: Actor, jobId: string) {
   const job = await db.job.findUnique({ where: { id: jobId }, include: { lead: true } });
-  if (!job || ["completed", "invoiced", "paid", "cancelled"].includes(job.status)) return;
+  if (!job || !isServiceJob(job) || ["completed", "invoiced", "paid", "cancelled"].includes(job.status)) return;
   await db.$transaction(async (tx) => {
     await tx.job.update({ where: { id: jobId }, data: { status: "completed", completedAt: new Date() } });
     await recordActivity(tx, actor, { type: "job_completed", leadId: job.leadId, body: "Job completed" });
@@ -90,7 +107,7 @@ async function qboCustomerFor(qbo: NonNullable<Awaited<ReturnType<typeof getQuic
  */
 export async function createMilestoneInvoice(actor: Actor, jobId: string, milestoneId: string) {
   if (!isOwner(actor)) throw new ForbiddenError("Only the owner can send invoices");
-  const job = await db.job.findUniqueOrThrow({ where: { id: jobId }, include: { lead: { include: { customer: true, property: true } }, proposal: { include: { milestones: { orderBy: { sortOrder: "asc" } } } } } });
+  const job = requireServiceJob(await db.job.findUniqueOrThrow({ where: { id: jobId }, include: { lead: { include: { customer: true, property: true } }, proposal: { include: { milestones: { orderBy: { sortOrder: "asc" } } } } } }));
   const milestones = job.proposal.milestones;
   const m = milestones.find((x) => x.id === milestoneId);
   if (!m) throw new NotFoundError("Milestone not found");
@@ -123,7 +140,7 @@ export async function createMilestoneInvoice(actor: Actor, jobId: string, milest
 
 /** Creates and sends the QuickBooks invoice for the balance, then texts the payment link. */
 export async function createFinalInvoice(actor: Actor, jobId: string) {
-  const job = await db.job.findUniqueOrThrow({ where: { id: jobId }, include: { payments: true, lead: { include: { customer: true, property: true, assignedTo: { select: { name: true } } } } } });
+  const job = requireServiceJob(await db.job.findUniqueOrThrow({ where: { id: jobId }, include: { payments: true, lead: { include: { customer: true, property: true, assignedTo: { select: { name: true } } } } } }));
   if (job.quickbooksInvoiceId) return job;
   const openMilestones = await openMilestoneCents(job.proposalId);
   const balance = balanceCents(job) - openMilestones;
@@ -184,6 +201,7 @@ export async function createFinalInvoice(actor: Actor, jobId: string) {
 export async function recordFinalPayment(actor: Actor, jobId: string, input: { method: "check" | "cash" | "card" | "other"; amountCents: number; note?: string }) {
   if (!isOwner(actor)) throw new ForbiddenError("Only the owner can record payments");
   if (!(input.amountCents > 0)) throw new ValidationError("Enter the amount received");
+  requireServiceJob(await db.job.findUniqueOrThrow({ where: { id: jobId } }));
   await db.payment.create({
     data: { jobId, kind: "final", method: input.method, amountCents: input.amountCents, status: "succeeded", note: input.note, createdById: (actor as { id: string }).id },
   });
@@ -192,7 +210,7 @@ export async function recordFinalPayment(actor: Actor, jobId: string, input: { m
 }
 
 async function markJobPaid(jobId: string, invoiceAmountCents: number | null) {
-  const job = await db.job.findUniqueOrThrow({ where: { id: jobId }, include: { lead: { include: { customer: true, property: true, assignedTo: { select: { name: true } } } } } });
+  const job = requireServiceJob(await db.job.findUniqueOrThrow({ where: { id: jobId }, include: { lead: { include: { customer: true, property: true, assignedTo: { select: { name: true } } } } } }));
   if (job.status === "paid") return job;
   await db.$transaction(async (tx) => {
     if (invoiceAmountCents) {

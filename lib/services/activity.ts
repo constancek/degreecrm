@@ -8,6 +8,7 @@ export type ActivityInput = {
   data?: Record<string, unknown>;
   leadId?: string | null;
   customerId?: string | null;
+  jobId?: string | null;
 };
 
 /** Writes a timeline/audit row and bumps the lead's lastActivityAt. */
@@ -23,6 +24,7 @@ export async function recordActivity(tx: Tx, actor: Actor, input: ActivityInput)
       data: Object.keys(data).length ? (data as Prisma.InputJsonValue) : undefined,
       leadId: input.leadId ?? null,
       customerId: input.customerId ?? null,
+      jobId: input.jobId ?? null,
       userId: actorUserId(actor),
     },
   });
