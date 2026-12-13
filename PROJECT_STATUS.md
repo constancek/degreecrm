@@ -38,8 +38,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   status history; the next status can be pressed (setRemodelStatus).
 
 ## Next
-3. Copy the live Bulldog data (Doris, Anahita, Patel, POs, crew) with an import script. SSNs/bank numbers there use a
-   different encryption key, so they must be decrypted and re-encrypted. Owner must approve before touching live data.
+3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).
 4. Job templates, time clock, recurring jobs, overdue reminders, then the rest of gap-analysis.md.
 
 ## Open

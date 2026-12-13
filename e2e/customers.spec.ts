@@ -35,6 +35,7 @@ test("a customer's record, equipment, a service plan and a Bulldog job", async (
   await d.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("installed May 1, 2019")).toBeVisible();
 
+  await page.getByRole("navigation", { name: "Customer sections" }).getByRole("link", { name: "Service plans" }).click();
   await page.getByRole("button", { name: "Start a plan" }).click();
   await d.getByRole("combobox", { name: "Plan" }).selectOption({ label: `Club ${stamp}, $199 a year` });
   await d.getByRole("button", { name: "Start plan" }).click();
@@ -51,12 +52,14 @@ test("a customer's record, equipment, a service plan and a Bulldog job", async (
   await expect(page.getByRole("heading", { name: `Club ${stamp} visit` })).toBeVisible();
 
   await page.getByRole("link", { name, exact: true }).click();
+  await page.getByRole("navigation", { name: "Customer sections" }).getByRole("link", { name: "Jobs and leads" }).click();
   await page.getByRole("link", { name: "New Bulldog job" }).click();
   await page.getByLabel("Job name").fill(`Bath ${stamp}`);
   await expect(page.getByLabel("Job address")).toHaveValue("12 Oak St");
   await page.getByRole("button", { name: "Create job" }).click();
   await expect(page.getByRole("heading", { name: `Bath ${stamp}` })).toBeVisible();
   await page.getByRole("link", { name, exact: true }).click();
+  await page.getByRole("navigation", { name: "Customer sections" }).getByRole("link", { name: "Jobs and leads" }).click();
   await expect(page.getByRole("link", { name: `Bath ${stamp}` })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
