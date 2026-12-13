@@ -83,7 +83,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 p-4">
-      <h1 className="text-lg font-semibold">Settings</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
 
       <CalendarPanel
         connected={Boolean(me.googleRefreshToken)}

@@ -27,7 +27,7 @@ export default async function ConversationPage({ params }: PageProps<"/texts/[id
         <Link href="/texts" className="text-sm text-brand hover:underline">
           ← Texts
         </Link>
-        <h1 className="mt-1 text-lg font-semibold">{customer.name}</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{customer.name}</h1>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {customer.phone && (
             <a href={`tel:${customer.phone}`} className="text-brand underline">

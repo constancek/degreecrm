@@ -27,7 +27,7 @@ export default async function CrewPage({ searchParams }: PageProps<"/crew">) {
   return (
     <div className="mx-auto w-full max-w-6xl p-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold">Crew</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Crew</h1>
         <Link href="/crew/new" className="btn-primary">
           Add crew member
         </Link>

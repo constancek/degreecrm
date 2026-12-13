@@ -25,6 +25,9 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Customer import from a CSV file (owner only): preview first, people already on file are left alone.
 - Reports (owner only, both companies): money in and out, owed, job profit, sales, visits, spreadsheet downloads.
 - Service plans (Degree): plan types, yearly visits booked as leads, bills recorded as paid, renewals.
+- New look modeled on field-service apps (owner asked for it to look like Housecall Pro, 2026-12-12): white left menu with
+  icons, blue Create menu, Search records across customers/leads/jobs, blue pill buttons, Inter font, bigger titles.
+  Layout only; no Housecall Pro logos, artwork or code.
 
 ## Next
 3. Copy the live Bulldog data (Doris, Anahita, Patel, POs, crew) with an import script. SSNs/bank numbers there use a

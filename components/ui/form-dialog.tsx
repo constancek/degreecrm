@@ -7,8 +7,8 @@ import { ErrorText, useKeepForm } from "@/lib/client/use-keep-form";
 type Result = { error?: string; ok?: string } | undefined;
 
 /** A button that opens a form in a dialog and closes it once the server says it saved. */
-export function FormDialog({ button, title, submit = "Save", className = "btn-secondary", wide, action, children }: { button: string; title: string; submit?: string; className?: string; wide?: boolean; action: (prev: Result, fd: FormData) => Promise<Result>; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function FormDialog({ button, title, submit = "Save", className = "btn-secondary", wide, defaultOpen = false, action, children }: { button: string; title: string; submit?: string; className?: string; wide?: boolean; defaultOpen?: boolean; action: (prev: Result, fd: FormData) => Promise<Result>; children: React.ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>

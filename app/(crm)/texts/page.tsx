@@ -18,7 +18,7 @@ export default async function TextsPage({ searchParams }: PageProps<"/texts">) {
   return (
     <div className="mx-auto w-full max-w-3xl p-4">
       <KeepFresh />
-      <h1 className="text-lg font-semibold">Texts</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Texts</h1>
       <p className="text-sm text-gray-600">Texts with Degree customers. To text someone new, open their customer page.</p>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Show" className="flex gap-4 text-sm">

@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-brand: #1e3a5f;
-  --color-brand-dark: #142a45;
-  --font-sans: var(--font-geist-sans);
+  --color-brand: #2563eb;
+  --color-brand-dark: #1d4ed8;
+  --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
 }
 
@@ -18,7 +18,7 @@
 }
 
 body {
-  background: #f5f6f8;
+  background: #f7f8fa;
   color: #111827;
 }
 
@@ -30,13 +30,13 @@ body {
   @apply mb-1 block text-sm font-medium text-gray-700;
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition disabled:opacity-50;
 }
 @utility btn-primary {
   @apply btn bg-brand text-white hover:bg-brand-dark;
 }
 @utility btn-secondary {
-  @apply btn border border-gray-300 bg-white text-gray-800 hover:bg-gray-50;
+  @apply btn border border-brand bg-white text-brand hover:bg-blue-50;
 }
 /* Icon-only buttons: 32px box, 44px on touch screens (below). Always give them an aria-label. */
 @utility icon-btn {

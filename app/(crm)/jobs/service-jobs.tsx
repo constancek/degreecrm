@@ -12,7 +12,7 @@ export async function ServiceJobs({ user }: { user: StaffActor }) {
   const groups = ORDER.map((status) => ({ status, jobs: jobs.filter((j) => j.status === status) })).filter((g) => g.jobs.length);
   return (
     <div className="mx-auto w-full max-w-5xl p-4">
-      <h1 className="text-lg font-semibold">Jobs</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Jobs</h1>
       {jobs.length === 0 && <p className="mt-4 text-sm text-gray-500">No jobs yet. A job is created when a deposit is paid.</p>}
       {groups.map((g) => (
         <section key={g.status} className="mt-4">

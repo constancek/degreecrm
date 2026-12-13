@@ -11,7 +11,8 @@ test("owner signs in, creates a lead, moves it through the pipeline and adds a n
   await expect(page.locator("section[data-stage]")).toHaveCount(16);
   await expect(page.locator('section[data-stage="new"]')).toContainText("Sarah Mitchell");
 
-  await page.getByRole("link", { name: "New lead" }).first().click();
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("menuitem", { name: "Lead" }).click();
   await page.getByLabel("Name").fill("Grace Hopper");
   await page.getByLabel("Phone").fill("513-555-0177");
   await page.getByLabel("Street address").fill("200 W 4th St");

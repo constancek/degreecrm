@@ -131,7 +131,7 @@ export function DispatchBoard(props: {
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-        <h1 className="text-lg font-semibold">Dispatch</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Dispatch</h1>
         <div className="flex items-center gap-1">
           <Link href={`/dispatch?view=${props.view}&date=${shiftYmd(props.date, -step)}`} className="btn-secondary px-2 py-1" aria-label="Previous">
             ←

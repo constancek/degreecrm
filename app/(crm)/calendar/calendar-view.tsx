@@ -236,7 +236,7 @@ export function CalendarView(props: {
     <div className="flex flex-1 flex-col p-3 sm:p-4">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold sm:text-2xl">Calendar</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <p className="text-right text-xs leading-tight text-gray-600">
             <span className="font-semibold text-gray-800">Google Calendar</span>

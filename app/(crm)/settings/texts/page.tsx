@@ -14,7 +14,7 @@ export default async function TextsPage() {
       <Link href="/settings" className="text-sm text-brand hover:underline">
         ← Settings
       </Link>
-      <h1 className="text-lg font-semibold">Automatic texts</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Automatic texts</h1>
       <p className="text-sm text-gray-600">
         Sent 9 am–8 pm Eastern, Monday to Saturday. A customer&apos;s reply, STOP, or the lead moving on stops the sequence. The
         first automatic text to a customer always ends with &ldquo;Reply STOP to opt out.&rdquo; Placeholders: {SEQUENCE_PLACEHOLDERS}

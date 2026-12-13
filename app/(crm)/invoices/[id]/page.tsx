@@ -33,7 +33,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
         ← {inv.job.title}
       </Link>
       <div className="mt-1 flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">{inv.number}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{inv.number}</h1>
         <Badge label={INVOICE_STATE_LABEL[inv.state]} tone={INVOICE_STATE_TONE[inv.state]} />
         <a href={`/invoices/${id}/pdf`} target="_blank" className="text-sm text-brand hover:underline">
           PDF

@@ -42,7 +42,7 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
           <Link href={`/leads/${job.leadId}`} className="text-sm text-brand hover:underline">
             ← {job.lead.customer.name}
           </Link>
-          <h1 className="mt-1 text-xl font-semibold">{job.title}</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{job.title}</h1>
           <p className="text-sm text-gray-500 capitalize">
             {job.status.replace("_", " ")} · {address}
             {job.lead.customer.phone ? ` · ${formatPhone(job.lead.customer.phone)}` : ""}

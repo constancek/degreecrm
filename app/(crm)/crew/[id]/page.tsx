@@ -32,7 +32,7 @@ export default async function CrewMemberPage({ params }: PageProps<"/crew/[id]">
           ← Crew
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-semibold">
+          <h1 className="text-2xl font-semibold tracking-tight">
             {w.firstName} {w.lastName}
           </h1>
           <Badge label={WORKER_STATUS_LABEL[w.status]} tone={WORKER_STATUS_TONE[w.status]} />

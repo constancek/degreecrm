@@ -21,14 +21,14 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
   return (
     <div className="mx-auto w-full max-w-6xl p-4">
       <div className="flex items-start justify-between gap-3">
-        <h1 className="text-lg font-semibold">Customers</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Customers</h1>
         <div className="flex flex-wrap justify-end gap-2">
           {user.role === "owner" && (
             <Link href="/customers/import" className="btn-secondary">
               Import
             </Link>
           )}
-          <FormDialog button="Add customer" title="Add customer" submit="Add customer" className="btn-primary" wide action={createCustomerAction}>
+          <FormDialog button="Add customer" title="Add customer" submit="Add customer" className="btn-primary" wide defaultOpen={sp.new === "1"} action={createCustomerAction}>
             <CustomerFields />
           </FormDialog>
         </div>

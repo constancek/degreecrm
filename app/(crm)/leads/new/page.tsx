@@ -13,7 +13,7 @@ export default async function NewLeadPage() {
   const staff = runsService(user) ? await listFieldStaff() : [];
   return (
     <div className="mx-auto w-full max-w-3xl p-4">
-      <h1 className="mb-4 text-lg font-semibold">New lead</h1>
+      <h1 className="mb-4 text-2xl font-semibold tracking-tight">New lead</h1>
       <NewLeadForm
         staff={staff.map((s) => ({ id: s.id, name: s.name }))}
         canAssign={runsService(user)}

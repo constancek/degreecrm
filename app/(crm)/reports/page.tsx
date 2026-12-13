@@ -31,7 +31,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 p-4">
       <div>
-        <h1 className="text-lg font-semibold">{current.shortName} reports</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{current.shortName} reports</h1>
         <p className="text-sm text-gray-600">
           {formatYmd(range.from)} to {formatYmd(range.to)}
         </p>

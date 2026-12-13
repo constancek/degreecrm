@@ -15,7 +15,7 @@ export default async function ChecklistsPage() {
         <Link href="/jobs" className="text-sm text-brand hover:underline">
           ← Jobs
         </Link>
-        <h1 className="mt-1 text-lg font-semibold">{current.shortName}: saved checklists</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{current.shortName}: saved checklists</h1>
         <p className="text-sm text-gray-600">Write one once, then add it to any job. Changing it here doesn&apos;t change jobs that already have it.</p>
       </div>
       {templates.map((t) => (

@@ -47,7 +47,7 @@ export async function RemodelJob({ user, id }: { user: StaffActor; id: string })
           ← Jobs
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-semibold">{job.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{job.title}</h1>
           <Badge label={JOB_STATUS_LABEL[job.status]} tone={JOB_STATUS_TONE[job.status]} />
           <div className="flex gap-2 sm:ml-auto">
             <EditJobButton

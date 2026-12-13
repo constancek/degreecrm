@@ -35,7 +35,7 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/p
     <div className="mx-auto w-full max-w-6xl p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Purchase orders</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Purchase orders</h1>
           <p className="text-sm text-gray-600">Materials for each {current.shortName} job. Internal only: nothing is sent to vendors.</p>
         </div>
         <NewPoPicker jobs={jobs} />

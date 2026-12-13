@@ -46,7 +46,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             ← Customers
           </Link>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold">{c.name}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>
             {c.type === "commercial" && <Badge label="Business" tone="bg-gray-100 text-gray-700" />}
             {c.tags.map((t) => (
               <Badge key={t} label={t} tone="bg-gray-100 text-gray-700" />

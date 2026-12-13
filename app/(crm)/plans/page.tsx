@@ -23,7 +23,7 @@ export default async function PlansPage() {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-4 p-4">
       <div>
-        <h1 className="text-lg font-semibold">Service plans</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Service plans</h1>
         <p className="text-sm text-gray-600">
           {due.activeCount} active {due.activeCount === 1 ? "plan" : "plans"}, worth {formatCents(due.yearlyCents)} a year. Start one from a customer&apos;s page.
         </p>

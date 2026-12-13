@@ -25,7 +25,7 @@ export default async function NewProposalPage({ params }: PageProps<"/leads/[id]
       <Link href={`/leads/${lead.id}`} className="text-sm text-brand hover:underline">
         ← {lead.customer.name}
       </Link>
-      <h1 className="mt-1 text-xl font-semibold">New proposal: {lead.title}</h1>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight">New proposal: {lead.title}</h1>
       {bookSize === 0 && (
         <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
           Your price book has no items for this trade yet, so every line Claude drafts will need a price.{" "}

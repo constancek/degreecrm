@@ -21,7 +21,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchase
       <Link href={`/jobs/${po.jobId}`} className="text-sm text-brand hover:underline">
         ← {jobLabel(po.job)}
       </Link>
-      <h1 className="mt-1 text-xl font-semibold">{po.number}</h1>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight">{po.number}</h1>
       <p className="text-sm text-gray-600">{[po.job.number, po.job.property?.street, po.createdByName && `started by ${po.createdByName}`].filter(Boolean).join(" · ")}</p>
       <PoEditor
         vendors={vendors}

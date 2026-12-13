@@ -34,7 +34,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
 
   return (
     <div className="mx-auto w-full max-w-6xl p-4">
-      <h1 className="text-lg font-semibold">Invoices</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Invoices</h1>
       <p className="text-sm text-gray-600">Start a new invoice from its job.</p>
       <FilterBar path="/invoices" filters={FILTERS} filter={filter} q={q} placeholder="Search invoice, job, customer" />
       {rows.length === 0 ? (

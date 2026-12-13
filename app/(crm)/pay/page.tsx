@@ -26,7 +26,7 @@ export default async function PayPage({ searchParams }: PageProps<"/pay">) {
     <div className="mx-auto w-full max-w-5xl space-y-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Pay</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Pay</h1>
           <p className="text-sm text-gray-600">{owed ? `${money(owed)} of ${current.shortName} crew work isn't paid yet.` : `All logged ${current.shortName} crew work is paid.`}</p>
         </div>
         {owner && crew.length > 0 && <OtherPaymentButton companyId={current.id} crew={crew} today={today} />}

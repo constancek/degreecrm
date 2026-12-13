@@ -22,7 +22,7 @@ export default async function NewJobPage({ searchParams }: PageProps<"/jobs/new"
       <Link href="/jobs" className="text-sm text-brand hover:underline">
         ← Jobs
       </Link>
-      <h1 className="mt-1 text-lg font-semibold">New {current.shortName} job</h1>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight">New {current.shortName} job</h1>
       <NewJobForm
         companyId={current.id}
         customerId={customer?.id}

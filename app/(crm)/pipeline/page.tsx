@@ -46,7 +46,7 @@ export default async function PipelinePage({ searchParams }: PageProps<"/pipelin
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex items-center gap-4 px-4 py-3">
-        <h1 className="text-lg font-semibold">Pipeline</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Pipeline</h1>
         <span className="text-sm text-gray-500">
           {leads.length} lead{leads.length === 1 ? "" : "s"}
           {user.role === "tech" ? " assigned to you" : ""}

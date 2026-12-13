@@ -56,7 +56,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
         <Link href={`/leads/${p.leadId}`} className="text-sm text-brand hover:underline">
           ← {customer.name}
         </Link>
-        <h1 className="mt-1 text-xl font-semibold">
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
           Estimate {estimateNumber(p)}: {p.lead.title}
         </h1>
         <p className="text-sm text-gray-500">

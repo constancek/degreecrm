@@ -16,7 +16,7 @@ export async function RemodelJobs({ user, companyId, show, q }: { user: StaffAct
   return (
     <div className="mx-auto w-full max-w-6xl p-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold">Jobs</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Jobs</h1>
         <div className="flex items-center gap-4">
           <Link href="/jobs/checklists" className="text-sm text-brand underline">
             Saved checklists

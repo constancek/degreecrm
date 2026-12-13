@@ -11,7 +11,7 @@ export default async function PriceBookPage({ searchParams }: PageProps<"/priceb
   const items = await listPriceBook({ includeInactive: inactive === "1" });
   return (
     <div className="mx-auto w-full max-w-6xl p-4">
-      <h1 className="text-lg font-semibold">Price book</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Price book</h1>
       <p className="mt-1 text-sm text-gray-600">
         Claude builds proposals only from these items and never invents prices. Anything missing is flagged &ldquo;needs
         price&rdquo; in the draft.
