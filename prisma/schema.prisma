@@ -50,6 +50,7 @@ model Company {
   updatedAt        DateTime    @updatedAt
 
   jobs           Job[]
+  deals          Deal[]
   purchaseOrders PurchaseOrder[]
   agreements     WorkerAgreement[]
   workEntries    WorkEntry[]
@@ -166,6 +167,7 @@ model Customer {
   activities Activity[]
   messages   Message[]
   jobs       Job[]
+  deals      Deal[]
   contacts   CustomerContact[]
   plans      CustomerPlan[]
 
@@ -200,6 +202,7 @@ model Property {
   customer  Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
   leads     Lead[]
   jobs      Job[]
+  deals     Deal[]
   equipment Equipment[]
   plans     CustomerPlan[]
 
@@ -251,6 +254,8 @@ model Activity {
   leadId     String?
   customerId String?
   jobId      String?
+  /// Bulldog sales deal this row is about.
+  dealId     String?
   /// Null for system / client actions.
   userId     String?
   createdAt  DateTime @default(now())
@@ -259,6 +264,7 @@ model Activity {
   lead     Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
   customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
   job      Job?      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  deal     Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
   user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   /// e.g. dj-note:<hash> when copied in from DripJobs.
@@ -267,6 +273,7 @@ model Activity {
   @@index([leadId, createdAt])
   @@index([customerId, createdAt])
   @@index([jobId, createdAt])
+  @@index([dealId, createdAt])
 }
 
 /// Outbound notifications queue (Discord now; more channels later) so an outage never blocks the app.
@@ -690,6 +697,7 @@ model Job {
   expenses       JobExpense[]
   tasks          JobTask[]
   invoices       Invoice[]
+  deal           Deal?
 
   /// e.g. dj-job:<id> when copied in from DripJobs. Stops double imports.
   importRef String? @unique
@@ -1505,4 +1513,54 @@ model PlanBill {
 
   @@index([planId])
   @@index([paidOn, dueOn])
+}
+
+/// Bulldog's sales pipeline stages (the remodeling CRM the office used before). Degree uses Lead instead.
+enum DealStage {
+  cold
+  warm
+  estimate_requested
+  estimate_scheduled
+  in_draft
+  proposal_sent
+  on_hold
+  rejected
+  won
+}
+
+/// A Bulldog sales opportunity, before it is a job. Separate from Degree's Lead on purpose: none of Degree's
+/// texts, stage moves or QuickBooks steps can fire for it.
+model Deal {
+  id              String    @id @default(cuid())
+  companyId       String
+  customerId      String
+  propertyId      String?
+  title           String
+  stage           DealStage @default(cold)
+  /// Where it came from, e.g. "Thumbtack".
+  source          String    @default("")
+  /// Expected value. Once an estimate job is linked, its contract price is shown instead.
+  valueCents      Int       @default(0)
+  /// The estimate visit.
+  appointmentAt   DateTime?
+  appointmentType String    @default("")
+  appointmentWith String    @default("")
+  /// The estimate (a Bulldog job) made for this deal; it becomes the job when the deal is won.
+  jobId           String?   @unique
+  notes           String    @default("")
+  wonAt           DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  company    Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  property   Property?  @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  job        Job?       @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  activities Activity[]
+
+  /// e.g. dj-deal:<id> when copied in from DripJobs.
+  importRef String? @unique
+
+  @@index([companyId, stage])
+  @@index([customerId])
 }

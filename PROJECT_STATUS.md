@@ -54,6 +54,11 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   invoice link, dates, initials, "Updated X ago", "Total revenue" footers. Lead source is read from the notes line
   "Lead source: X" (lib/customer-source.ts). Not built yet: a Bulldog sales pipeline / proposals (DripJobs' leads and
   deals), appointments, tasks, chat.
+- Bulldog Sales pipeline (owner said yes 2026-12-13): `Deal` model (services/deals.ts, lib/deal-stages.ts), separate from
+  Degree's Lead so no Degree text/stage/QuickBooks step can fire. DripJobs' 8 stages + won. /sales board (New Lead, Move,
+  Schedule), /sales/[id] (contact panel, appointment, Create estimate = linked Estimating job, "Won: make it a job" =
+  estimate -> Scheduled or a new job at the deal's value). Estimates on open deals stay off the jobs board. Nothing is
+  texted. DripJobs copy file now carries `deals` (49, $65,739.28, matches DripJobs) and texts as customer notes.
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

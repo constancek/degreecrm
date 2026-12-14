@@ -3,7 +3,7 @@ import type { StaffActor } from "@/lib/session";
 
 export async function resetDb() {
   await db.$executeRawUnsafe(
-    `TRUNCATE "PlanTemplate", "CustomerPlan", "CustomerContact", "Equipment", "Invoice", "InvoicePayment", "Worker", "WorkEntry", "CrewPayment", "JobExpense", "JobTask", "ChecklistTemplate", "BookingRequest", "Message", "Enrollment", "Payment", "Signature", "Visit", "Job", "LineItem", "ProposalOption", "Proposal", "LeadPhoto", "Setting", "Activity", "OutboxEvent", "OAuthToken", "OAuthCode", "OAuthClient", "Lead", "Property", "Customer", "User", "Counter" CASCADE`,
+    `TRUNCATE "PlanTemplate", "CustomerPlan", "CustomerContact", "Equipment", "Invoice", "InvoicePayment", "Worker", "WorkEntry", "CrewPayment", "JobExpense", "JobTask", "ChecklistTemplate", "BookingRequest", "Message", "Enrollment", "Payment", "Signature", "Visit", "Deal", "Job", "LineItem", "ProposalOption", "Proposal", "LeadPhoto", "Setting", "Activity", "OutboxEvent", "OAuthToken", "OAuthCode", "OAuthClient", "Lead", "Property", "Customer", "User", "Counter" CASCADE`,
   );
 }
 

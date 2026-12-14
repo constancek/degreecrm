@@ -30,6 +30,7 @@ async function main() {
     db.termsVersion.deleteMany(),
     db.setting.deleteMany(),
     db.activity.deleteMany(),
+    db.deal.deleteMany(),
     db.outboxEvent.deleteMany(),
     db.oAuthToken.deleteMany(),
     db.oAuthCode.deleteMany(),

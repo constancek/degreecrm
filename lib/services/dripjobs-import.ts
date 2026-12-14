@@ -1,4 +1,4 @@
-// Copy Bulldog's records out of DripJobs: customers, their notes, jobs, proposals, invoices and payments.
+// Copy Bulldog's records out of DripJobs: customers, their notes and texts, sales deals, jobs, proposals, invoices and payments.
 // The file is built from DripJobs' own exports and pages (read only). Reading is separate from saving, so the owner
 // sees what will happen first. Every record keeps its DripJobs id (importRef), so running it twice adds nothing twice.
 // Nothing is texted or emailed, and nothing is sent to QuickBooks.
@@ -10,6 +10,7 @@ import { db, type Tx } from "@/lib/db";
 import { normalizeEmail, normalizePhone } from "@/lib/phone";
 import { ForbiddenError, ValidationError, actorUserId, isOwner, type Actor } from "./actor";
 import { nextNumber } from "./companies";
+import { DEAL_STAGE_LABEL, OPEN_DEAL_STAGES } from "@/lib/deal-stages";
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const money = z.number().int().min(-100_000_000).max(100_000_000);
@@ -78,6 +79,26 @@ const fileSchema = z.object({
       }),
     )
     .max(5_000),
+  // Sales pipeline deals (optional: older files have none).
+  deals: z
+    .array(
+      z.object({
+        ref: text(200).min(1),
+        customerRef: text(200).min(1),
+        title: text(200).min(1),
+        stage: z.enum(OPEN_DEAL_STAGES),
+        source: text(200),
+        valueCents: z.number().int().min(0).max(100_000_000),
+        createdOn: ymd.nullable(),
+        updatedOn: ymd.nullable(),
+        appointment: z.object({ at: z.string().datetime({ offset: true }), type: text(100), with: text(200) }).nullable(),
+        /** The DripJobs proposal already in this file (or copied before) that is this deal's estimate. */
+        jobRef: text(200).nullable(),
+        flag: text(500).optional(),
+      }),
+    )
+    .max(5_000)
+    .default([]),
 });
 type ImportFile = z.infer<typeof fileSchema>;
 
@@ -85,6 +106,7 @@ export type DripJobsSummary = {
   customers: { add: number; matched: number; already: number };
   notes: number;
   jobs: { add: number; already: number; byStatus: Record<string, number> };
+  deals: { add: number; already: number; byStage: Record<string, number>; valueCents: number };
   invoices: number;
   payments: { count: number; cents: number };
   owedCents: number;
@@ -103,6 +125,8 @@ function parse(raw: string): ImportFile {
   const refs = new Set(r.data.customers.map((c) => c.ref));
   const missing = r.data.jobs.find((j) => !refs.has(j.customerRef));
   if (missing) throw new ValidationError(`Job "${missing.title}" points to a customer who isn't in the file`);
+  const lost = r.data.deals.find((d) => !refs.has(d.customerRef));
+  if (lost) throw new ValidationError(`Deal "${lost.title}" points to a customer who isn't in the file`);
   for (const j of r.data.jobs)
     for (const i of j.invoices) {
       const sub = i.items.reduce((s, it) => s + Math.round(it.qty * it.unitCents), 0);
@@ -151,10 +175,13 @@ async function matchCustomers(tx: Tx, file: ImportFile) {
 
 async function plan(tx: Tx, file: ImportFile) {
   const customers = await matchCustomers(tx, file);
-  const [jobsOnFile, notesOnFile] = await Promise.all([
+  const [jobsOnFile, notesOnFile, dealsOnFile] = await Promise.all([
     tx.job.findMany({ where: { importRef: { in: file.jobs.map((j) => j.ref) } }, select: { importRef: true } }),
     tx.activity.findMany({ where: { importRef: { in: file.customers.flatMap((c) => c.notes.map((n) => noteRef(c.ref, n))) } }, select: { importRef: true } }),
+    tx.deal.findMany({ where: { importRef: { in: file.deals.map((d) => d.ref) } }, select: { importRef: true } }),
   ]);
+  const dealDone = new Set(dealsOnFile.map((d) => d.importRef));
+  const deals = file.deals.filter((d) => !dealDone.has(d.ref));
   const jobDone = new Set(jobsOnFile.map((j) => j.importRef));
   const noteDone = new Set(notesOnFile.map((n) => n.importRef));
   const jobs = file.jobs.filter((j) => !jobDone.has(j.ref));
@@ -169,9 +196,10 @@ async function plan(tx: Tx, file: ImportFile) {
     invoices: invoices.length,
     payments: { count: payments.length, cents: payments.reduce((s, p) => s + p.amountCents, 0) },
     owedCents: invoices.reduce((s, i) => s + i.totalCents - i.payments.reduce((t, p) => t + p.amountCents, 0), 0),
-    flags: jobs.filter((j) => j.flag).map((j) => `${j.title}: ${j.flag}`),
+    deals: { add: deals.length, already: dealDone.size, byStage: deals.reduce<Record<string, number>>((m, d) => ({ ...m, [d.stage]: (m[d.stage] ?? 0) + 1 }), {}), valueCents: deals.reduce((s, d) => s + d.valueCents, 0) },
+    flags: [...jobs.filter((j) => j.flag).map((j) => `${j.title}: ${j.flag}`), ...deals.filter((d) => d.flag).map((d) => `Deal "${d.title}": ${d.flag}`)],
   };
-  return { customers, jobs, notes, summary };
+  return { customers, jobs, notes, deals, summary };
 }
 
 function ownerOnly(actor: Actor) {
@@ -306,6 +334,35 @@ export async function importDripJobs(actor: Actor, raw: string) {
             });
           await tx.activity.create({ data: { type: "invoice_created", jobId: job.id, body: `Invoice ${invNumber} copied from DripJobs invoice #${i.number}`, userId } });
         }
+      }
+      // Deals last, so the estimates they point to exist. Each estimate belongs to one deal at most.
+      for (const d of p.deals) {
+        const customerId = p.customers.get(d.customerRef)!.id;
+        const property = await tx.property.findFirst({ where: { customerId }, orderBy: { createdAt: "asc" }, select: { id: true } });
+        const job = d.jobRef ? await tx.job.findUnique({ where: { importRef: d.jobRef }, select: { id: true, deal: { select: { id: true } } } }) : null;
+        const at = d.appointment ? new Date(d.appointment.at) : null;
+        const deal = await tx.deal.create({
+          data: {
+            companyId: company.id,
+            importRef: d.ref,
+            customerId,
+            propertyId: property?.id ?? null,
+            title: d.title,
+            stage: d.stage,
+            source: d.source,
+            valueCents: d.valueCents,
+            appointmentAt: at,
+            appointmentType: d.appointment?.type ?? "",
+            appointmentWith: d.appointment?.with ?? "",
+            jobId: job && !job.deal ? job.id : null,
+            notes: "Copied from DripJobs",
+            ...(d.createdOn ? { createdAt: day(d.createdOn) } : {}),
+            ...(d.updatedOn ? { updatedAt: day(d.updatedOn) } : {}),
+          },
+        });
+        await tx.activity.create({
+          data: { type: "deal_created", dealId: deal.id, customerId, body: `Deal copied from DripJobs (${DEAL_STAGE_LABEL[d.stage]})`, userId, ...(d.createdOn ? { createdAt: day(d.createdOn) } : {}) },
+        });
       }
       return p.summary;
     },

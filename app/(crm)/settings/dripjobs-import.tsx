@@ -1,5 +1,6 @@
 "use client";
 
+import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { JOB_STATUS_LABEL } from "@/lib/job-labels";
@@ -38,14 +39,14 @@ export function DripJobsImport() {
       setFound(undefined);
       setDone(r);
     });
-  const nothingNew = found && !found.customers.add && !found.notes && !found.jobs.add;
+  const nothingNew = found && !found.customers.add && !found.notes && !found.jobs.add && !found.deals.add;
 
   return (
     <section className="card space-y-4 p-4">
       <div>
         <h2 className="font-semibold">Copy from DripJobs</h2>
         <p className="mt-1 text-sm text-gray-600">
-          Brings Bulldog&apos;s customers, notes, jobs, proposals, invoices and payments over from DripJobs. You see what&apos;s in the file before
+          Brings Bulldog&apos;s customers, notes and texts, sales deals, jobs, proposals, invoices and payments over from DripJobs. You see what&apos;s in the file before
           anything is saved. Nobody is texted or emailed, nothing goes to QuickBooks, and copying the same file again adds nothing twice.
           People already in the CRM with the same phone or email are kept as they are, and their DripJobs jobs are added to them.
         </p>
@@ -59,8 +60,16 @@ export function DripJobsImport() {
         {error && <p className="text-rose-700">{error}</p>}
         {done && (
           <p>
-            Copied: {n(done.customers.add, "new customer")}, {n(done.notes, "note")}, {n(done.jobs.add, "job")}, {n(done.invoices, "invoice")} and{" "}
-            {n(done.payments.count, "payment")}.{" "}
+            Copied: {n(done.customers.add, "new customer")}, {n(done.notes, "note")}, {n(done.jobs.add, "job")}, {n(done.invoices, "invoice")}
+            {done.deals.add > 0 ? `, ${n(done.payments.count, "payment")} and ${n(done.deals.add, "sales deal")}` : ` and ${n(done.payments.count, "payment")}`}.{" "}
+            {done.deals.add > 0 && (
+              <>
+                <Link href="/sales" className="text-brand underline">
+                  See the sales pipeline
+                </Link>
+                {" · "}
+              </>
+            )}
             <Link href="/jobs/board" className="text-brand underline">
               See the jobs pipeline
             </Link>
@@ -87,7 +96,16 @@ export function DripJobsImport() {
                   {n(found.invoices, "invoice")} with {n(found.payments.count, "payment")}: {formatCents(found.payments.cents, { cents: true })} received,{" "}
                   {formatCents(found.owedCents, { cents: true })} still owed
                 </li>
+                {found.deals.add > 0 && (
+                  <li>
+                    {n(found.deals.add, "sales deal")} worth {formatCents(found.deals.valueCents, { cents: true })}:{" "}
+                    {Object.entries(found.deals.byStage)
+                      .map(([s, c]) => `${c} ${DEAL_STAGE_LABEL[s as keyof typeof DEAL_STAGE_LABEL]}`)
+                      .join(", ")}
+                  </li>
+                )}
                 {found.jobs.already > 0 && <li>{n(found.jobs.already, "job")} copied before, left as they are</li>}
+                {found.deals.already > 0 && <li>{n(found.deals.already, "deal")} copied before, left as they are</li>}
               </ul>
             )}
             {found.flags.length > 0 && (

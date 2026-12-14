@@ -7,6 +7,7 @@ import { formatYmd, initials, timeAgo } from "@/lib/format";
 import * as I from "@/components/ui/icons";
 import { JOB_STATUS_LABEL, type RemodelStatus } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
+import { jobsOnOpenDeals } from "@/lib/services/deals";
 import { remodelBoard } from "@/lib/services/remodel-jobs";
 import { MoveJob } from "./move-job";
 
@@ -25,8 +26,9 @@ const COLUMNS: { status: RemodelStatus; head: string }[] = [
 export default async function JobsBoardPage() {
   const { user, current } = await companyScope();
   if (current.kind !== "remodel") redirect("/jobs");
-  const jobs = await remodelBoard(user, current.id, easternYmd(new Date()));
-  const onBoard = jobs.filter((j) => j.status !== "completed" || j.balanceCents > 0);
+  const [jobs, onDeals] = await Promise.all([remodelBoard(user, current.id, easternYmd(new Date())), jobsOnOpenDeals(current.id)]);
+  // Estimates on an open deal live on the Sales pipeline until the deal is won.
+  const onBoard = jobs.filter((j) => (j.status !== "completed" || j.balanceCents > 0) && !onDeals.has(j.id));
   const total = onBoard.reduce((s, j) => s + j.totalCents, 0);
   return (
     <div className="flex min-h-0 flex-1 flex-col px-4 py-5 sm:px-6">

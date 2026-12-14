@@ -7,6 +7,8 @@ import { ChecklistCard, ExpenseCard, WorkCard } from "@/components/ops/job-work"
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime, formatYmd, timeAgo } from "@/lib/format";
 import { leadSourceOf } from "@/lib/customer-source";
+import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
+import { db } from "@/lib/db";
 import * as I from "@/components/ui/icons";
 import { MoveJob } from "../board/move-job";
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
@@ -63,7 +65,8 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const [pos, log, costs, crew, tasks, templates, invoices] = await Promise.all([
+  const [deal, pos, log, costs, crew, tasks, templates, invoices] = await Promise.all([
+    db.deal.findUnique({ where: { jobId: id }, select: { id: true, title: true, stage: true } }),
     listPurchaseOrders(user, { companyId: job.companyId, jobId: id, filter: "all" }),
     jobActivity(id),
     jobCosts(user, id),
@@ -109,6 +112,15 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
           <p className="mt-0.5 text-sm text-gray-500">
             {job.number} · Updated {timeAgo(job.updatedAt)}
           </p>
+          {deal && (
+            <p className="mt-1 text-sm">
+              From the deal{" "}
+              <Link href={`/sales/${deal.id}`} className="text-brand underline">
+                {deal.title}
+              </Link>{" "}
+              <span className="text-gray-500">({DEAL_STAGE_LABEL[deal.stage]})</span>
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             <EditJobButton
               jobId={job.id}

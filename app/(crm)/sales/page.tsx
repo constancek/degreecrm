@@ -1,0 +1,107 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import * as I from "@/components/ui/icons";
+import { FormDialog } from "@/components/ui/form-dialog";
+import { companyScope } from "@/lib/company-scope";
+import { DEAL_STAGE_HEAD, DEAL_STAGE_LABEL, OPEN_DEAL_STAGES } from "@/lib/deal-stages";
+import { initials, timeAgo } from "@/lib/format";
+import { formatCents } from "@/lib/money";
+import { dealBoard, dealValue } from "@/lib/services/deals";
+import { createDealAction } from "../deal-actions";
+import { MoveDeal } from "./deal-parts";
+import { NewDealFields } from "./deal-fields";
+
+export const metadata: Metadata = { title: "Sales pipeline" };
+
+const when = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "2-digit" }).format(d);
+
+/** Bulldog: every open deal as a card in its stage column, from first contact to proposal. */
+export default async function SalesPipelinePage({ searchParams }: PageProps<"/sales">) {
+  const { user, current } = await companyScope();
+  if (current.kind !== "remodel") redirect("/pipeline");
+  const sp = await searchParams;
+  const deals = await dealBoard(user, current.id);
+  const total = deals.reduce((s, d) => s + dealValue(d), 0);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col px-4 py-5 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">Sales Pipeline</h1>
+          <p className="mt-0.5 text-sm text-gray-600">
+            Total deals: <span className="font-semibold text-gray-900">{deals.length}</span>
+            <span className="mx-2 text-gray-300">|</span>
+            Total value: <span className="font-semibold text-gray-900">{formatCents(total, { cents: true })}</span>
+          </p>
+        </div>
+        <FormDialog button="New Lead" title="New lead" submit="Add lead" className="btn-primary" wide defaultOpen={sp.new === "1"} action={createDealAction.bind(null, current.id, undefined)}>
+          <NewDealFields />
+        </FormDialog>
+      </div>
+
+      <div className="mt-4 flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
+        {OPEN_DEAL_STAGES.map((stage) => {
+          const cards = deals.filter((d) => d.stage === stage);
+          return (
+            <section key={stage} aria-label={DEAL_STAGE_LABEL[stage]} className="flex w-80 shrink-0 flex-col">
+              <h2 className={`flex items-center gap-2 rounded-lg border px-4 py-3 font-semibold text-gray-900 ${DEAL_STAGE_HEAD[stage]}`}>
+                {DEAL_STAGE_LABEL[stage]}
+                <span className="rounded-md border border-gray-200 bg-white px-2 text-sm">{cards.length}</span>
+              </h2>
+              <div className="mt-3 flex flex-1 flex-col gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                {cards.length === 0 && (
+                  <p className="flex flex-col items-center gap-2 py-12 text-center text-gray-500">
+                    <I.InvoiceIcon className="size-8 text-gray-300" />
+                    No deals
+                  </p>
+                )}
+                {cards.map((d) => (
+                  <article key={d.id} className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+                    <Link href={`/sales/${d.id}`} className="font-semibold text-gray-900 hover:text-brand hover:underline">
+                      {d.title}
+                    </Link>
+                    <p className="text-xs text-gray-500">{d.source || "No lead source"}</p>
+                    <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-gray-50 px-3 py-2 text-sm">
+                      {d.appointmentAt ? (
+                        <span className={`flex items-center gap-2 ${d.appointmentPast ? "text-rose-600" : "text-gray-800"}`}>
+                          <I.CalendarIcon className="size-4" /> {when(d.appointmentAt)}
+                        </span>
+                      ) : (
+                        <Link href={`/sales/${d.id}?schedule=1`} className="flex items-center gap-2 text-brand hover:underline">
+                          <I.CalendarIcon className="size-4" /> Schedule
+                        </Link>
+                      )}
+                      {d.job ? (
+                        <Link href={`/jobs/${d.job.id}`} className="text-xs font-medium text-brand underline">
+                          {d.job.status === "estimating" ? `Estimate ${formatCents(dealValue(d), { cents: true })}` : `View job ${d.job.number}`}
+                        </Link>
+                      ) : (
+                        dealValue(d) > 0 && <span className="text-xs text-gray-600">{formatCents(dealValue(d), { cents: true })}</span>
+                      )}
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3 text-sm">
+                      <Link href={`/customers/${d.customer.id}`} className="flex min-w-0 items-center gap-2 text-gray-700 hover:underline">
+                        <span aria-hidden className="text-[11px] font-bold text-brand">
+                          {initials(d.customer.name)}
+                        </span>
+                        <span className="truncate">{d.customer.name}</span>
+                      </Link>
+                      <span className="shrink-0 text-xs text-gray-500">Updated {timeAgo(d.updatedAt)}</span>
+                    </div>
+                    <div className="mt-2 flex justify-end">
+                      <MoveDeal dealId={d.id} title={d.title} stage={d.stage} />
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <p className="mt-2 flex justify-between px-1 text-sm text-gray-600">
+                <span>Value:</span>
+                <span className="font-medium tabular-nums">{formatCents(cards.reduce((s, d) => s + dealValue(d), 0), { cents: true })}</span>
+              </p>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

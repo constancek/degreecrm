@@ -1,0 +1,224 @@
+// Bulldog's sales pipeline: deals from first contact to a won job. Separate from Degree's leads on purpose, so none
+// of Degree's texts, stage moves or QuickBooks steps can fire. Nothing here texts or emails anyone.
+
+import { z } from "zod";
+import { db, type Tx } from "@/lib/db";
+import { DEAL_STAGE_LABEL, OPEN_DEAL_STAGES, dealStageIndex } from "@/lib/deal-stages";
+import type { DealStage } from "@/generated/prisma/enums";
+import type { Prisma } from "@/generated/prisma/client";
+import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
+import { recordActivity } from "./activity";
+import { nextNumber, requireCompany } from "./companies";
+import { checkServiceable, getCustomer } from "./customers";
+import { easternMidnight } from "./dispatch";
+import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
+
+const cents = z.number().int().min(0, "Amounts can't be negative").max(2_000_000_000, "That amount is too large");
+
+const dealInput = z.object({
+  title: z.string().trim().min(1, "Give the deal a name").max(200),
+  customerName: z.string().trim().max(200),
+  customerPhone: z.string().trim().max(40),
+  customerEmail: z.string().trim().max(200),
+  street: z.string().trim().max(200),
+  city: z.string().trim().max(100),
+  state: z.string().trim().max(2),
+  zip: z.string().trim().max(10),
+  source: z.string().trim().max(200),
+  stage: z.enum(OPEN_DEAL_STAGES),
+  valueCents: cents,
+  notes: z.string().trim().max(10_000),
+});
+export type DealInput = z.input<typeof dealInput>;
+
+const dealEdit = dealInput.pick({ title: true, source: true, valueCents: true, notes: true });
+export type DealEdit = z.input<typeof dealEdit>;
+
+const appointmentInput = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date"),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pick a time"),
+  type: z.string().trim().max(100),
+  with: z.string().trim().max(200),
+});
+export type AppointmentInput = z.input<typeof appointmentInput>;
+
+const include = {
+  customer: { include: { properties: { orderBy: { createdAt: "asc" } } } },
+  property: true,
+  job: { select: { id: true, number: true, title: true, status: true, totalCents: true } },
+  company: true,
+} satisfies Prisma.DealInclude;
+
+async function remodelCompany(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  const company = await db.company.findUnique({ where: { id: companyId } });
+  if (!company || company.kind !== "remodel") throw new ValidationError("The sales pipeline is for the remodeling company");
+  return company;
+}
+
+async function load(actor: Actor, id: string) {
+  const deal = await db.deal.findUnique({ where: { id }, include });
+  if (!deal || !canWorkIn(actor, deal.companyId)) throw new NotFoundError("Deal not found");
+  return deal;
+}
+
+/** A deal's value: its estimate's price while it is one (Estimating) and priced, else the expected value typed in. */
+export const dealValue = (d: { valueCents: number; job: { totalCents: number; status: string } | null }) => (d.job?.status === "estimating" && d.job.totalCents > 0 ? d.job.totalCents : d.valueCents);
+
+export async function createDeal(actor: Actor, companyId: string, raw: DealInput, opts: { customerId?: string } = {}) {
+  const input = dealInput.parse(raw);
+  const company = await remodelCompany(actor, companyId);
+  if (!opts.customerId && !input.customerName) throw new ValidationError("Who is it for? Enter the customer's name");
+  return db.$transaction(async (tx) => {
+    const customer = opts.customerId
+      ? await getCustomer(actor, opts.customerId)
+      : await findOrCreateCustomer(tx, actor, { name: input.customerName, phone: input.customerPhone || undefined, email: input.customerEmail || undefined, type: "residential" });
+    await checkServiceable(actor, customer.id);
+    const property = input.street
+      ? await findOrCreateProperty(tx, customer.id, { street: input.street, unit: undefined, city: input.city || undefined, state: input.state || undefined, zip: input.zip || undefined, county: undefined, notes: undefined })
+      : await tx.property.findFirst({ where: { customerId: customer.id }, orderBy: { createdAt: "asc" } });
+    const deal = await tx.deal.create({
+      data: { companyId: company.id, customerId: customer.id, propertyId: property?.id ?? null, title: input.title, stage: input.stage, source: input.source, valueCents: input.valueCents, notes: input.notes },
+    });
+    await recordActivity(tx, actor, { type: "deal_created", dealId: deal.id, customerId: customer.id, body: `New deal: ${deal.title} (${DEAL_STAGE_LABEL[deal.stage]})` });
+    return deal;
+  });
+}
+
+export async function getDeal(actor: Actor, id: string) {
+  const deal = await load(actor, id);
+  const activity = await db.activity.findMany({
+    where: { OR: [{ dealId: id }, { customerId: deal.customerId, dealId: null, jobId: null, leadId: null, type: "note" }] },
+    include: { user: { select: { name: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 300,
+  });
+  return { ...deal, activity };
+}
+export type DealView = Awaited<ReturnType<typeof getDeal>>;
+
+/** Open deals for the board (won deals have become jobs and leave it). */
+export async function dealBoard(actor: Actor, companyId: string) {
+  await remodelCompany(actor, companyId);
+  const now = new Date();
+  const rows = await db.deal.findMany({
+    where: { companyId, stage: { not: "won" } },
+    include: { customer: { select: { id: true, name: true } }, property: { select: { street: true } }, job: { select: { id: true, number: true, totalCents: true, status: true } } },
+    orderBy: [{ appointmentAt: { sort: "asc", nulls: "last" } }, { updatedAt: "desc" }],
+    take: 1000,
+  });
+  // The appointment date shows red once it has passed.
+  return rows.map((d) => ({ ...d, appointmentPast: Boolean(d.appointmentAt && d.appointmentAt < now) }));
+}
+
+export async function updateDeal(actor: Actor, id: string, raw: DealEdit) {
+  const input = dealEdit.parse(raw);
+  const deal = await load(actor, id);
+  return db.$transaction(async (tx) => {
+    const row = await tx.deal.update({ where: { id }, data: input });
+    await recordActivity(tx, actor, { type: "deal_updated", dealId: id, customerId: deal.customerId, body: "Deal details changed" });
+    return row;
+  });
+}
+
+async function setStage(tx: Tx, actor: Actor, deal: { id: string; customerId: string; stage: DealStage }, stage: DealStage) {
+  if (deal.stage === stage) return;
+  await tx.deal.update({ where: { id: deal.id }, data: { stage, ...(stage === "won" ? { wonAt: new Date() } : {}) } });
+  await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: `Stage changed to ${DEAL_STAGE_LABEL[stage]}` });
+}
+
+/** Board "Move": any open stage. Won goes through winDeal, which also makes the job. */
+export async function moveDeal(actor: Actor, id: string, stage: DealStage) {
+  if (stage === "won") return winDeal(actor, id);
+  if (!OPEN_DEAL_STAGES.includes(stage)) throw new ValidationError("Pick a stage");
+  const deal = await load(actor, id);
+  if (deal.stage === "won") throw new ValidationError("This deal is already a job");
+  await db.$transaction((tx) => setStage(tx, actor, deal, stage));
+  return null;
+}
+
+/** The estimate visit. Moves an early deal to Estimate Scheduled. Nothing is texted. */
+export async function scheduleDeal(actor: Actor, id: string, raw: AppointmentInput) {
+  const input = appointmentInput.parse(raw);
+  const deal = await load(actor, id);
+  const [h, m] = input.time.split(":").map(Number) as [number, number];
+  const at = new Date(easternMidnight(input.date).getTime() + (h * 60 + m) * 60_000);
+  await db.$transaction(async (tx) => {
+    await tx.deal.update({ where: { id }, data: { appointmentAt: at, appointmentType: input.type, appointmentWith: input.with } });
+    await recordActivity(tx, actor, { type: "deal_appointment", dealId: id, customerId: deal.customerId, body: `${input.type || "Appointment"} set for ${new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }).format(at)}${input.with ? ` with ${input.with}` : ""}` });
+    if (dealStageIndex(deal.stage) < dealStageIndex("estimate_scheduled")) await setStage(tx, actor, deal, "estimate_scheduled");
+  });
+}
+
+async function newJob(tx: Tx, actor: Actor, deal: Awaited<ReturnType<typeof load>>, status: "estimating" | "scheduled") {
+  const number = `${deal.company.jobPrefix}-${await nextNumber(tx, `job_${deal.companyId}`)}`;
+  const job = await tx.job.create({
+    data: {
+      companyId: deal.companyId,
+      number,
+      customerId: deal.customerId,
+      propertyId: deal.propertyId ?? deal.customer.properties[0]?.id ?? null,
+      title: deal.title,
+      status,
+      totalCents: deal.valueCents,
+      depositCents: 0,
+      notes: deal.notes,
+    },
+  });
+  await tx.deal.update({ where: { id: deal.id }, data: { jobId: job.id } });
+  await recordActivity(tx, actor, { type: "job_created", jobId: job.id, body: `Job ${number} created from the deal "${deal.title}"` });
+  return job;
+}
+
+/** "Create estimate": a Bulldog job in Estimating, linked to the deal, where the price and scope are written up. */
+export async function createDealEstimate(actor: Actor, id: string) {
+  const deal = await load(actor, id);
+  if (deal.job) throw new ValidationError(`This deal already has its estimate, ${deal.job.number}`);
+  if (deal.stage === "won") throw new ValidationError("This deal is already a job");
+  await checkServiceable(actor, deal.customerId);
+  return db.$transaction(async (tx) => {
+    const job = await newJob(tx, actor, deal, "estimating");
+    await recordActivity(tx, actor, { type: "deal_estimate", dealId: id, customerId: deal.customerId, body: `Estimate ${job.number} started` });
+    if (dealStageIndex(deal.stage) < dealStageIndex("in_draft")) await setStage(tx, actor, deal, "in_draft");
+    return job;
+  });
+}
+
+/** Won: the deal becomes a job. Its estimate moves to Scheduled; without one, a new job is made at the deal's value. */
+export async function winDeal(actor: Actor, id: string) {
+  const deal = await load(actor, id);
+  if (deal.stage === "won") throw new ValidationError("This deal is already a job");
+  await checkServiceable(actor, deal.customerId);
+  return db.$transaction(async (tx) => {
+    let jobId = deal.job?.id;
+    if (deal.job) {
+      if (deal.job.status === "estimating" || deal.job.status === "cancelled") {
+        await tx.job.update({ where: { id: deal.job.id }, data: { status: "scheduled" } });
+        await recordActivity(tx, actor, { type: "job_status", jobId: deal.job.id, body: "Status changed to Scheduled" });
+      }
+    } else jobId = (await newJob(tx, actor, deal, "scheduled")).id;
+    await setStage(tx, actor, deal, "won");
+    return jobId!;
+  });
+}
+
+export async function addDealNote(actor: Actor, id: string, text: string) {
+  const body = text.trim();
+  if (!body) throw new ValidationError("Write the note first");
+  if (body.length > 10_000) throw new ValidationError("That note is too long");
+  const deal = await load(actor, id);
+  await db.$transaction((tx) => recordActivity(tx, actor, { type: "note", dealId: id, customerId: deal.customerId, body }));
+}
+
+/** Owner only. The deal's estimate or job stays. */
+export async function deleteDeal(actor: Actor, id: string) {
+  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can delete a deal");
+  await load(actor, id);
+  await db.deal.delete({ where: { id } });
+}
+
+/** Estimates on open deals: they belong on the sales board, not the jobs board, until the deal is won. */
+export async function jobsOnOpenDeals(companyId: string) {
+  const rows = await db.deal.findMany({ where: { companyId, stage: { not: "won" }, job: { status: "estimating" } }, select: { jobId: true } });
+  return new Set(rows.map((r) => r.jobId!));
+}

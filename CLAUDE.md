@@ -152,6 +152,8 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   payments can't be edited or voided. Changes lock the row (`lock`).
 - services/customers.ts: one customer list for both companies; each person sees only customers and history from companies they
   work in. `checkServiceable` blocks new work for do-not-service customers. Techs reach equipment only where they have a visit.
+- services/deals.ts (Bulldog only): the sales pipeline (/sales). A `Deal` is not a Lead and never fires Degree's texts, stage
+  moves or QuickBooks. "Create estimate" makes a linked Estimating job; "Won" turns it (or a new job) into a Scheduled job.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

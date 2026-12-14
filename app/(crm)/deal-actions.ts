@@ -1,0 +1,130 @@
+"use server";
+
+// Bulldog sales pipeline (deals).
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { dollars, message, type FormResult } from "@/lib/server/form";
+import { requireOffice } from "@/lib/session";
+import { addDealNote, createDeal, createDealEstimate, deleteDeal, moveDeal, scheduleDeal, updateDeal, winDeal, type DealInput } from "@/lib/services/deals";
+import type { DealStage } from "@/generated/prisma/enums";
+
+const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
+
+function refresh(id?: string) {
+  revalidatePath("/sales");
+  if (id) revalidatePath(`/sales/${id}`);
+}
+
+export async function createDealAction(companyId: string, customerId: string | undefined, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  let id: string;
+  try {
+    id = (
+      await createDeal(
+        user,
+        companyId,
+        {
+          title: s(fd, "title"),
+          customerName: s(fd, "customerName"),
+          customerPhone: s(fd, "customerPhone"),
+          customerEmail: s(fd, "customerEmail"),
+          street: s(fd, "street"),
+          city: s(fd, "city"),
+          state: s(fd, "state"),
+          zip: s(fd, "zip"),
+          source: s(fd, "source"),
+          stage: s(fd, "stage") as DealInput["stage"],
+          valueCents: dollars(fd, "value", "Value"),
+          notes: s(fd, "notes"),
+        },
+        { customerId },
+      )
+    ).id;
+  } catch (err) {
+    return { error: message(err) };
+  }
+  refresh();
+  redirect(`/sales/${id}`);
+}
+
+export async function updateDealAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  try {
+    await updateDeal(user, id, { title: s(fd, "title"), source: s(fd, "source"), valueCents: dollars(fd, "value", "Value"), notes: s(fd, "notes") });
+  } catch (err) {
+    return { error: message(err) };
+  }
+  refresh(id);
+  return { ok: "Saved" };
+}
+
+export async function moveDealAction(id: string, stage: DealStage): Promise<{ error?: string; jobId?: string } | undefined> {
+  const user = await requireOffice();
+  try {
+    const jobId = await moveDeal(user, id, stage);
+    refresh(id);
+    revalidatePath("/jobs/board");
+    return jobId ? { jobId } : undefined;
+  } catch (err) {
+    return { error: message(err) };
+  }
+}
+
+export async function scheduleDealAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  try {
+    await scheduleDeal(user, id, { date: s(fd, "date"), time: s(fd, "time"), type: s(fd, "type"), with: s(fd, "with") });
+  } catch (err) {
+    return { error: message(err) };
+  }
+  refresh(id);
+  return { ok: "Saved" };
+}
+
+export async function dealEstimateAction(id: string): Promise<{ error?: string } | undefined> {
+  const user = await requireOffice();
+  let jobId: string;
+  try {
+    jobId = (await createDealEstimate(user, id)).id;
+  } catch (err) {
+    return { error: message(err) };
+  }
+  refresh(id);
+  redirect(`/jobs/${jobId}`);
+}
+
+export async function winDealAction(id: string): Promise<{ error?: string } | undefined> {
+  const user = await requireOffice();
+  let jobId: string;
+  try {
+    jobId = await winDeal(user, id);
+  } catch (err) {
+    return { error: message(err) };
+  }
+  refresh(id);
+  revalidatePath("/jobs/board");
+  redirect(`/jobs/${jobId}`);
+}
+
+export async function dealNoteAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  try {
+    await addDealNote(user, id, s(fd, "note"));
+  } catch (err) {
+    return { error: message(err) };
+  }
+  refresh(id);
+  return { ok: "Saved" };
+}
+
+export async function deleteDealAction(id: string): Promise<{ error?: string } | undefined> {
+  const user = await requireOffice();
+  try {
+    await deleteDeal(user, id);
+  } catch (err) {
+    return { error: message(err) };
+  }
+  refresh();
+  redirect("/sales");
+}
