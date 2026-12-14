@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireServiceOffice } from "@/lib/session";
 import { listPriceBook } from "@/lib/services/pricebook";
 import { PriceBookEditor } from "./pricebook-editor";
+import { PriceBookTools } from "./pricebook-tools";
 
 export const metadata: Metadata = { title: "Price book" };
 
@@ -16,6 +17,7 @@ export default async function PriceBookPage({ searchParams }: PageProps<"/priceb
         Claude builds proposals only from these items and never invents prices. Anything missing is flagged &ldquo;needs
         price&rdquo; in the draft.
       </p>
+      {user.role === "owner" && <PriceBookTools />}
       <PriceBookEditor
         canEdit={user.role === "owner"}
         showInactive={inactive === "1"}

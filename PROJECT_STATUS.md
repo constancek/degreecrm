@@ -115,6 +115,9 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Time clock (EMP-03): Clock in / Clock out on Today and on Timesheets (menu: Degree Team, Bulldog Team). Timesheets: the week
   by person and day, entries, CSV download; the owner fixes a missed clock-out or adds an entry. Techs reach it from Today
   ("My hours"). No pay runs from it yet.
+- Price book tools (PRB-01, owner, on /pricebook): Download CSV (every item, inactive too); Import CSV (same columns; matches
+  by SKU, else name + trade; shows new / changed / problem rows before Apply); Change prices (percent up or down by trade and
+  category, rounded to cents or dollars; preview first). Sent proposals keep their prices.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
   keeps its purple + Montserrat heads. Layouts and wiring unchanged. Remaining Hallmark items: inline middle-dot meta lines
   (about 100, six are checked by tests), status colours (emerald/amber/red) still Tailwind defaults.
@@ -128,7 +131,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).
-4. Job templates, time clock, recurring jobs, overdue reminders, then the rest of gap-analysis.md.
+4. Job templates, recurring jobs, overdue reminders, then the rest of gap-analysis.md.
 
 ## Open
 - npm audit still lists 7 high (transitive: prisma tooling, @vercel/blob -> zod); fixing needs breaking changes.
