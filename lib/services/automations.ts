@@ -20,7 +20,7 @@ import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, isOwner, type A
 import { recordActivity } from "./activity";
 import { requireCompany } from "./companies";
 import { customColumns } from "./pipeline-stages";
-import { pipelineColumn } from "./pipelines";
+import { pipelineColumn, pipelineStageName } from "./pipelines";
 import { enqueueDiscord, flushOutboxSoon } from "./outbox";
 
 export type Card = { kind: "lead" | "deal"; id: string };
@@ -111,7 +111,7 @@ class Skip extends Error {}
 
 async function cardFacts(card: Card) {
   if (card.kind === "lead") {
-    const l = await db.lead.findUnique({ where: { id: card.id }, include: { customer: true, property: true, customStage: { select: { name: true } } } });
+    const l = await db.lead.findUnique({ where: { id: card.id }, include: { customer: true, property: true, customStage: { select: { name: true, after: true, pipelineId: true } } } });
     if (!l) return null;
     const company = await db.company.findFirst({ where: { kind: "service" } });
     return {
@@ -125,7 +125,7 @@ async function cardFacts(card: Card) {
       link: `${appUrl()}/leads/${l.id}`,
     };
   }
-  const d = await db.deal.findUnique({ where: { id: card.id }, include: { customer: true, property: true, company: true, customStage: { select: { name: true } } } });
+  const d = await db.deal.findUnique({ where: { id: card.id }, include: { customer: true, property: true, company: true, customStage: { select: { name: true, after: true, pipelineId: true } } } });
   if (!d) return null;
   return {
     companyId: d.companyId,
@@ -133,7 +133,7 @@ async function cardFacts(card: Card) {
     textFrom: d.company.textFrom,
     customer: d.customer,
     title: d.title,
-    stage: d.customStage?.name ?? DEAL_STAGE_LABEL[d.stage],
+    stage: d.customStage ? (d.customStage.pipelineId ? pipelineStageName(d.customStage.after) : d.customStage.name) : DEAL_STAGE_LABEL[d.stage],
     address: d.property ? [d.property.street, d.property.city].filter(Boolean).join(", ") : "",
     link: `${appUrl()}/sales/${d.id}`,
   };
@@ -293,7 +293,7 @@ export async function triggerBoards(actor: Actor, companyId: string): Promise<Tr
   const pipelines = await db.pipeline.findMany({ where: { companyId, archived: false }, orderBy: { sortOrder: "asc" }, include: { stages: { orderBy: { sortOrder: "asc" } } } });
   return [
     { board: "deal", pipelineId: null, name: "Sales pipeline", stages: [...main, { key: "won", label: "Won (became a job)" }] },
-    ...pipelines.map((p) => ({ board: "pipeline" as const, pipelineId: p.id, name: p.name, stages: [...p.stages.map((s) => ({ key: `c:${s.id}`, label: s.name })), { key: "won", label: "Won (became a job)" }] })),
+    ...pipelines.map((p) => ({ board: "pipeline" as const, pipelineId: p.id, name: p.name, stages: [...p.stages.map((s) => ({ key: `c:${s.id}`, label: pipelineStageName(s.after) })), { key: "won", label: "Won (became a job)" }] })),
   ];
 }
 

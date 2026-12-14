@@ -1,6 +1,7 @@
 // The owner's own sales pipelines for Bulldog deals ("Insurance claims", "Commercial"…), besides the built-in board.
-// Each stage counts as one of the built-in deal stages (`PipelineStage.after`), so a deal in a pipeline keeps a real
-// `stage` underneath and every rule (proposals, won -> job, reports) works unchanged. A deal's column = its
+// Each stage IS one of the built-in deal stages (`PipelineStage.after`) and takes its name, so a deal in a pipeline keeps a
+// real `stage` underneath and every rule (proposals, won -> job, reports) works unchanged. A pipeline picks which built-in
+// stages it uses and their order; each at most once. A deal's column = its
 // `customStageId` when set, else the first stage that counts as its stage, else the first stage.
 
 import { z } from "zod";
@@ -18,13 +19,17 @@ async function remodel(actor: Actor, companyId: string) {
   if (c?.kind !== "remodel") throw new ValidationError("Pipelines of your own are for Bulldog's sales deals");
 }
 
+/** A pipeline stage's name is its built-in stage's name (older rows may hold a typed name; it isn't shown). */
+export const pipelineStageName = (after: string) => DEAL_STAGE_LABEL[after as keyof typeof DEAL_STAGE_LABEL] ?? after;
+
 export async function listPipelines(actor: Actor, companyId: string, opts: { includeArchived?: boolean } = {}): Promise<PipelineRow[]> {
   requireCompany(actor, companyId);
-  return db.pipeline.findMany({
+  const rows = await db.pipeline.findMany({
     where: { companyId, ...(opts.includeArchived ? {} : { archived: false }) },
     orderBy: [{ archived: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
     select: { id: true, name: true, archived: true, stages: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, after: true, sortOrder: true } } },
   });
+  return rows.map((p) => ({ ...p, stages: p.stages.map((st) => ({ ...st, name: pipelineStageName(st.after) })) }));
 }
 
 export async function getPipeline(actor: Actor, companyId: string, id: string) {
@@ -43,7 +48,6 @@ export function pipelineColumn(deal: { stage: string; customStageId: string | nu
 
 const stageInput = z.object({
   id: z.string().optional(),
-  name: z.string().trim().min(1, "Name every stage").max(40, "Keep stage names under 40 characters"),
   countsAs: z.enum(OPEN_DEAL_STAGES, { message: `Each stage counts as one of: ${OPEN_DEAL_STAGES.join(", ")}` }),
 });
 const pipelineInput = z.object({
@@ -52,14 +56,15 @@ const pipelineInput = z.object({
 });
 export type PipelineInput = z.input<typeof pipelineInput>;
 
-/** Creates or replaces a pipeline. Stages are kept by id; stages left out are removed (their deals fall back to a stage
- * that counts the same) and automations on them are switched off. Owner only. */
+/** Creates or replaces a pipeline. Stages are kept by id; stages left out are removed (their deals show in
+ * the first stage) and automations on them are switched off. Owner only. */
 export async function savePipeline(actor: Actor, companyId: string, id: string | null, raw: PipelineInput) {
   if (!isOwner(actor)) throw new ForbiddenError("Only the owner can change pipelines");
   await remodel(actor, companyId);
   const input = pipelineInput.parse(raw);
-  const names = input.stages.map((s) => s.name.toLowerCase());
-  if (new Set(names).size !== names.length) throw new ValidationError("Two stages have the same name");
+  const picked = input.stages.map((s) => s.countsAs);
+  const twice = picked.find((x, i) => picked.indexOf(x) !== i);
+  if (twice) throw new ValidationError(`${pipelineStageName(twice)} is in the list twice`);
   const clash = await db.pipeline.findFirst({ where: { companyId, name: { equals: input.name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } });
   if (clash) throw new ValidationError("There's already a pipeline with that name");
   if (input.name.toLowerCase() === "sales pipeline") throw new ValidationError("That's the built-in board's name");
@@ -84,8 +89,8 @@ export async function savePipeline(actor: Actor, companyId: string, id: string |
       await tx.pipelineStage.deleteMany({ where: { id: { in: gone } } });
     }
     for (const [i, s] of input.stages.entries()) {
-      if (s.id) await tx.pipelineStage.update({ where: { id: s.id }, data: { name: s.name, after: s.countsAs, sortOrder: i } });
-      else await tx.pipelineStage.create({ data: { companyId, board: "pipeline", pipelineId: pipelineId!, name: s.name, after: s.countsAs, sortOrder: i } });
+      if (s.id) await tx.pipelineStage.update({ where: { id: s.id }, data: { name: pipelineStageName(s.countsAs), after: s.countsAs, sortOrder: i } });
+      else await tx.pipelineStage.create({ data: { companyId, board: "pipeline", pipelineId: pipelineId!, name: pipelineStageName(s.countsAs), after: s.countsAs, sortOrder: i } });
     }
     return pipelineId!;
   });
@@ -107,5 +112,5 @@ export async function setPipelineArchived(actor: Actor, companyId: string, id: s
   ]);
 }
 
-/** "Counts as" choices with their labels, for forms and MCP. */
+/** The built-in stages a pipeline can use with their labels, for forms and MCP. */
 export const COUNTS_AS = OPEN_DEAL_STAGES.map((s) => ({ id: s, label: DEAL_STAGE_LABEL[s] }));

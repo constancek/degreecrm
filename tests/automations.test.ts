@@ -42,17 +42,17 @@ describe("Bulldog pipelines", () => {
   it("the owner makes a pipeline; deals in it count as the built-in stages; archiving needs it empty", async () => {
     const owner = await makeUser("owner", "o@x.test");
     const office = await makeUser("office", "f@x.test", ["bulldog"]);
-    await expect(savePipeline(office, "bulldog", null, { name: "Roofing", stages: [{ name: "Inspect", countsAs: "cold" }] })).rejects.toThrow(/owner/);
-    await expect(savePipeline(owner, "degree", null, { name: "Roofing", stages: [{ name: "Inspect", countsAs: "cold" }] })).rejects.toThrow();
-    await expect(savePipeline(owner, "bulldog", null, { name: "Sales pipeline", stages: [{ name: "A", countsAs: "cold" }] })).rejects.toThrow(/built-in/);
-    await expect(savePipeline(owner, "bulldog", null, { name: "X", stages: [{ name: "A", countsAs: "cold" }, { name: "a", countsAs: "warm" }] })).rejects.toThrow(/same name/);
+    await expect(savePipeline(office, "bulldog", null, { name: "Roofing", stages: [{ countsAs: "cold" }] })).rejects.toThrow(/owner/);
+    await expect(savePipeline(owner, "degree", null, { name: "Roofing", stages: [{ countsAs: "cold" }] })).rejects.toThrow();
+    await expect(savePipeline(owner, "bulldog", null, { name: "Sales pipeline", stages: [{ countsAs: "cold" }] })).rejects.toThrow(/built-in/);
+    await expect(savePipeline(owner, "bulldog", null, { name: "X", stages: [{ countsAs: "cold" }, { countsAs: "cold" }] })).rejects.toThrow(/Cold Leads is in the list twice/);
 
     const id = await savePipeline(owner, "bulldog", null, {
       name: "Roofing",
-      stages: [{ name: "Inspection", countsAs: "cold" }, { name: "Quote out", countsAs: "proposal_sent" }],
+      stages: [{ countsAs: "cold" }, { countsAs: "proposal_sent" }],
     });
     const [p] = await listPipelines(owner, "bulldog");
-    expect(p).toMatchObject({ name: "Roofing", stages: [{ name: "Inspection", after: "cold" }, { name: "Quote out", after: "proposal_sent" }] });
+    expect(p).toMatchObject({ name: "Roofing", stages: [{ name: "Cold Leads", after: "cold" }, { name: "Proposal Sent", after: "proposal_sent" }] });
     const [inspect, quote] = p!.stages;
 
     const deal = await createDeal(office, "bulldog", dealInput(), { pipelineId: id, pipelineStageId: quote!.id });
@@ -69,14 +69,14 @@ describe("Bulldog pipelines", () => {
 
   it("removing a stage switches off the automations watching it", async () => {
     const owner = await makeUser("owner", "o@x.test");
-    const id = await savePipeline(owner, "bulldog", null, { name: "Roofing", stages: [{ name: "Inspection", countsAs: "cold" }, { name: "Quote out", countsAs: "proposal_sent" }] });
+    const id = await savePipeline(owner, "bulldog", null, { name: "Roofing", stages: [{ countsAs: "cold" }, { countsAs: "proposal_sent" }] });
     const [p] = await listPipelines(owner, "bulldog");
     const quote = p!.stages[1]!;
     const { automation } = await saveAutomation(owner, "bulldog", null, {
       name: "Quote follow-up", board: "pipeline", pipelineId: id, stageKey: `c:${quote.id}`,
       actions: [{ type: "alert_team", message: "Quote went out" }],
     });
-    await savePipeline(owner, "bulldog", id, { name: "Roofing", stages: [{ id: p!.stages[0]!.id, name: "Inspection", countsAs: "cold" }] });
+    await savePipeline(owner, "bulldog", id, { name: "Roofing", stages: [{ id: p!.stages[0]!.id, countsAs: "cold" }] });
     expect(await db.automation.findUniqueOrThrow({ where: { id: automation.id } })).toMatchObject({ active: false });
   });
 });

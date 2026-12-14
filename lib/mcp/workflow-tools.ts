@@ -31,7 +31,7 @@ export function registerWorkflowTools(server: McpServer, actor: Actor, run: Run)
       title: "Automation options",
       description:
         "Everything needed to write a pipeline or automation for a company: its boards and their stage keys (use these as stageKey and move_stage.to), " +
-        "card labels, people (for tasks and alert emails), the 'counts as' stages for pipelines, action types and template fields. Call this first.",
+        "card labels, people (for tasks and alert emails), the built-in stages a pipeline can use, action types and template fields. Call this first.",
       inputSchema: { company },
       annotations: { readOnlyHint: true },
     },
@@ -67,7 +67,7 @@ export function registerWorkflowTools(server: McpServer, actor: Actor, run: Run)
     "list_pipelines",
     {
       title: "List pipelines",
-      description: "Bulldog's own pipelines (extra sales boards) with their stages and the built-in stage each counts as.",
+      description: "Bulldog's own pipelines (extra sales boards) with their stages (each one is a built-in stage, by name).",
       inputSchema: { company, includeArchived: z.boolean().default(false) },
       annotations: { readOnlyHint: true },
     },
@@ -83,20 +83,20 @@ export function registerWorkflowTools(server: McpServer, actor: Actor, run: Run)
       title: "Create or change a pipeline",
       description:
         "Owner only, Bulldog only. Creates a pipeline (no pipelineId) or replaces one's name and stages. Stages are in board order; keep an existing " +
-        "stage's id to keep its deals and automations. A stage left out is removed: its deals fall back to a stage that counts the same and automations " +
+        "stage's id to keep its deals and automations. A stage left out is removed: its deals fall back to the first stage and automations " +
         "on it are switched off. Live as soon as it's saved: confirm the stage list with the user first.",
       inputSchema: {
         company,
         pipelineId: z.string().optional().describe("Leave out to create a new pipeline"),
         name: z.string().describe("Pipeline name, e.g. Roofing"),
         stages: z
-          .array(z.object({ id: z.string().optional().describe("Existing stage id (from list_pipelines)"), name: z.string(), countsAs: z.string().describe("A pipelineCountsAs id, e.g. cold, estimate_scheduled, proposal_sent") }))
+          .array(z.object({ id: z.string().optional().describe("Existing stage id (from list_pipelines)"), countsAs: z.string().describe("Which built-in stage (a pipelineCountsAs id, e.g. cold, estimate_scheduled, proposal_sent); the stage takes its name. Each at most once per pipeline.") }))
           .min(1)
           .max(20),
       },
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
-    run(actor, "save_pipeline", async (a: { company: string; pipelineId?: string; name: string; stages: { id?: string; name: string; countsAs: string }[] }) => {
+    run(actor, "save_pipeline", async (a: { company: string; pipelineId?: string; name: string; stages: { id?: string; countsAs: string }[] }) => {
       const c = await companyOf(actor, a.company);
       const id = await savePipeline(actor, c.id, a.pipelineId ?? null, { name: a.name, stages: a.stages as never });
       return { result: { saved: true, pipeline: (await listPipelines(actor, c.id, { includeArchived: true })).find((p) => p.id === id) } };

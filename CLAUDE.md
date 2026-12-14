@@ -232,7 +232,7 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   write clears it (`changeStage`, deals `setStage`, quotes.ts deal moves): keep it so in new code. Same-stage moves just clear it.
   Board column ids: the stage id or `c:<id>`. Seed and test reset clear the table.
 - services/pipelines.ts (Bulldog only): the owner's own pipelines (`Pipeline`; stages are `PipelineStage` with board "pipeline",
-  `after` = the built-in stage it counts as). A deal in one has `pipelineId`; `customStageId` places it, `stage` = the stage's
+  `after` = the built-in stage it is; its shown name is always that stage's label, each once per pipeline). A deal in one has `pipelineId`; `customStageId` places it, `stage` = the stage's
   `after` (every rule still reads `stage`); `pipelineColumn` places a deal whose column was cleared. /sales?pipeline=<id>.
 - services/automations.ts (owner): "when a card enters <stage>, do <actions>" (`Automation`, actions in lib/automation-actions.ts,
   pure). Every lead/deal stage or column write must call `noteCardMoved(tx, card)` inside its transaction (writes a

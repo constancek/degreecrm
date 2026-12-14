@@ -32,17 +32,17 @@ describe("MCP: pipelines and automations", () => {
     const saveTool = (await client.listTools()).tools.find((t) => t.name === "save_automation")!;
     expect(JSON.stringify(saveTool.inputSchema)).toContain("text_customer");
 
-    const made = await call("save_pipeline", { company: "bulldog", name: "Roofing", stages: [{ name: "Inspection", countsAs: "cold" }, { name: "Quote out", countsAs: "proposal_sent" }] });
-    expect(made.pipeline.stages.map((s: { name: string }) => s.name)).toEqual(["Inspection", "Quote out"]);
+    const made = await call("save_pipeline", { company: "bulldog", name: "Roofing", stages: [{ countsAs: "cold" }, { countsAs: "proposal_sent" }] });
+    expect(made.pipeline.stages.map((s: { name: string }) => s.name)).toEqual(["Cold Leads", "Proposal Sent"]);
     const opts = await call("get_automation_options", { company: "Bulldog Remodel Group" });
     const roofing = opts.boards.find((b: { name: string }) => b.name === "Roofing");
-    expect(roofing.stages.map((s: { label: string }) => s.label)).toEqual(["Inspection", "Quote out", "Won (became a job)"]);
+    expect(roofing.stages.map((s: { label: string }) => s.label)).toEqual(["Cold Leads", "Proposal Sent", "Won (became a job)"]);
 
     const saved = await call("save_automation", {
       company: "bulldog", name: "Quote follow-up", board: "pipeline", pipelineId: roofing.pipelineId, stageKey: roofing.stages[1].key,
       actions: [{ type: "create_task", title: "Call {first_name}", delayMinutes: 2880 }],
     });
-    expect(saved).toMatchObject({ saved: true, live: true, automation: { trigger: "When a card enters Quote out on Roofing", steps: ['Create a task after 2 days: "Call {first_name}"'] } });
+    expect(saved).toMatchObject({ saved: true, live: true, automation: { trigger: "When a card enters Proposal Sent on Roofing", steps: ['Create a task after 2 days: "Call {first_name}"'] } });
     expect(await db.automation.findFirstOrThrow()).toMatchObject({ createdVia: "mcp", active: true });
 
     await expect(call("save_automation", { company: "bulldog", name: "Bad", board: "deal", stageKey: "warm", actions: [{ type: "fly" }] })).rejects.toThrow();
@@ -57,7 +57,7 @@ describe("MCP: pipelines and automations", () => {
     const office = await makeUser("office", "f@x.test", ["bulldog"]);
     const { call } = await connect(office);
     expect(await call("list_automations", { company: "bulldog" })).toEqual([]);
-    await expect(call("save_pipeline", { company: "bulldog", name: "X", stages: [{ name: "A", countsAs: "cold" }] })).rejects.toThrow(/owner/);
+    await expect(call("save_pipeline", { company: "bulldog", name: "X", stages: [{ countsAs: "cold" }] })).rejects.toThrow(/owner/);
     await expect(call("list_automations", { company: "degree" })).rejects.toThrow(/No company/);
     const tech = await makeUser("tech", "t@x.test");
     const { client } = await connect(tech);

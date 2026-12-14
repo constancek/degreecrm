@@ -173,7 +173,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 
 - Own pipelines and automations (2026-12-14, owner: new pipelines, trigger "card enters a stage", actions text/email the
   customer, task, move/label, alert the team; MCP saves go live immediately). Settings -> Pipelines (Bulldog): extra sales
-  boards, each stage "counts as" a built-in stage; tabs on the Sales page; a deal can switch pipelines. Settings ->
+  boards, each stage is one of the built-in stages (picked from a list, named the same, each once); tabs on the Sales page; a deal can switch pipelines. Settings ->
   Automations (both companies): when a card enters a stage, steps with optional waits; recent runs listed. Texts 9am-8pm ET
   Mon-Sat with "Reply STOP"; waiting steps are skipped once the card leaves; card moves chain at most 3 deep. Bulldog texts
   need its texting number (Settings -> Crew paperwork); Discord alerts are Degree-only. Degree has no extra pipelines yet
