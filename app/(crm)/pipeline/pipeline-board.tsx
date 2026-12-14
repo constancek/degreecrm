@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { StageMoveDialog } from "./stage-move-dialog";
 import type { StagePlan } from "@/lib/services/stage-moves";
 import { ChevronLeft } from "@/components/ui/icons";
+import { LabelChips } from "@/components/ops/label-picker";
 
 export type BoardLead = {
   id: string;
@@ -34,6 +35,7 @@ export type BoardLead = {
   noTech: boolean;
   late: string | null;
   fee: string | null;
+  labels: { id: string; name: string; color: string }[];
 };
 
 const TRADE_COLORS: Record<Trade, string> = {
@@ -210,6 +212,7 @@ function Card({ lead }: { lead: BoardLead }) {
         {lead.customerName}
       </Link>
       <p className="mt-0.5 line-clamp-2 text-gray-600">{lead.title}</p>
+      <LabelChips labels={lead.labels} />
       {lead.street && <p className="mt-0.5 truncate text-xs text-gray-500">{lead.street}</p>}
       {lead.requested && <p className="mt-1 text-xs font-medium text-amber-700">Requested {lead.requested}</p>}
       {lead.booked && <p className="mt-1 text-xs font-medium text-gray-700">{lead.booked}</p>}

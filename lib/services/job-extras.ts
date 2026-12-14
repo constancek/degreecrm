@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { randomToken } from "@/lib/crypto";
 import { LABEL_COLORS, USUAL_LABELS } from "@/lib/job-label-colors";
 import { getBlobStore } from "@/lib/integrations/blob";
-import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
+import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, runsService, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { requireCompany } from "./companies";
 
@@ -23,7 +23,7 @@ async function remodelJob(actor: Actor, jobId: string) {
 
 export async function listJobLabels(actor: Actor, companyId: string) {
   requireCompany(actor, companyId);
-  return db.jobLabel.findMany({ where: { companyId }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { jobs: true, deals: true } } } });
+  return db.jobLabel.findMany({ where: { companyId }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { jobs: true, deals: true, leads: true } } } });
 }
 
 const labelInput = z.object({ name: z.string().trim().min(1, "Give the label a name").max(40, "Keep it under 40 characters"), color: z.enum(LABEL_COLORS) });
@@ -197,5 +197,18 @@ export async function setDealLabel(actor: Actor, dealId: string, labelId: string
   await db.$transaction(async (tx) => {
     await tx.deal.update({ where: { id: dealId }, data: { labels: on ? { connect: { id: labelId } } : { disconnect: { id: labelId } } } });
     await recordActivity(tx, actor, { type: "deal_label", dealId, customerId: deal.customerId, body: `${on ? "Label added" : "Label removed"}: ${label.name}` });
+  });
+}
+
+/** Degree's leads use Degree's labels. Office people who run Degree add or remove them. */
+export async function setLeadLabel(actor: Actor, leadId: string, labelId: string, on: boolean) {
+  if (!runsService(actor)) throw new ForbiddenError("Only the office can label leads");
+  const lead = await db.lead.findUnique({ where: { id: leadId } });
+  if (!lead) throw new NotFoundError("Lead not found");
+  const label = await db.jobLabel.findFirst({ where: { id: labelId, company: { kind: "service" } } });
+  if (!label) throw new NotFoundError("Label not found");
+  await db.$transaction(async (tx) => {
+    await tx.lead.update({ where: { id: leadId }, data: { labels: on ? { connect: { id: labelId } } : { disconnect: { id: labelId } } } });
+    await recordActivity(tx, actor, { type: "lead_label", leadId, customerId: lead.customerId, body: `${on ? "Label added" : "Label removed"}: ${label.name}` });
   });
 }

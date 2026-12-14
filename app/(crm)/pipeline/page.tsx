@@ -40,6 +40,7 @@ export default async function PipelinePage({ searchParams }: PageProps<"/pipelin
     assignee: l.assignedTo?.name ?? null,
     stageChangedAt: l.stageChangedAt.toISOString(),
     requested: l.bookings[0] ? `${dateLabel(l.bookings[0].date)}, ${windowLabel(l.bookings[0].window)}` : null,
+    labels: l.labels,
     ...badges(info.get(l.id)),
   }));
 

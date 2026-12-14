@@ -65,7 +65,7 @@ describe("deal labels", () => {
     const deal = await db.deal.create({ data: { companyId: "bulldog", customerId: customer.id, title: "Kitchen" } });
     await setDealLabel(owner, deal.id, hot!.id, true);
     await setJobLabel(owner, job.id, hot!.id, true);
-    expect((await listJobLabels(owner, "bulldog"))[0]!._count).toEqual({ jobs: 1, deals: 1 });
+    expect((await listJobLabels(owner, "bulldog"))[0]!._count).toEqual({ jobs: 1, deals: 1, leads: 0 });
     expect((await db.activity.findMany({ where: { dealId: deal.id, type: "deal_label" } })).length).toBe(1);
     const degreeOnly = await makeUser("office", "d@x.test", ["degree"]);
     await expect(setDealLabel(degreeOnly, deal.id, hot!.id, true)).rejects.toThrow(/not found/);

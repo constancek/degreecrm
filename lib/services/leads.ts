@@ -21,6 +21,7 @@ const leadSummaryInclude = {
   property: { select: { id: true, street: true, unit: true, city: true, state: true, zip: true } },
   assignedTo: { select: { id: true, name: true } },
   bookings: { where: { status: "pending" }, select: { date: true, window: true }, take: 1 },
+  labels: { select: { id: true, name: true, color: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
 } satisfies Prisma.LeadInclude;
 
 export type LeadSummary = Prisma.LeadGetPayload<{ include: typeof leadSummaryInclude }>;

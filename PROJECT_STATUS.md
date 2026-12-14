@@ -110,6 +110,8 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   or sent to Google. services/calendar-events.ts.
 - Vendors (/vendors, "By vendor" on Purchase orders, per company): spend per vendor from purchase orders (not cancelled)
   and other job costs, open orders, unpaid, last date; names matched ignoring case. No separate vendor records (PUR-02 partial).
+- Degree lead labels: Settings -> Card labels now has a Degree section; the office tags leads on the lead page; labels
+  show on Degree's pipeline cards (LED-01 tags). The seed now clears labels and calendar events (test data was leaking).
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

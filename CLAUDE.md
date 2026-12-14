@@ -166,6 +166,8 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   shown on the job, pipeline cards and list), job attachments (photos/PDFs up to 4 MB, private, office only), and the crew work
   order (/jobs/[id]/work-order, printable): days, approved scope (chosen package + taken options + accepted change orders), crew
   note, checklist, photos marked for it. Never shows prices. Nothing is sent.
+- Degree leads use the same `JobLabel` rows (Degree company's labels; Settings -> Card labels shows both companies). `setLeadLabel`
+  (job-extras.ts, runsService only); chips on the lead page and Degree pipeline cards (`leadSummaryInclude.labels`).
 - services/tasks.ts (Bulldog menu; works per company): office to-dos (`Task`) with optional due day and person (nobody = anyone),
   optionally about a deal or job. /tasks (My tasks / Everyone's, To do / Done), Tasks tabs on deals and jobs. A job's Checklist
   (`JobTask`, services/work.ts) is the crew's site list and is separate. Reminder only; nothing is sent.

@@ -112,12 +112,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   }
 
   if (section === "labels") {
-    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const companies = await listCompanies(user);
     const lists = await Promise.all(companies.map((c) => listJobLabels(user, c.id)));
     return (
       <div className="space-y-4">
         {companies.map((c, i) => (
-          <JobLabelSettings key={c.id} companyId={c.id} name={c.name} labels={lists[i]!} />
+          <JobLabelSettings key={c.id} companyId={c.id} name={c.name} service={c.kind === "service"} labels={lists[i]!} />
         ))}
       </div>
     );

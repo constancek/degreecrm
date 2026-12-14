@@ -21,6 +21,9 @@ import { EnrollmentList, ScheduleVisitForm, TextThread, VisitList } from "@/comp
 import { BookingPanel } from "@/components/ops/booking-panel";
 import { bookableDates } from "@/lib/booking";
 import { formatCents } from "@/lib/money";
+import { LabelChips, LabelPicker } from "@/components/ops/label-picker";
+import { listJobLabels } from "@/lib/services/job-extras";
+import { setLeadLabelAction } from "../../job-extras-actions";
 
 export const metadata: Metadata = { title: "Lead" };
 
@@ -31,6 +34,8 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
+  const serviceCompany = runsService(user) ? await db.company.findFirst({ where: { kind: "service" }, select: { id: true } }) : null;
+  const degreeLabels = serviceCompany ? await listJobLabels(user, serviceCompany.id) : null;
   const booking = await db.bookingRequest.findFirst({ where: { leadId: lead.id, status: "pending" }, orderBy: { createdAt: "desc" } });
   const [staff, proposals, visits, jobs, messages, enrollments] = await Promise.all([
     runsService(user) ? listFieldStaff() : Promise.resolve([]),
@@ -57,6 +62,11 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             {tradeLabel(lead.trade)} · {SOURCES.find((s) => s.id === lead.source)?.label} · created{" "}
             {formatDateTime(lead.createdAt)}
           </p>
+          {degreeLabels ? (
+            <LabelPicker all={degreeLabels} on={new Set(lead.labels.map((l) => l.id))} toggle={(labelId, add) => setLeadLabelAction.bind(null, lead.id, labelId, add)} />
+          ) : (
+            <LabelChips labels={lead.labels} />
+          )}
         </div>
 
         <section className="card grid gap-4 p-4 sm:grid-cols-2">
