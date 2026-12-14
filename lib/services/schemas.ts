@@ -37,6 +37,8 @@ export const createLeadInput = z
     title: z.string().trim().min(1, "Describe the job in a few words").max(200),
     trade: z.enum(TRADE_IDS),
     source: z.enum(SOURCE_IDS).default("phone"),
+    /// A lead source name from Settings (Degree), or blank.
+    heardFrom: z.string().trim().max(60).optional(),
     notes: optionalText(10_000),
     assignedToId: optionalText(50),
   })
@@ -48,6 +50,7 @@ export const updateLeadInput = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   trade: z.enum(TRADE_IDS).optional(),
   source: z.enum(SOURCE_IDS).optional(),
+  heardFrom: z.string().trim().max(60).optional(),
   notes: z.string().max(10_000).optional(),
 });
 

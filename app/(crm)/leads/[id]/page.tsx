@@ -23,6 +23,7 @@ import { bookableDates } from "@/lib/booking";
 import { formatCents } from "@/lib/money";
 import { LabelChips, LabelPicker } from "@/components/ops/label-picker";
 import { listJobLabels } from "@/lib/services/job-extras";
+import { listLeadSources } from "@/lib/services/lead-sources";
 import { setLeadLabelAction } from "../../job-extras-actions";
 
 export const metadata: Metadata = { title: "Lead" };
@@ -36,6 +37,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   });
   const serviceCompany = runsService(user) ? await db.company.findFirst({ where: { kind: "service" }, select: { id: true } }) : null;
   const degreeLabels = serviceCompany ? await listJobLabels(user, serviceCompany.id) : null;
+  const heardFromOptions = serviceCompany ? (await listLeadSources(user, serviceCompany.id)).map((s) => s.name) : [];
   const booking = await db.bookingRequest.findFirst({ where: { leadId: lead.id, status: "pending" }, orderBy: { createdAt: "desc" } });
   const [staff, proposals, visits, jobs, messages, enrollments] = await Promise.all([
     runsService(user) ? listFieldStaff() : Promise.resolve([]),
@@ -236,6 +238,8 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           title={lead.title}
           trade={lead.trade}
           source={lead.source}
+          heardFrom={lead.heardFrom}
+          heardFromOptions={heardFromOptions}
           notes={lead.notes ?? ""}
         />
 

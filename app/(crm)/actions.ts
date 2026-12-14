@@ -53,6 +53,7 @@ export async function createLeadAction(_prev: FormState, fd: FormData): Promise<
       title: str(fd, "title") ?? "",
       trade: str(fd, "trade") as never,
       source: (str(fd, "source") || "phone") as never,
+      heardFrom: fd.has("heardFrom") ? String(fd.get("heardFrom")) : undefined,
       notes: str(fd, "notes"),
       assignedToId: str(fd, "assignedToId"),
     });
@@ -114,6 +115,7 @@ export async function updateLeadAction(leadId: string, _prev: FormState, fd: For
       title: str(fd, "title"),
       trade: str(fd, "trade"),
       source: str(fd, "source"),
+      heardFrom: fd.has("heardFrom") ? String(fd.get("heardFrom")) : undefined,
       notes: str(fd, "notes"),
     });
   } catch (err) {

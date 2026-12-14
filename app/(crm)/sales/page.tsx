@@ -12,6 +12,7 @@ import { dealBoard, dealValue } from "@/lib/services/deals";
 import { createDealAction } from "../deal-actions";
 import { MoveDeal } from "./deal-parts";
 import { NewDealFields } from "./deal-fields";
+import { listLeadSources } from "@/lib/services/lead-sources";
 
 export const metadata: Metadata = { title: "Sales pipeline" };
 
@@ -22,7 +23,7 @@ export default async function SalesPipelinePage({ searchParams }: PageProps<"/sa
   const { user, current } = await companyScope();
   if (current.kind !== "remodel") redirect("/pipeline");
   const sp = await searchParams;
-  const deals = await dealBoard(user, current.id);
+  const [deals, sources] = await Promise.all([dealBoard(user, current.id), listLeadSources(user, current.id)]);
   const total = deals.reduce((s, d) => s + dealValue(d), 0);
   return (
     <div className="flex min-h-0 flex-1 flex-col px-4 py-5 sm:px-6">
@@ -36,7 +37,7 @@ export default async function SalesPipelinePage({ searchParams }: PageProps<"/sa
           </p>
         </div>
         <FormDialog button="New Lead" title="New lead" submit="Add lead" className="btn-primary" wide defaultOpen={sp.new === "1"} action={createDealAction.bind(null, current.id, undefined)}>
-          <NewDealFields />
+          <NewDealFields sources={sources.map((s) => s.name)} />
         </FormDialog>
       </div>
 

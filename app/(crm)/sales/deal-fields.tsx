@@ -1,7 +1,24 @@
 import { DEAL_STAGE_LABEL, OPEN_DEAL_STAGES } from "@/lib/deal-stages";
 
 /** New lead: who, what, where it came from. `fixedCustomer`: started from a customer's page. */
-export function NewDealFields({ fixedCustomer }: { fixedCustomer?: string }) {
+/** Lead source box: free text, with the company's sources from Settings offered as you type. */
+export function DealSourceInput({ sources, value }: { sources: string[]; value?: string }) {
+  return (
+    <label>
+      <span className="label">Lead source</span>
+      <input name="source" className="input" list={sources.length ? "deal-sources" : undefined} defaultValue={value} maxLength={200} placeholder="Website, Thumbtack, referral…" autoComplete="off" />
+      {sources.length > 0 && (
+        <datalist id="deal-sources">
+          {sources.map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
+      )}
+    </label>
+  );
+}
+
+export function NewDealFields({ fixedCustomer, sources = [] }: { fixedCustomer?: string; sources?: string[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="sm:col-span-2">
@@ -47,10 +64,7 @@ export function NewDealFields({ fixedCustomer }: { fixedCustomer?: string }) {
           </div>
         </>
       )}
-      <label>
-        <span className="label">Lead source</span>
-        <input name="source" className="input" maxLength={200} placeholder="Website, Thumbtack, referral…" />
-      </label>
+      <DealSourceInput sources={sources} />
       <label>
         <span className="label">Stage</span>
         <select name="stage" className="input" defaultValue="cold">

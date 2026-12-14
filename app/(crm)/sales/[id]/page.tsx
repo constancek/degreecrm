@@ -1,3 +1,5 @@
+import { DealSourceInput } from "../deal-fields";
+import { listLeadSources } from "@/lib/services/lead-sources";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -50,11 +52,12 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
   const address = p ? formatAddress(p) : "";
   const won = d.stage === "won";
   const quotes = d.job ? await quotesForJob(user, d.companyId, d.job.id) : [];
-  const [tasks, taskUsers, allLabels, onDeal] = await Promise.all([
+  const [tasks, taskUsers, allLabels, onDeal, sources] = await Promise.all([
     tasksFor(user, { dealId: d.id }),
     scheduleUsers(user, d.companyId),
     listJobLabels(user, d.companyId),
     db.jobLabel.findMany({ where: { deals: { some: { id: d.id } } }, select: { id: true } }),
+    listLeadSources(user, d.companyId),
   ]);
   const openTasks = tasks.filter((t) => !t.doneAt).length;
 
@@ -79,10 +82,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
                   <span className="label">Deal name</span>
                   <input name="title" className="input" defaultValue={d.title} required maxLength={200} />
                 </label>
-                <label>
-                  <span className="label">Lead source</span>
-                  <input name="source" className="input" defaultValue={d.source} maxLength={200} />
-                </label>
+                <DealSourceInput sources={sources.map((s) => s.name)} value={d.source} />
                 <label>
                   <span className="label">Expected value ($)</span>
                   <input name="value" className="input" inputMode="decimal" defaultValue={d.valueCents ? (d.valueCents / 100).toFixed(2) : ""} />

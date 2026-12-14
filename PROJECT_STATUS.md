@@ -123,6 +123,9 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Monthly goals (RPT-02, owner, per company): "Set goals" on Home (collected and sold each month); Home shows this month
   so far with a bar and an even-pace mark; Reports -> Monthly goals shows the last six months. Collected = Money in; sold =
   Degree estimates signed (pre-tax), Bulldog proposals + change orders accepted.
+- Lead sources (LED-04, Settings -> Lead sources, owner, per company; "Add the usual sources" for a start): Degree leads get
+  "Heard about us" (new lead + lead page; the sales report adds them up), Bulldog's deal Lead source offers them as you type.
+  Rename carries over to the records; turning one off keeps it on them. Degree's old Source (phone/web form/Claude) stays.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
   keeps its purple + Montserrat heads. Layouts and wiring unchanged. Remaining Hallmark items: inline middle-dot meta lines
   (about 100, six are checked by tests), status colours (emerald/amber/red) still Tailwind defaults.

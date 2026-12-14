@@ -59,7 +59,7 @@ export function JobLabelSettings({ companyId, name, service = false, labels }: {
                 <span className="text-xs text-gray-500">
                   {service
                     ? `${l._count.leads} ${l._count.leads === 1 ? "lead" : "leads"}`
-                    : `${l._count.jobs} ${l._count.jobs === 1 ? "job" : "jobs"} · ${l._count.deals} ${l._count.deals === 1 ? "deal" : "deals"}`}
+                    : `${l._count.jobs} ${l._count.jobs === 1 ? "job" : "jobs"}, ${l._count.deals} ${l._count.deals === 1 ? "deal" : "deals"}`}
                 </span>
               </span>
               <span className="flex gap-2">

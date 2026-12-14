@@ -192,6 +192,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - services/goals.ts (owner): `Company.goalCollectedCents` / `goalSoldCents` (monthly; null = none). `goalProgress` (Home) and
   `goalHistory` (Reports) work the figures out from the records: collected = `moneyIn`, sold = signed estimates (Degree,
   pre-tax) or accepted quotes + change orders (Bulldog). Seed and test reset clear the goals.
+- services/lead-sources.ts: `LeadSourceName` per company (owner edits). Degree `Lead.heardFrom` (validated by `heardFromValue`;
+  separate from the `source` enum, which drives intake logic); Bulldog `Deal.source` stays free text with a datalist. A rename
+  `updateMany`s the records. Seed and test reset clear the table.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

@@ -1,5 +1,6 @@
 "use client";
 
+import { HeardFromSelect } from "@/components/ops/heard-from";
 import { useActionState } from "react";
 import { SOURCES, TRADES } from "@/lib/stages";
 import { createLeadAction } from "../../actions";
@@ -8,10 +9,12 @@ import { AddressFields } from "./address-fields";
 export function NewLeadForm({
   staff,
   canAssign,
+  heardFrom = [],
   mapsKey,
 }: {
   staff: { id: string; name: string }[];
   canAssign: boolean;
+  heardFrom?: string[];
   mapsKey?: string;
 }) {
   const [state, action, pending] = useActionState(createLeadAction, undefined);
@@ -97,6 +100,7 @@ export function NewLeadForm({
             ))}
           </select>
         </div>
+        <HeardFromSelect options={heardFrom} />
         {canAssign && (
           <div>
             <label className="label" htmlFor="assignedToId">

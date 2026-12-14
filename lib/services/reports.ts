@@ -125,13 +125,14 @@ export async function salesReport(actor: Actor, d: Dates) {
   ownerOnly(actor);
   const leads = await db.lead.findMany({
     where: { createdAt: instants(d) },
-    select: { source: true, stage: true, assignedTo: { select: { name: true } }, proposals: { select: { sentAt: true, signedAt: true, signedOptionId: true, options: { select: { id: true, subtotalCents: true } } } } },
+    select: { source: true, heardFrom: true, stage: true, assignedTo: { select: { name: true } }, proposals: { select: { sentAt: true, signedAt: true, signedOptionId: true, options: { select: { id: true, subtotalCents: true } } } } },
   });
   const facts = leads.map((l) => {
     const signed = l.proposals.filter((p) => p.signedAt);
     return {
       source: SOURCES.find((s) => s.id === l.source)?.label ?? l.source,
       person: l.assignedTo?.name ?? "Nobody assigned",
+      heard: l.heardFrom || "Not asked",
       lost: l.stage === "lost" || l.stage === "estimate_declined",
       estimated: l.proposals.some((p) => p.sentAt || p.signedAt),
       sold: signed.length > 0,
@@ -144,8 +145,9 @@ export async function salesReport(actor: Actor, d: Dates) {
     const soldCents = sum(rows, (r) => r.soldCents);
     return { label, leads: rows.length, estimates, sold, lost: rows.filter((r) => r.lost).length, soldCents, averageCents: sold ? Math.round(soldCents / sold) : 0, closePercent: estimates ? Math.round((sold / estimates) * 100) : null };
   };
-  const by = (key: "source" | "person") => [...new Set(facts.map((f) => f[key]))].map((k) => total(k, facts.filter((f) => f[key] === k))).sort((a, b) => b.soldCents - a.soldCents || b.leads - a.leads);
-  return { all: total("All leads", facts), sources: by("source"), people: by("person") };
+  const by = (key: "source" | "person" | "heard") => [...new Set(facts.map((f) => f[key]))].map((k) => total(k, facts.filter((f) => f[key] === k))).sort((a, b) => b.soldCents - a.soldCents || b.leads - a.leads);
+  const heard = facts.some((f) => f.heard !== "Not asked") ? by("heard") : [];
+  return { all: total("All leads", facts), sources: by("source"), people: by("person"), heard };
 }
 export type SalesRow = Awaited<ReturnType<typeof salesReport>>["all"];
 

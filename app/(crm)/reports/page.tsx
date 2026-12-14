@@ -156,6 +156,11 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
               <div className="mt-3">
                 <SalesTable first="Came from" rows={[...sales.sources, sales.all]} />
               </div>
+              {sales.heard.length > 0 && (
+                <div className="mt-5">
+                  <SalesTable first="Heard about us" rows={sales.heard} />
+                </div>
+              )}
               <div className="mt-5">
                 <SalesTable first="Assigned to" rows={sales.people} />
               </div>

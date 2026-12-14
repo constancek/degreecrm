@@ -1,5 +1,6 @@
 "use client";
 
+import { HeardFromSelect } from "@/components/ops/heard-from";
 import { useActionState, useState } from "react";
 import { SOURCES, STAGES, TRADES } from "@/lib/stages";
 import type { LeadSource, LeadStage, Trade } from "@/generated/prisma/enums";
@@ -94,6 +95,8 @@ export function LeadDetailsForm(props: {
   title: string;
   trade: Trade;
   source: LeadSource;
+  heardFrom: string;
+  heardFromOptions: string[];
   notes: string;
 }) {
   const [state, action, pending] = useActionState(updateLeadAction.bind(null, props.leadId), undefined);
@@ -130,6 +133,7 @@ export function LeadDetailsForm(props: {
           ))}
         </select>
       </div>
+      <HeardFromSelect options={props.heardFromOptions} value={props.heardFrom} />
       <div className="sm:col-span-2">
         <label className="label" htmlFor="notes">
           Notes

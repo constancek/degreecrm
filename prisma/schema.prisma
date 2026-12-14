@@ -58,6 +58,7 @@ model Company {
   updatedAt          DateTime    @updatedAt
 
   jobs             Job[]
+  leadSourceNames  LeadSourceName[]
   deals            Deal[]
   quotes           Quote[]
   changeOrders     ChangeOrder[]
@@ -240,6 +241,8 @@ model Lead {
   /// Short headline for cards and Discord, e.g. "AC not cooling upstairs".
   title          String
   source         LeadSource @default(phone)
+  /// Where they heard of us (a LeadSourceName of the company, kept as text). Blank = not asked.
+  heardFrom      String     @default("")
   trade          Trade
   stage          LeadStage  @default(new)
   notes          String?
@@ -2053,4 +2056,19 @@ model TimeEntry {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, start])
+}
+
+/// Lead sources the owner manages per company (Google, Yelp, Angi, a neighbor…): Degree's "Heard about us", Bulldog's deal
+/// Source. Records keep the name as text; renaming here renames it on them.
+model LeadSourceName {
+  id        String   @id @default(cuid())
+  companyId String
+  name      String
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
 }

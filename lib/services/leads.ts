@@ -1,3 +1,4 @@
+import { heardFromValue } from "./lead-sources";
 import { db, type Tx } from "@/lib/db";
 import { normalizeEmail, normalizePhone } from "@/lib/phone";
 import { leadStageEmbed } from "@/lib/notifications/discord-embeds";
@@ -114,6 +115,7 @@ export async function findOrCreateProperty(
 
 export async function createLead(actor: Actor, raw: CreateLeadInput) {
   const input = createLeadInput.parse(raw);
+  const heardFrom = await heardFromValue("degree", input.heardFrom);
 
   let assignedToId = input.assignedToId ?? null;
   if (!runsService(actor)) {
@@ -151,6 +153,7 @@ export async function createLead(actor: Actor, raw: CreateLeadInput) {
         title: input.title,
         trade: input.trade,
         source: input.source,
+        heardFrom,
         notes: input.notes,
         assignedToId,
       },
@@ -292,6 +295,7 @@ export async function updateLead(actor: Actor, leadId: string, raw: unknown) {
   const input = { ...parsed, notes: parsed.notes === undefined ? undefined : parsed.notes.trim() || null };
   return db.$transaction(async (tx) => {
     const lead = await loadScoped(tx, actor, leadId);
+    if (input.heardFrom !== undefined) input.heardFrom = await heardFromValue("degree", input.heardFrom, lead.heardFrom);
     const changed = Object.fromEntries(
       Object.entries(input).filter(([k, v]) => v !== undefined && v !== (lead as Record<string, unknown>)[k]),
     );
