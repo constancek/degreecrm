@@ -27,6 +27,8 @@ enum CompanyKind {
 model Company {
   calendars          CompanyCalendar[]
   pipelineStages     PipelineStage[]
+  pipelines          Pipeline[]
+  automations        Automation[]
   /// Short stable id: "degree", "bulldog".
   id                 String            @id
   name               String
@@ -1726,8 +1728,10 @@ model Deal {
   /// e.g. dj-deal:<id> when copied in from DripJobs.
   importRef String? @unique
 
-  tasks  Task[]
-  labels JobLabel[]
+  tasks      Task[]
+  labels     JobLabel[]
+  pipeline   Pipeline?  @relation(fields: [pipelineId], references: [id])
+  pipelineId String?
 
   @@index([companyId, stage])
   @@index([customerId])
@@ -2233,19 +2237,84 @@ model CustomField {
 /// Degree lead board ("lead") or Bulldog's sales board ("deal"). A card in one keeps its built-in stage underneath, so
 /// texts and automatic moves are unchanged: moving a card into one never texts anyone.
 model PipelineStage {
-  id        String   @id @default(cuid())
-  companyId String
-  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  board     String
-  name      String
-  after     String
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
-  leads     Lead[]
-  deals     Deal[]
+  id         String    @id @default(cuid())
+  companyId  String
+  company    Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  /// "lead" / "deal" = a column on a built-in board (sits after `after`); "pipeline" = a stage of `pipelineId`,
+  /// where `after` is the built-in deal stage it counts as.
+  board      String
+  pipelineId String?
+  pipeline   Pipeline? @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  name       String
+  after      String
+  sortOrder  Int       @default(0)
+  createdAt  DateTime  @default(now())
+  leads      Lead[]
+  deals      Deal[]
 
-  @@unique([companyId, board, name])
   @@index([companyId, board])
+  @@index([pipelineId])
+}
+
+/// The owner's own sales pipelines (Bulldog deals), besides the built-in board. services/pipelines.ts.
+model Pipeline {
+  id          String          @id @default(cuid())
+  companyId   String
+  company     Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name        String
+  sortOrder   Int             @default(0)
+  archived    Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  stages      PipelineStage[]
+  deals       Deal[]
+  automations Automation[]
+
+  @@unique([companyId, name])
+}
+
+/// "When a card enters <stage>, do <actions>". services/automations.ts.
+model Automation {
+  id         String          @id @default(cuid())
+  companyId  String
+  company    Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name       String
+  active     Boolean         @default(true)
+  /// "lead" (Degree lead board) | "deal" (Bulldog's built-in board) | "pipeline" (pipelineId)
+  board      String
+  pipelineId String?
+  pipeline   Pipeline?       @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  /// Built-in stage id, or "c:<PipelineStage id>".
+  stageKey   String
+  /// [{ type, delayMinutes, ... }] (lib/automation-actions.ts)
+  actions    Json
+  createdVia String          @default("web")
+  createdBy  String          @default("")
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  runs       AutomationRun[]
+
+  @@index([companyId, board, stageKey])
+}
+
+model AutomationRun {
+  id           String     @id @default(cuid())
+  automationId String
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  leadId       String?
+  dealId       String?
+  actionIndex  Int
+  dueAt        DateTime
+  /// pending | done | skipped | failed
+  status       String     @default("pending")
+  note         String?
+  depth        Int        @default(0)
+  attempts     Int        @default(0)
+  createdAt    DateTime   @default(now())
+  doneAt       DateTime?
+
+  @@index([status, dueAt])
+  @@index([automationId, createdAt])
 }
 
 /// A company's named calendars (Settings -> Calendars), e.g. "Sales appointments", "Crew A". Schedule items and deal

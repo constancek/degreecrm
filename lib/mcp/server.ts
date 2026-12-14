@@ -25,6 +25,7 @@ import { confirmBooking, pendingBookings, requestBooking } from "@/lib/services/
 import type { StaffActor } from "@/lib/session";
 import { estimateNumber } from "@/lib/estimate";
 import { TIER_LABELS } from "@/lib/tiers";
+import { registerWorkflowTools } from "./workflow-tools";
 
 // The MCP tools call the same service layer as the web UI, so permissions and side effects
 // (activity log, Discord) are identical. Every call is also written to Activity for audit.
@@ -95,6 +96,8 @@ export function buildMcpServer(actor: StaffActor) {
         "in the chat and confirm with the user, then create_proposal_draft. Each package is sold at one lump-sum price that the user gives you " +
         "(update_proposal_option packagePriceDollars); never invent a price. Included lines are the scope list (no prices); only optional add-ons are priced. " +
         "Drafts are reviewed and sent by the office (send_proposal is office-only). " +
+        "The owner can also build pipelines (Bulldog) and automations (both companies): call get_automation_options first, show the user the " +
+        "exact steps and wording, and only save after they agree; saved automations are live immediately and can text or email customers. " +
         (actor.role === "tech" ? "As a tech you only see leads assigned to you." : ""),
     },
   );
@@ -570,6 +573,7 @@ export function buildMcpServer(actor: StaffActor) {
     },
   );
 
+  if (actor.role !== "tech") registerWorkflowTools(server, actor, run);
   return server;
 }
 

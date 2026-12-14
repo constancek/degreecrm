@@ -28,6 +28,8 @@ export const ALERT_TYPES: Record<string, string> = {
   quote_change_request: "Changes requested on a proposal",
   change_order_viewed: "Change order opened",
   change_order_accepted: "Change order approved",
+  // Either company
+  automation_alert: "Automation alert",
 };
 
 /** What this person may see: Degree leads if they run the service side, jobs and deals of the companies they work in. */

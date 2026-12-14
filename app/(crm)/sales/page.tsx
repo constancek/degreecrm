@@ -14,6 +14,7 @@ import { MoveDeal } from "./deal-parts";
 import { NewDealFields } from "./deal-fields";
 import { listLeadSources } from "@/lib/services/lead-sources";
 import { customColumns } from "@/lib/services/pipeline-stages";
+import { listPipelines, pipelineColumn } from "@/lib/services/pipelines";
 
 export const metadata: Metadata = { title: "Sales pipeline" };
 
@@ -24,20 +25,25 @@ export default async function SalesPipelinePage({ searchParams }: PageProps<"/sa
   const { user, current } = await companyScope();
   if (current.kind !== "remodel") redirect("/pipeline");
   const sp = await searchParams;
-  const [deals, sources, custom] = await Promise.all([dealBoard(user, current.id), listLeadSources(user, current.id), customColumns(current.id, "deal")]);
-  // Built-in stages with the owner's own columns slotted in after theirs.
-  const columns = OPEN_DEAL_STAGES.flatMap((stage) => [
-    { key: stage as string, label: DEAL_STAGE_LABEL[stage], head: DEAL_STAGE_HEAD[stage] },
-    ...custom.filter((c) => c.after === stage).map((c) => ({ key: `c:${c.id}`, label: c.name, head: "bg-white border-gray-300" })),
-  ]);
-  const columnOf = (d: { stage: string; customStageId: string | null }) => (d.customStageId ? `c:${d.customStageId}` : d.stage);
+  const pipelines = await listPipelines(user, current.id);
+  // `?pipeline=<id>` = one of the owner's own pipelines; none = the built-in sales board.
+  const pipeline = pipelines.find((p) => p.id === sp.pipeline) ?? null;
+  const [deals, sources, custom] = await Promise.all([dealBoard(user, current.id, pipeline?.id ?? null), listLeadSources(user, current.id), pipeline ? Promise.resolve([]) : customColumns(current.id, "deal")]);
+  // Built-in stages with the owner's own columns slotted in after theirs; or the pipeline's own stages.
+  const columns = pipeline
+    ? pipeline.stages.map((st) => ({ key: `c:${st.id}`, label: st.name, head: DEAL_STAGE_HEAD[st.after as keyof typeof DEAL_STAGE_HEAD] ?? "bg-white border-gray-300" }))
+    : OPEN_DEAL_STAGES.flatMap((stage) => [
+        { key: stage as string, label: DEAL_STAGE_LABEL[stage], head: DEAL_STAGE_HEAD[stage] },
+        ...custom.filter((c) => c.after === stage).map((c) => ({ key: `c:${c.id}`, label: c.name, head: "bg-white border-gray-300" })),
+      ]);
+  const columnOf = (d: { stage: string; customStageId: string | null }) => (pipeline ? pipelineColumn(d, pipeline.stages) : d.customStageId ? `c:${d.customStageId}` : d.stage);
   const moveChoices = columns.map((c) => ({ key: c.key, label: c.label }));
   const total = deals.reduce((s, d) => s + dealValue(d), 0);
   return (
     <div className="flex min-h-0 flex-1 flex-col px-4 py-5 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Sales Pipeline</h1>
+          <h1 className="text-2xl font-semibold text-gray-900">{pipeline?.name ?? "Sales Pipeline"}</h1>
           <p className="mt-0.5 text-sm text-gray-600">
             Total deals: <span className="font-semibold text-gray-900">{deals.length}</span>
             <span className="mx-2 text-gray-300">|</span>
@@ -45,9 +51,28 @@ export default async function SalesPipelinePage({ searchParams }: PageProps<"/sa
           </p>
         </div>
         <FormDialog button="New Lead" title="New lead" submit="Add lead" className="btn-primary" wide defaultOpen={sp.new === "1"} action={createDealAction.bind(null, current.id, undefined)}>
-          <NewDealFields sources={sources.map((s) => s.name)} />
+          {pipeline && <input type="hidden" name="pipelineId" value={pipeline.id} />}
+          <NewDealFields sources={sources.map((s) => s.name)} pipelineStages={pipeline?.stages} />
         </FormDialog>
       </div>
+
+      {pipelines.length > 0 && (
+        <nav aria-label="Pipelines" className="mt-3 flex flex-wrap gap-2 text-sm">
+          {[{ id: null as string | null, name: "Sales pipeline" }, ...pipelines].map((p) => {
+            const on = (pipeline?.id ?? null) === p.id;
+            return (
+              <Link
+                key={p.id ?? "main"}
+                href={p.id ? `/sales?pipeline=${p.id}` : "/sales"}
+                aria-current={on ? "page" : undefined}
+                className={`border px-3 py-1 ${on ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-700 hover:border-gray-500"}`}
+              >
+                {p.name}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
 
       <div className="mt-4 flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
         {columns.map((col) => {

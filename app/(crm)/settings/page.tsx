@@ -52,6 +52,10 @@ import { listCompanyCalendars } from "@/lib/services/company-calendars";
 import { myGoogleCalendars } from "@/lib/services/google-calendars";
 import { CompanyCalendarSettings } from "./company-calendars";
 import { GoogleCalendarPicker } from "./google-calendar-picker";
+import { COUNTS_AS, listPipelines } from "@/lib/services/pipelines";
+import { listAutomations, triggerBoards } from "@/lib/services/automations";
+import { PipelineSettings } from "./pipelines";
+import { AutomationSettings } from "./automations";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const user = await requireUser();
@@ -167,6 +171,39 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <PipelineColumnSettings hidden={await hiddenStages()} />
         {boards.map((b) => (
           <CustomColumnSettings key={b.c.id} companyId={b.c.id} companyName={b.c.name} board={b.board} columns={b.columns} stages={b.stages} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "pipelines") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const lists = await Promise.all(companies.map((c) => listPipelines(user, c.id, { includeArchived: true })));
+    return (
+      <div className="space-y-4">
+        {companies.map((c, i) => (
+          <PipelineSettings key={c.id} companyId={c.id} name={c.name} pipelines={lists[i]!} countsAs={COUNTS_AS} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "automations") {
+    const companies = await listCompanies(user);
+    const people = await db.user.findMany({ where: { active: true }, select: { id: true, name: true, role: true, companyIds: true }, orderBy: { name: "asc" } });
+    const each = await Promise.all(
+      companies.map(async (c) => ({
+        c,
+        automations: await listAutomations(user, c.id),
+        boards: await triggerBoards(user, c.id),
+        labels: await db.jobLabel.findMany({ where: { companyId: c.id }, select: { id: true, name: true }, orderBy: { sortOrder: "asc" } }),
+        users: people.filter((p) => p.role === "owner" || p.companyIds.includes(c.id)).map((p) => ({ id: p.id, name: p.name })),
+      })),
+    );
+    return (
+      <div className="space-y-4">
+        {each.map((e) => (
+          <AutomationSettings key={e.c.id} companyId={e.c.id} name={e.c.name} automations={e.automations} boards={e.boards} labels={e.labels} users={e.users} />
         ))}
       </div>
     );

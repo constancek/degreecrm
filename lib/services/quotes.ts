@@ -2,6 +2,7 @@
 // A proposal belongs to a remodel job in Estimating. Nothing here charges a card or texts anyone unless the
 // office presses "Text link"; approving makes the job Scheduled, wins its deal and drafts the deposit invoice.
 
+import { noteCardMoved } from "./automations";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { db, type Tx } from "@/lib/db";
@@ -228,7 +229,7 @@ export async function createQuote(actor: Actor, companyId: string, raw: NewQuote
     await recordActivity(tx, actor, { type: "quote_created", jobId, quoteId: quote.id, body: `Proposal ${quote.number} started${template ? ` from the template "${template.name}"` : ""}` });
     const deal = await tx.deal.findUnique({ where: { jobId } });
     if (deal && (deal.stage === "cold" || deal.stage === "warm" || deal.stage === "estimate_requested" || deal.stage === "estimate_scheduled")) {
-      await tx.deal.update({ where: { id: deal.id }, data: { stage: "in_draft", customStageId: null } });
+      await tx.deal.update({ where: { id: deal.id }, data: { stage: "in_draft", customStageId: null } }); await noteCardMoved(tx, { kind: "deal", id: deal.id });
       await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: "Stage changed to In Draft" });
     }
     return quote;
@@ -553,7 +554,7 @@ export async function markQuoteSent(actor: Actor, id: string) {
       await recordActivity(tx, actor, { type: "quote_sent", jobId: q.jobId, quoteId: id, body: `Proposal ${q.number} for ${formatCents(q.totals.totalCents)} is ready for the customer` });
       const deal = await tx.deal.findUnique({ where: { jobId: q.jobId } });
       if (deal && deal.stage !== "won" && deal.stage !== "proposal_sent") {
-        await tx.deal.update({ where: { id: deal.id }, data: { stage: "proposal_sent", customStageId: null } });
+        await tx.deal.update({ where: { id: deal.id }, data: { stage: "proposal_sent", customStageId: null } }); await noteCardMoved(tx, { kind: "deal", id: deal.id });
         await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: "Stage changed to Proposal Sent" });
       }
     }
@@ -611,7 +612,7 @@ async function approve(tx: Tx, actor: Actor, q: QuoteView, choice: { packageId: 
   if (job.status === "estimating" || job.status === "cancelled") await recordActivity(tx, actor, { type: "job_status", jobId: q.jobId, body: "Status changed to Scheduled", data: { why: "proposal approved" } });
   const deal = await tx.deal.findUnique({ where: { jobId: q.jobId } });
   if (deal && deal.stage !== "won") {
-    await tx.deal.update({ where: { id: deal.id }, data: { stage: "won", wonAt: new Date(), customStageId: null } });
+    await tx.deal.update({ where: { id: deal.id }, data: { stage: "won", wonAt: new Date(), customStageId: null } }); await noteCardMoved(tx, { kind: "deal", id: deal.id });
     await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: "Stage changed to Won (proposal approved)" });
   }
   // A draft deposit invoice for the office to check and send. Nothing goes to the customer from here.
@@ -742,7 +743,7 @@ export async function rejectQuote(token: string, reason: string) {
     await recordActivity(tx, customer, { type: "quote_rejected", jobId: q.jobId, quoteId: q.id, customerId: q.job.customerId, body: `Customer declined proposal ${q.number}: ${text}` });
     const deal = await tx.deal.findUnique({ where: { jobId: q.jobId } });
     if (deal && deal.stage !== "won" && deal.stage !== "rejected") {
-      await tx.deal.update({ where: { id: deal.id }, data: { stage: "rejected", customStageId: null } });
+      await tx.deal.update({ where: { id: deal.id }, data: { stage: "rejected", customStageId: null } }); await noteCardMoved(tx, { kind: "deal", id: deal.id });
       await recordActivity(tx, customer, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: "Stage changed to Proposal Rejected (customer declined)" });
     }
   });

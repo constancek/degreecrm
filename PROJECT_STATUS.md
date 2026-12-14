@@ -171,7 +171,17 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   `/api/health` and the hourly login-email push. Not deployed yet: Cloudflare account, DNS, Resend sender and secrets are
   the owner's steps (README there).
 
+- Own pipelines and automations (2026-12-14, owner: new pipelines, trigger "card enters a stage", actions text/email the
+  customer, task, move/label, alert the team; MCP saves go live immediately). Settings -> Pipelines (Bulldog): extra sales
+  boards, each stage "counts as" a built-in stage; tabs on the Sales page; a deal can switch pipelines. Settings ->
+  Automations (both companies): when a card enters a stage, steps with optional waits; recent runs listed. Texts 9am-8pm ET
+  Mon-Sat with "Reply STOP"; waiting steps are skipped once the card leaves; card moves chain at most 3 deep. Bulldog texts
+  need its texting number (Settings -> Crew paperwork); Discord alerts are Degree-only. Degree has no extra pipelines yet
+  (its leads aren't deals); it gets automations on its lead board. MCP: get_automation_options, list/save/archive_pipeline,
+  list/save_automation, set_automation_active, delete_automation (owner saves; techs don't get them).
+
 ## Next
+0. TODO (owner parked it 2026-12-14): deploy the status page (~/degreecrm-status/README.md checklist: Cloudflare account, DNS, Resend sender, secrets, Vercel STATUS_SYNC_*).
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).
 4. The rest of gap-analysis.md. Owner answers 2026-12-14: customer pages on customer.<domain> (Vercel domain + CLIENT_HOST change waits for approval), review request editable/on-off, keep Unknown Lead / Zap Test deals, terms per proposal, job-costing tax setting, no overdue reminders, Bulldog red, Hallmark in degreecrm + flying-pig, own pipeline columns.
 

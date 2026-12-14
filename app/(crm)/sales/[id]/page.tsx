@@ -23,7 +23,8 @@ import { requireOffice } from "@/lib/session";
 import { dealNoteAction, deleteDealAction, scheduleDealAction, updateDealAction, winDealAction } from "../../deal-actions";
 import { dealMoveChoices } from "@/lib/services/pipeline-stages";
 import { listCompanyCalendars } from "@/lib/services/company-calendars";
-import { MoveDeal } from "../deal-parts";
+import { DealPipelinePicker, MoveDeal } from "../deal-parts";
+import { listPipelines, pipelineColumn } from "@/lib/services/pipelines";
 import { dealQuoteAction } from "../../quote-actions";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
 import { quotesForJob } from "@/lib/services/quotes";
@@ -251,7 +252,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
             <div className="text-sm text-gray-500">Current stage</div>
             <div className="mt-1 flex items-center gap-3">
               <span data-testid="deal-stage" className="text-xl font-semibold text-gray-900">{DEAL_STAGE_LABEL[d.stage]}</span>
-              {!won && <MoveDeal dealId={d.id} title={d.title} column={d.customStageId ? `c:${d.customStageId}` : d.stage} choices={await dealMoveChoices(d.companyId)} />}
+              {!won && <DealMove deal={d} user={user} />}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
@@ -359,6 +360,20 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
           </section>
         )}
       </section>
+    </div>
+  );
+}
+
+/** "Move" for a deal: its pipeline's stages (or the sales board's), plus which pipeline it's on when there are others. */
+async function DealMove({ deal, user }: { deal: { id: string; title: string; companyId: string; stage: string; customStageId: string | null; pipelineId: string | null }; user: Awaited<ReturnType<typeof requireOffice>> }) {
+  const pipelines = await listPipelines(user, deal.companyId);
+  const pipe = pipelines.find((p) => p.id === deal.pipelineId);
+  const column = pipe ? pipelineColumn(deal, pipe.stages) : deal.customStageId ? `c:${deal.customStageId}` : deal.stage;
+  const choices = pipe ? pipe.stages.map((st) => ({ key: `c:${st.id}`, label: st.name })) : await dealMoveChoices(deal.companyId);
+  return (
+    <div className="flex flex-wrap items-start gap-2">
+      <MoveDeal dealId={deal.id} title={deal.title} column={column} choices={choices} />
+      {pipelines.length > 0 && <DealPipelinePicker dealId={deal.id} title={deal.title} current={pipe?.id ?? ""} pipelines={pipelines.map((p) => ({ id: p.id, name: p.name }))} />}
     </div>
   );
 }

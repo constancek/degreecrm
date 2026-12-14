@@ -231,6 +231,14 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   a built-in stage. `Lead.customStageId` / `Deal.customStageId` only place the card; `stage` keeps driving every rule. Every stage
   write clears it (`changeStage`, deals `setStage`, quotes.ts deal moves): keep it so in new code. Same-stage moves just clear it.
   Board column ids: the stage id or `c:<id>`. Seed and test reset clear the table.
+- services/pipelines.ts (Bulldog only): the owner's own pipelines (`Pipeline`; stages are `PipelineStage` with board "pipeline",
+  `after` = the built-in stage it counts as). A deal in one has `pipelineId`; `customStageId` places it, `stage` = the stage's
+  `after` (every rule still reads `stage`); `pipelineColumn` places a deal whose column was cleared. /sales?pipeline=<id>.
+- services/automations.ts (owner): "when a card enters <stage>, do <actions>" (`Automation`, actions in lib/automation-actions.ts,
+  pure). Every lead/deal stage or column write must call `noteCardMoved(tx, card)` inside its transaction (writes a
+  "card_moved" outbox event only if something watches) and `flushOutboxSoon()` after. `AutomationRun` = one step; the tick runs
+  due ones. Waiting steps re-check the card is still there; chains stop at depth 3. MCP tools in lib/mcp/workflow-tools.ts
+  (saved = live). Seed and test reset clear the tables.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

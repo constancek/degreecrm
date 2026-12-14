@@ -9,6 +9,7 @@ import { recordActivity } from "./activity";
 import { enqueueDiscord, flushOutboxSoon } from "./outbox";
 import { geocodePropertySoon } from "./geocode";
 import { getDiscordStages } from "./settings";
+import { noteCardMoved } from "./automations";
 import { STAGES } from "@/lib/stages";
 import {
   createLeadInput,
@@ -170,6 +171,7 @@ export async function createLead(actor: Actor, raw: CreateLeadInput) {
     if ((await getDiscordStages(tx)).has("new")) {
       await enqueueDiscord(tx, leadStageEmbed(created, { by: actorName(actor) }));
     }
+    await noteCardMoved(tx, { kind: "lead", id: created.id });
     return created;
   });
 
@@ -245,7 +247,9 @@ export async function moveLeadToCustomStage(actor: Actor, leadId: string, custom
     if (lead.customStageId === col.id) return;
     await tx.lead.update({ where: { id: leadId }, data: { customStageId: col.id } });
     await recordActivity(tx, actor, { type: "custom_stage", leadId, body: `Moved to ${col.name}` });
+    await noteCardMoved(tx, { kind: "lead", id: leadId });
   });
+  await flushOutboxSoon();
 }
 
 export async function changeStage(
@@ -262,6 +266,7 @@ export async function changeStage(
       if (lead.customStageId) {
         await tx.lead.update({ where: { id: leadId }, data: { customStageId: null } });
         await recordActivity(tx, actor, { type: "custom_stage", leadId, body: `Moved back to ${STAGES.find((s) => s.id === stage)?.label ?? stage}` });
+        await noteCardMoved(tx, { kind: "lead", id: leadId });
       }
       return { updated: lead, changed: false };
     }
@@ -281,6 +286,7 @@ export async function changeStage(
     if ((await getDiscordStages(tx)).has(stage)) {
       await enqueueDiscord(tx, leadStageEmbed(updated, { by: actorName(actor) }));
     }
+    await noteCardMoved(tx, { kind: "lead", id: leadId });
     return { updated, changed: lead.stage !== stage };
   });
   await flushOutboxSoon();

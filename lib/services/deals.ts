@@ -16,6 +16,8 @@ import { findConflicts } from "./conflicts";
 import { removeGoogleCopies, syncDealAppointment } from "./bulldog-gcal";
 import { scheduleUsers } from "./job-schedule";
 import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
+import { noteCardMoved } from "./automations";
+import { flushOutboxSoon } from "./outbox";
 
 const cents = z.number().int().min(0, "Amounts can't be negative").max(2_000_000_000, "That amount is too large");
 
@@ -89,9 +91,19 @@ async function load(actor: Actor, id: string) {
 /** A deal's value: its estimate's price while it is one (Estimating) and priced, else the expected value typed in. */
 export const dealValue = (d: { valueCents: number; job: { totalCents: number; status: string } | null }) => (d.job?.status === "estimating" && d.job.totalCents > 0 ? d.job.totalCents : d.valueCents);
 
-export async function createDeal(actor: Actor, companyId: string, raw: DealInput, opts: { customerId?: string } = {}) {
+export async function createDeal(actor: Actor, companyId: string, raw: DealInput, opts: { customerId?: string; pipelineId?: string | null; pipelineStageId?: string | null } = {}) {
   const input = dealInput.parse(raw);
   const company = await remodelCompany(actor, companyId);
+  // One of the owner's own pipelines: the stage picked there sets the real stage underneath.
+  let placed: { pipelineId: string; customStageId: string | null } | null = null;
+  if (opts.pipelineId) {
+    const pipe = await db.pipeline.findFirst({ where: { id: opts.pipelineId, companyId, archived: false }, include: { stages: { orderBy: { sortOrder: "asc" } } } });
+    if (!pipe) throw new NotFoundError("Pipeline not found");
+    const st = opts.pipelineStageId ? pipe.stages.find((x) => x.id === opts.pipelineStageId) : pipe.stages[0];
+    if (!st) throw new ValidationError("Pick a stage of that pipeline");
+    input.stage = st.after as typeof input.stage;
+    placed = { pipelineId: pipe.id, customStageId: st.id };
+  }
   if (!opts.customerId && !input.customerName) throw new ValidationError("Who is it for? Enter the customer's name");
   return db.$transaction(async (tx) => {
     const customer = opts.customerId
@@ -102,11 +114,12 @@ export async function createDeal(actor: Actor, companyId: string, raw: DealInput
       ? await findOrCreateProperty(tx, customer.id, { street: input.street, unit: undefined, city: input.city || undefined, state: input.state || undefined, zip: input.zip || undefined, county: undefined, notes: undefined })
       : await tx.property.findFirst({ where: { customerId: customer.id }, orderBy: { createdAt: "asc" } });
     const deal = await tx.deal.create({
-      data: { companyId: company.id, customerId: customer.id, propertyId: property?.id ?? null, title: input.title, stage: input.stage, source: input.source, valueCents: input.valueCents, notes: input.notes },
+      data: { companyId: company.id, customerId: customer.id, propertyId: property?.id ?? null, title: input.title, stage: input.stage, source: input.source, valueCents: input.valueCents, notes: input.notes, ...placed },
     });
     await recordActivity(tx, actor, { type: "deal_created", dealId: deal.id, customerId: customer.id, body: `New deal: ${deal.title} (${DEAL_STAGE_LABEL[deal.stage]})` });
+    await noteCardMoved(tx, { kind: "deal", id: deal.id });
     return deal;
-  });
+  }).then(async (d) => (await flushOutboxSoon(), d));
 }
 
 export async function getDeal(actor: Actor, id: string) {
@@ -122,11 +135,11 @@ export async function getDeal(actor: Actor, id: string) {
 export type DealView = Awaited<ReturnType<typeof getDeal>>;
 
 /** Open deals for the board (won deals have become jobs and leave it). */
-export async function dealBoard(actor: Actor, companyId: string) {
+export async function dealBoard(actor: Actor, companyId: string, pipelineId: string | null = null) {
   await remodelCompany(actor, companyId);
   const now = new Date();
   const rows = await db.deal.findMany({
-    where: { companyId, stage: { not: "won" } },
+    where: { companyId, stage: { not: "won" }, pipelineId },
     include: { customer: { select: { id: true, name: true } }, property: { select: { street: true } }, job: { select: { id: true, number: true, totalCents: true, status: true } }, labels: { select: { id: true, name: true, color: true }, orderBy: { sortOrder: "asc" } } },
     orderBy: [{ appointmentAt: { sort: "asc", nulls: "last" } }, { updatedAt: "desc" }],
     take: 1000,
@@ -151,11 +164,13 @@ async function setStage(tx: Tx, actor: Actor, deal: { id: string; customerId: st
     if (deal.customStageId) {
       await tx.deal.update({ where: { id: deal.id }, data: { customStageId: null } });
       await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: `Moved to ${DEAL_STAGE_LABEL[stage]}` });
+      await noteCardMoved(tx, { kind: "deal", id: deal.id });
     }
     return;
   }
   await tx.deal.update({ where: { id: deal.id }, data: { stage, customStageId: null, ...(stage === "won" ? { wonAt: new Date() } : {}) } });
   await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: `Stage changed to ${DEAL_STAGE_LABEL[stage]}` });
+  await noteCardMoved(tx, { kind: "deal", id: deal.id });
 }
 
 /** Board "Move": any open stage. Won goes through winDeal, which also makes the job. */
@@ -165,20 +180,42 @@ export async function moveDeal(actor: Actor, id: string, stage: DealStage) {
   const deal = await load(actor, id);
   if (deal.stage === "won") throw new ValidationError("This deal is already a job");
   await db.$transaction((tx) => setStage(tx, actor, deal, stage));
+  await flushOutboxSoon();
   return null;
 }
 
-/** Moves a deal into one of the owner's own columns. Its stage stays; any later stage change takes it out. */
+/** Moves a deal into one of the owner's own columns (built-in board), or to a stage of its own pipeline (which also sets
+ * the stage it counts as). On the built-in board its stage stays; any later stage change takes it out. */
 export async function moveDealToCustomStage(actor: Actor, id: string, customStageId: string) {
   const deal = await load(actor, id);
   if (deal.stage === "won") throw new ValidationError("This deal is already a job");
-  const col = await db.pipelineStage.findFirst({ where: { id: customStageId, board: "deal", companyId: deal.companyId } });
+  const col = await db.pipelineStage.findFirst({
+    where: { id: customStageId, companyId: deal.companyId, ...(deal.pipelineId ? { board: "pipeline", pipelineId: deal.pipelineId } : { board: "deal" }) },
+  });
   if (!col) throw new NotFoundError("That column is gone");
   if (deal.customStageId === col.id) return;
+  const stage = deal.pipelineId ? (col.after as DealStage) : deal.stage;
   await db.$transaction(async (tx) => {
-    await tx.deal.update({ where: { id }, data: { customStageId: col.id } });
+    await tx.deal.update({ where: { id }, data: { customStageId: col.id, stage } });
     await recordActivity(tx, actor, { type: "deal_stage", dealId: id, customerId: deal.customerId, body: `Moved to ${col.name}` });
+    await noteCardMoved(tx, { kind: "deal", id });
   });
+  await flushOutboxSoon();
+}
+
+/** Moves an open deal to another pipeline (null = the built-in board). It lands in the first stage counting as its stage. */
+export async function moveDealToPipeline(actor: Actor, id: string, pipelineId: string | null) {
+  const deal = await load(actor, id);
+  if (deal.stage === "won") throw new ValidationError("This deal is already a job");
+  if ((deal.pipelineId ?? null) === pipelineId) return;
+  const pipe = pipelineId ? await db.pipeline.findFirst({ where: { id: pipelineId, companyId: deal.companyId, archived: false } }) : null;
+  if (pipelineId && !pipe) throw new NotFoundError("Pipeline not found");
+  await db.$transaction(async (tx) => {
+    await tx.deal.update({ where: { id }, data: { pipelineId, customStageId: null } });
+    await recordActivity(tx, actor, { type: "deal_stage", dealId: id, customerId: deal.customerId, body: `Moved to the ${pipe?.name ?? "Sales"} pipeline` });
+    await noteCardMoved(tx, { kind: "deal", id });
+  });
+  await flushOutboxSoon();
 }
 
 /** The estimate visit. Moves an early deal to Estimate Scheduled. Nothing is texted. */
@@ -201,6 +238,7 @@ export async function scheduleDeal(actor: Actor, id: string, raw: AppointmentInp
     if (dealStageIndex(deal.stage) < dealStageIndex("estimate_scheduled")) await setStage(tx, actor, deal, "estimate_scheduled");
   });
   await syncDealAppointment(id);
+  await flushOutboxSoon();
 }
 
 async function newJob(tx: Tx, actor: Actor, deal: Awaited<ReturnType<typeof load>>, status: "estimating" | "scheduled") {
@@ -234,7 +272,7 @@ export async function createDealEstimate(actor: Actor, id: string) {
     await recordActivity(tx, actor, { type: "deal_estimate", dealId: id, customerId: deal.customerId, body: `Estimate ${job.number} started` });
     if (dealStageIndex(deal.stage) < dealStageIndex("in_draft")) await setStage(tx, actor, deal, "in_draft");
     return job;
-  });
+  }).then(async (j) => (await flushOutboxSoon(), j));
 }
 
 /** Won: the deal becomes a job. Its estimate moves to Scheduled; without one, a new job is made at the deal's value. */
@@ -252,7 +290,7 @@ export async function winDeal(actor: Actor, id: string) {
     } else jobId = (await newJob(tx, actor, deal, "scheduled")).id;
     await setStage(tx, actor, deal, "won");
     return jobId!;
-  });
+  }).then(async (j) => (await flushOutboxSoon(), j));
 }
 
 export async function addDealNote(actor: Actor, id: string, text: string) {

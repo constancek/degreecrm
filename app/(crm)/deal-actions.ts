@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
-import { appointmentConflicts, addDealNote, createDeal, createDealEstimate, deleteDeal, moveDeal, moveDealToCustomStage, scheduleDeal, updateDeal, winDeal, type DealInput } from "@/lib/services/deals";
+import { appointmentConflicts, addDealNote, createDeal, createDealEstimate, deleteDeal, moveDeal, moveDealToCustomStage, moveDealToPipeline, scheduleDeal, updateDeal, winDeal, type DealInput } from "@/lib/services/deals";
 import type { DealStage } from "@/generated/prisma/enums";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
@@ -34,11 +34,12 @@ export async function createDealAction(companyId: string, customerId: string | u
           state: s(fd, "state"),
           zip: s(fd, "zip"),
           source: s(fd, "source"),
-          stage: s(fd, "stage") as DealInput["stage"],
+          stage: (s(fd, "stage") || "cold") as DealInput["stage"],
           valueCents: dollars(fd, "value", "Value"),
           notes: s(fd, "notes"),
         },
-        { customerId },
+        // A deal made from one of the owner's pipelines: its stage comes from that pipeline.
+        { customerId, pipelineId: s(fd, "pipelineId") || null, pipelineStageId: s(fd, "pipelineStageId") || null },
       )
     ).id;
   } catch (err) {
@@ -67,6 +68,16 @@ export async function moveDealAction(id: string, target: string): Promise<{ erro
     refresh(id);
     revalidatePath("/jobs/board");
     return jobId ? { jobId } : undefined;
+  } catch (err) {
+    return { error: message(err) };
+  }
+}
+
+export async function moveDealToPipelineAction(id: string, pipelineId: string | null): Promise<{ error?: string } | undefined> {
+  const user = await requireOffice();
+  try {
+    await moveDealToPipeline(user, id, pipelineId);
+    refresh(id);
   } catch (err) {
     return { error: message(err) };
   }

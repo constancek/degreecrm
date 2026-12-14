@@ -18,7 +18,8 @@ export function DealSourceInput({ sources, value }: { sources: string[]; value?:
   );
 }
 
-export function NewDealFields({ fixedCustomer, sources = [] }: { fixedCustomer?: string; sources?: string[] }) {
+/** `pipelineStages`: the deal goes into one of the owner's own pipelines, so the stage list is that pipeline's. */
+export function NewDealFields({ fixedCustomer, sources = [], pipelineStages }: { fixedCustomer?: string; sources?: string[]; pipelineStages?: { id: string; name: string }[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="sm:col-span-2">
@@ -67,13 +68,23 @@ export function NewDealFields({ fixedCustomer, sources = [] }: { fixedCustomer?:
       <DealSourceInput sources={sources} />
       <label>
         <span className="label">Stage</span>
-        <select name="stage" className="input" defaultValue="cold">
-          {OPEN_DEAL_STAGES.map((s) => (
-            <option key={s} value={s}>
-              {DEAL_STAGE_LABEL[s]}
-            </option>
-          ))}
-        </select>
+        {pipelineStages ? (
+          <select name="pipelineStageId" className="input" defaultValue={pipelineStages[0]?.id}>
+            {pipelineStages.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <select name="stage" className="input" defaultValue="cold">
+            {OPEN_DEAL_STAGES.map((s) => (
+              <option key={s} value={s}>
+                {DEAL_STAGE_LABEL[s]}
+              </option>
+            ))}
+          </select>
+        )}
       </label>
       <label>
         <span className="label">Expected value ($)</span>
