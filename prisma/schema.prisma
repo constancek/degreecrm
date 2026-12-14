@@ -59,6 +59,7 @@ model Company {
   quotes           Quote[]
   changeOrders     ChangeOrder[]
   jobEvents        JobEvent[]
+  jobLabels        JobLabel[]
   quoteTemplates   QuoteTemplate[]
   catalogItems     CatalogItem[]
   sectionTemplates QuoteSectionTemplate[]
@@ -718,6 +719,8 @@ model Job {
   quotes         Quote[]
   changeOrders   ChangeOrder[]
   events         JobEvent[]
+  labels         JobLabel[]
+  files          JobFile[]
 
   /// e.g. dj-job:<id> when copied in from DripJobs. Stops double imports.
   importRef String? @unique
@@ -1908,5 +1911,39 @@ model JobEvent {
   user    User?   @relation("JobEventUser", fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([companyId, startDate])
+  @@index([jobId])
+}
+
+/// Bulldog: a colored tag the office puts on jobs ("Permit pending", "Materials ordered"). Set per company in Settings.
+model JobLabel {
+  id        String   @id @default(cuid())
+  companyId String
+  name      String
+  /// One of the names in lib/job-label-colors.ts.
+  color     String   @default("gray")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobs    Job[]
+
+  @@unique([companyId, name])
+}
+
+/// Bulldog: a photo or PDF kept on a job (before/after photos, permits, drawings). Private; office only.
+model JobFile {
+  id             String   @id @default(cuid())
+  jobId          String
+  name           String
+  blobPath       String
+  contentType    String
+  size           Int
+  /// Printed on the crew work order.
+  onWorkOrder    Boolean  @default(false)
+  uploadedByName String   @default("")
+  createdAt      DateTime @default(now())
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
   @@index([jobId])
 }

@@ -84,6 +84,9 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   All Users / All Event Types (in the address, so a view can be bookmarked), Holidays toggle, "Needs scheduling" list (sold
   jobs with nothing on the schedule), "+ Add to schedule". Each job has a Schedule tab (add, edit, remove). Event types:
   crew work, inspection, delivery, meeting, other; crew from Crew, one office person in charge. Never texts anyone.
+- Bulldog job labels (DripJobs' 23 usual labels offered once in Settings -> Job labels), Attachments tab on jobs, and a
+  printable crew Work order (no prices). Proposal files are now capped at 4 MB to match the upload limit (was 15 MB, which
+  failed above 4 MB with a vague error).
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

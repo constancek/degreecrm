@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { labelClass } from "@/lib/job-label-colors";
 import { Badge } from "@/components/ui/badge";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { formatYmd } from "@/lib/format";
@@ -52,6 +53,15 @@ export async function RemodelJobs({ user, companyId, show, q }: { user: StaffAct
                         {j.title}
                       </Link>
                       <div className="text-xs text-gray-500">{[j.number, j.customer?.name !== j.title && j.customer?.name, j.property?.street].filter(Boolean).join(" · ")}</div>
+                      {j.labels.length > 0 && (
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {j.labels.map((l) => (
+                          <span key={l.id} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${labelClass(l.color)}`}>
+                            {l.name}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                     </td>
                     <td className="px-4 py-3">
                       <Badge label={JOB_STATUS_LABEL[j.status]} tone={JOB_STATUS_TONE[j.status]} />

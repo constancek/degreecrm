@@ -32,6 +32,8 @@ const NOTICES: Record<string, string> = {
 };
 
 import { DripJobsImport } from "./dripjobs-import";
+import { JobLabelSettings } from "./job-label-settings";
+import { listJobLabels } from "@/lib/services/job-extras";
 import { sectionsFor, type SettingsSection } from "./sections";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
@@ -104,6 +106,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <p className="text-sm text-gray-600">Defaults for new Bulldog proposals. The terms are copied onto each proposal when it is sent, so changing them here doesn&apos;t change proposals already out.</p>
         {companies.map((c) => (
           <ProposalSettings key={c.id} companyId={c.id} name={c.name} terms={c.quoteTerms} taxBps={c.quoteTaxBps} depositBps={c.quoteDepositBps} expiresDays={c.quoteExpiresDays} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "labels") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const lists = await Promise.all(companies.map((c) => listJobLabels(user, c.id)));
+    return (
+      <div className="space-y-4">
+        {companies.map((c, i) => (
+          <JobLabelSettings key={c.id} companyId={c.id} name={c.name} labels={lists[i]!} />
         ))}
       </div>
     );

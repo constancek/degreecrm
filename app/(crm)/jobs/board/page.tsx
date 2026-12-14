@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { labelClass } from "@/lib/job-label-colors";
 import { redirect } from "next/navigation";
 import { companyScope } from "@/lib/company-scope";
 import { easternYmd } from "@/lib/services/dispatch";
@@ -72,6 +73,15 @@ export default async function JobsBoardPage() {
                       <span>{[j.source, j.number].filter(Boolean).join(" · ")}</span>
                       <span className="shrink-0">Updated {timeAgo(j.updatedAt)}</span>
                     </p>
+                    {j.labels.length > 0 && (
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {j.labels.map((l) => (
+                          <span key={l.id} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${labelClass(l.color)}`}>
+                            {l.name}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                     <div className="mt-3 rounded-md bg-gray-50 px-3 py-2.5">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-lg font-semibold tabular-nums">{formatCents(j.balanceCents, { cents: true })}</span>

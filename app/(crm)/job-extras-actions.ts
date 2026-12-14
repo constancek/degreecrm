@@ -1,0 +1,63 @@
+"use server";
+
+// Bulldog job labels, job files and the label list in Settings.
+
+import { revalidatePath } from "next/cache";
+import { message, type FormResult } from "@/lib/server/form";
+import { requireOffice } from "@/lib/session";
+import * as X from "@/lib/services/job-extras";
+import { ValidationError } from "@/lib/services/actor";
+import type { LabelColor } from "@/lib/job-label-colors";
+
+async function run(paths: string[], fn: () => Promise<unknown>, ok = "Saved"): Promise<FormResult> {
+  try {
+    await fn();
+  } catch (err) {
+    return { error: message(err) };
+  }
+  for (const p of paths) revalidatePath(p);
+  return { ok };
+}
+
+const jobPaths = (jobId: string) => [`/jobs/${jobId}`, "/jobs", "/jobs/board"];
+
+export async function setJobLabelAction(jobId: string, labelId: string, on: boolean) {
+  const user = await requireOffice();
+  return run(jobPaths(jobId), () => X.setJobLabel(user, jobId, labelId, on));
+}
+
+export async function jobFileAction(jobId: string, _prev: FormResult, fd: FormData) {
+  const user = await requireOffice();
+  return run(jobPaths(jobId), async () => {
+    const files = fd.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
+    if (!files.length) throw new ValidationError("Pick a file");
+    for (const f of files) await X.addJobFile(user, jobId, { name: f.name, type: f.type, bytes: Buffer.from(await f.arrayBuffer()) });
+  }, "Added");
+}
+
+export async function jobFileWorkOrderAction(jobId: string, fileId: string, on: boolean) {
+  const user = await requireOffice();
+  return run(jobPaths(jobId), () => X.setJobFileOnWorkOrder(user, jobId, fileId, on));
+}
+
+export async function deleteJobFileAction(jobId: string, fileId: string) {
+  const user = await requireOffice();
+  return run(jobPaths(jobId), () => X.deleteJobFile(user, jobId, fileId), "Deleted");
+}
+
+const label = (fd: FormData) => ({ name: String(fd.get("name") ?? ""), color: String(fd.get("color") ?? "gray") as LabelColor });
+
+export async function saveJobLabelAction(companyId: string, labelId: string | null, _prev: FormResult, fd: FormData) {
+  const user = await requireOffice();
+  return run(["/settings", "/jobs/board"], () => X.saveJobLabel(user, companyId, labelId, label(fd)));
+}
+
+export async function deleteJobLabelAction(companyId: string, labelId: string) {
+  const user = await requireOffice();
+  return run(["/settings", "/jobs/board"], () => X.deleteJobLabel(user, companyId, labelId), "Deleted");
+}
+
+export async function addUsualLabelsAction(companyId: string) {
+  const user = await requireOffice();
+  return run(["/settings"], () => X.addUsualLabels(user, companyId), "Added");
+}

@@ -1,0 +1,169 @@
+// Bulldog job extras (DripJobs-style): colored labels on jobs, photos/PDFs kept on a job, and the crew work order
+// (a printable page: where, when, what to do; no prices). Nothing here is sent to anyone.
+
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { randomToken } from "@/lib/crypto";
+import { LABEL_COLORS, USUAL_LABELS } from "@/lib/job-label-colors";
+import { getBlobStore } from "@/lib/integrations/blob";
+import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
+import { recordActivity } from "./activity";
+import { requireCompany } from "./companies";
+
+const nameOf = (a: Actor) => (a.kind === "user" ? a.name : a.label);
+
+async function remodelJob(actor: Actor, jobId: string) {
+  const job = await db.job.findUnique({ where: { id: jobId }, include: { company: { select: { kind: true } } } });
+  if (!job || !canWorkIn(actor, job.companyId)) throw new NotFoundError("Job not found");
+  if (job.company.kind !== "remodel") throw new ValidationError("This is for remodeling jobs");
+  return job;
+}
+
+// ---------- labels ----------
+
+export async function listJobLabels(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  return db.jobLabel.findMany({ where: { companyId }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { jobs: true } } } });
+}
+
+const labelInput = z.object({ name: z.string().trim().min(1, "Give the label a name").max(40, "Keep it under 40 characters"), color: z.enum(LABEL_COLORS) });
+
+function ownerOf(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can change job labels");
+}
+
+export async function saveJobLabel(actor: Actor, companyId: string, labelId: string | null, raw: z.input<typeof labelInput>) {
+  ownerOf(actor, companyId);
+  const data = labelInput.parse(raw);
+  const clash = await db.jobLabel.findFirst({ where: { companyId, name: { equals: data.name, mode: "insensitive" }, ...(labelId ? { id: { not: labelId } } : {}) } });
+  if (clash) throw new ValidationError(`There is already a label called ${clash.name}`);
+  if (labelId) {
+    const { count } = await db.jobLabel.updateMany({ where: { id: labelId, companyId }, data });
+    if (!count) throw new NotFoundError("Label not found");
+    return;
+  }
+  const last = await db.jobLabel.aggregate({ where: { companyId }, _max: { sortOrder: true } });
+  await db.jobLabel.create({ data: { ...data, companyId, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
+}
+
+/** Removes the label from every job that has it. */
+export async function deleteJobLabel(actor: Actor, companyId: string, labelId: string) {
+  ownerOf(actor, companyId);
+  const { count } = await db.jobLabel.deleteMany({ where: { id: labelId, companyId } });
+  if (!count) throw new NotFoundError("Label not found");
+}
+
+/** Adds DripJobs' usual labels that the company doesn't have yet. Returns how many were added. */
+export async function addUsualLabels(actor: Actor, companyId: string) {
+  ownerOf(actor, companyId);
+  const have = new Set((await db.jobLabel.findMany({ where: { companyId }, select: { name: true } })).map((l) => l.name.toLowerCase()));
+  const last = await db.jobLabel.aggregate({ where: { companyId }, _max: { sortOrder: true } });
+  let order = (last._max.sortOrder ?? -1) + 1;
+  const add = USUAL_LABELS.filter(([n]) => !have.has(n.toLowerCase())).map(([name, color]) => ({ companyId, name, color, sortOrder: order++ }));
+  if (add.length) await db.jobLabel.createMany({ data: add, skipDuplicates: true });
+  return add.length;
+}
+
+/** Turns one label on or off for a job. */
+export async function setJobLabel(actor: Actor, jobId: string, labelId: string, on: boolean) {
+  const job = await remodelJob(actor, jobId);
+  const label = await db.jobLabel.findFirst({ where: { id: labelId, companyId: job.companyId } });
+  if (!label) throw new NotFoundError("Label not found");
+  await db.$transaction(async (tx) => {
+    await tx.job.update({ where: { id: jobId }, data: { labels: on ? { connect: { id: labelId } } : { disconnect: { id: labelId } } } });
+    await recordActivity(tx, actor, { type: "job_label", jobId, customerId: job.customerId, body: `${on ? "Label added" : "Label removed"}: ${label.name}` });
+  });
+}
+
+// ---------- files ----------
+
+/** Server actions accept up to 4 MB (next.config.ts). */
+export const MAX_JOB_FILE = 4 * 1024 * 1024;
+const FILE_TYPES = /^(image\/(png|jpeg|gif|webp|heic|heif)|application\/pdf)$/;
+
+export async function jobFiles(actor: Actor, jobId: string) {
+  await remodelJob(actor, jobId);
+  return db.jobFile.findMany({ where: { jobId }, orderBy: { createdAt: "desc" } });
+}
+
+export async function addJobFile(actor: Actor, jobId: string, file: { name: string; type: string; bytes: Buffer }) {
+  if (!file.bytes.length) throw new ValidationError("Pick a file");
+  if (file.bytes.length > MAX_JOB_FILE) throw new ValidationError("Files can be up to 4 MB");
+  if (!FILE_TYPES.test(file.type)) throw new ValidationError("Photos and PDFs only");
+  const job = await remodelJob(actor, jobId);
+  const blobPath = `jobs/${job.id}/${randomToken(8)}-${file.name.replace(/[^\w.-]+/g, "_").slice(-80)}`;
+  await getBlobStore().put(blobPath, file.bytes, file.type);
+  await db.$transaction(async (tx) => {
+    await tx.jobFile.create({ data: { jobId, name: file.name.slice(0, 200), blobPath, contentType: file.type, size: file.bytes.length, uploadedByName: nameOf(actor) } });
+    await recordActivity(tx, actor, { type: "job_file", jobId, customerId: job.customerId, body: `File added: ${file.name}` });
+  });
+}
+
+export async function setJobFileOnWorkOrder(actor: Actor, jobId: string, fileId: string, on: boolean) {
+  await remodelJob(actor, jobId);
+  const { count } = await db.jobFile.updateMany({ where: { id: fileId, jobId }, data: { onWorkOrder: on } });
+  if (!count) throw new NotFoundError("File not found");
+}
+
+export async function deleteJobFile(actor: Actor, jobId: string, fileId: string) {
+  const job = await remodelJob(actor, jobId);
+  const f = await db.jobFile.findFirst({ where: { id: fileId, jobId } });
+  if (!f) throw new NotFoundError("File not found");
+  await db.jobFile.delete({ where: { id: fileId } });
+  await getBlobStore().del(f.blobPath);
+  await recordActivity(db, actor, { type: "job_file", jobId, customerId: job.customerId, body: `File removed: ${f.name}` });
+}
+
+export async function jobFile(actor: Actor, jobId: string, fileId: string) {
+  await remodelJob(actor, jobId);
+  const f = await db.jobFile.findFirst({ where: { id: fileId, jobId } });
+  if (!f) throw new NotFoundError("File not found");
+  return { file: f, blob: await getBlobStore().get(f.blobPath) };
+}
+
+
+// ---------- work order ----------
+
+/**
+ * What the crew needs on site: address, contact, the days, the approved scope (the chosen package, the options the
+ * customer took, and accepted change orders), the crew note, the checklist and the photos marked for it. No prices.
+ */
+export async function workOrder(actor: Actor, jobId: string) {
+  const base = await remodelJob(actor, jobId);
+  const job = await db.job.findUniqueOrThrow({
+    where: { id: base.id },
+    include: {
+      company: { select: { name: true, phone: true } },
+      customer: { select: { name: true, phone: true } },
+      property: true,
+      events: { orderBy: [{ startDate: "asc" }, { startTime: "asc" }] },
+      files: { where: { onWorkOrder: true }, orderBy: { createdAt: "asc" } },
+      quotes: { where: { status: "accepted" }, orderBy: { acceptedAt: "asc" }, include: { items: { orderBy: { sortOrder: "asc" } }, packages: true } },
+      changeOrders: { where: { status: "accepted" }, orderBy: { acceptedAt: "asc" }, include: { items: { orderBy: { sortOrder: "asc" } } } },
+    },
+  });
+  const [tasks, crew] = await Promise.all([
+    db.jobTask.findMany({ where: { jobId }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
+    db.worker.findMany({ where: { companyIds: { has: job.companyId } }, select: { id: true, firstName: true, lastName: true } }),
+  ]);
+  const crewName = new Map(crew.map((c) => [c.id, `${c.firstName} ${c.lastName}`.trim()]));
+  const line = (i: { name: string; description: string; qty: number; unit: string }) => ({ name: i.name, description: i.description, qty: i.qty, unit: i.unit });
+  return {
+    job: { id: job.id, number: job.number, title: job.title, notes: job.notes, startDate: job.startDate, endDate: job.endDate },
+    company: job.company,
+    customer: job.customer,
+    property: job.property,
+    days: job.events.map((e) => ({ id: e.id, type: e.type, title: e.title, startDate: e.startDate, endDate: e.endDate, startTime: e.startTime, endTime: e.endTime, notes: e.notes, crew: e.crewIds.map((id) => crewName.get(id) ?? "Former crew") })),
+    scope: job.quotes.map((q) => ({
+      number: q.number,
+      title: q.displayName,
+      crewNote: q.crewNote,
+      packageName: q.packages.find((p) => p.id === q.acceptedPackageId)?.name ?? null,
+      items: q.items.filter((i) => (!i.packageId || i.packageId === q.acceptedPackageId) && (!i.optional || q.acceptedOptionIds.includes(i.id))).map(line),
+    })),
+    changes: job.changeOrders.map((c) => ({ number: c.number, title: c.title, items: c.items.map((i) => ({ ...line(i), credit: i.unitCents < 0 })) })),
+    tasks: tasks.map((t) => ({ id: t.id, title: t.title, done: Boolean(t.doneAt) })),
+    photos: job.files.map((f) => ({ id: f.id, name: f.name, contentType: f.contentType })),
+  };
+}

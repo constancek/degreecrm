@@ -470,12 +470,13 @@ export async function deleteSectionTemplate(actor: Actor, id: string) {
 
 // ---------- files ----------
 
-const MAX_FILE = 15 * 1024 * 1024;
+/** Server actions accept up to 4 MB (next.config.ts). */
+const MAX_FILE = 4 * 1024 * 1024;
 const FILE_TYPES = /^(image\/(png|jpeg|gif|webp|heic|heif)|application\/pdf)$/;
 
 export async function addQuoteFile(actor: Actor, quoteId: string, file: { name: string; type: string; bytes: Buffer }) {
   if (!file.bytes.length) throw new ValidationError("Pick a file");
-  if (file.bytes.length > MAX_FILE) throw new ValidationError("Files can be up to 15 MB");
+  if (file.bytes.length > MAX_FILE) throw new ValidationError("Files can be up to 4 MB");
   if (!FILE_TYPES.test(file.type)) throw new ValidationError("Photos and PDFs only");
   const q = await load(actor, quoteId);
   const blobPath = `quotes/${q.id}/${randomToken(8)}-${file.name.replace(/[^\w.-]+/g, "_").slice(-80)}`;

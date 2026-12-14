@@ -453,7 +453,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
           <div className="space-y-4">
             <FormDialog button="Add file" className="btn-primary" title="Add a photo or PDF" action={A.quoteFileAction.bind(null, id)}>
               <input type="file" name="file" accept="image/*,application/pdf" className="block text-sm" required />
-              <p className="text-xs text-gray-500">Up to 15 MB. Shared files show on the customer&apos;s proposal.</p>
+              <p className="text-xs text-gray-500">Up to 4 MB. Shared files show on the customer&apos;s proposal.</p>
             </FormDialog>
             {q.files.length === 0 ? (
               <p className="rounded-md bg-gray-50 p-3 text-sm text-gray-600">No files yet.</p>

@@ -17,6 +17,9 @@ import { quotesForJob } from "@/lib/services/quotes";
 import { changeOrdersForJob } from "@/lib/services/change-orders";
 import { JOB_EVENT_LABEL, jobEvents, scheduleCrew, scheduleUsers } from "@/lib/services/job-schedule";
 import { FormDialog } from "@/components/ui/form-dialog";
+import { labelClass } from "@/lib/job-label-colors";
+import { jobFiles, listJobLabels } from "@/lib/services/job-extras";
+import { deleteJobFileAction, jobFileAction, jobFileWorkOrderAction, setJobLabelAction } from "../../job-extras-actions";
 import { EventFields } from "../../schedule/event-fields";
 import { deleteJobEventAction, saveJobEventAction } from "../../schedule-actions";
 import { newJobQuoteAction } from "../../quote-actions";
@@ -65,8 +68,8 @@ function remodelSteps(job: { id: string; status: string; totalCents: number }, l
 }
 
 /** Bulldog: a remodel job with its materials and money. */
-export type JobTab = "proposals" | "schedule" | "invoices" | "pos" | "checklist" | "crew" | "costs" | "notes";
-const JOB_TABS: JobTab[] = ["proposals", "schedule", "invoices", "pos", "checklist", "crew", "costs", "notes"];
+export type JobTab = "proposals" | "schedule" | "files" | "invoices" | "pos" | "checklist" | "crew" | "costs" | "notes";
+const JOB_TABS: JobTab[] = ["proposals", "schedule", "files", "invoices", "pos", "checklist", "crew", "costs", "notes"];
 export const jobTab = (v: unknown): JobTab => (JOB_TABS.includes(v as JobTab) ? (v as JobTab) : "invoices");
 
 export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: string; tab: JobTab }) {
@@ -91,6 +94,9 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
     scheduleCrew(user, job.companyId),
     scheduleUsers(user, job.companyId),
   ]);
+  const [allLabels, onJob, files] = await Promise.all([listJobLabels(user, job.companyId), db.jobLabel.findMany({ where: { jobs: { some: { id } } }, select: { id: true } }), jobFiles(user, id)]);
+  const hasLabel = new Set(onJob.map((l) => l.id));
+  const labels = allLabels.filter((l) => hasLabel.has(l.id));
   const today = easternYmd(new Date());
   const { committedCents, paidCents, unpaidCents, openItems } = summarizePos(pos);
   const over = job.materialsBudgetCents > 0 && committedCents > job.materialsBudgetCents;
@@ -104,6 +110,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
   const TABS: [JobTab, string, string][] = [
     ["proposals", `Proposals (${quotes.length + changeOrders.length})`, "bg-amber-50"],
     ["schedule", `Schedule (${events.length})`, "bg-indigo-50"],
+    ["files", `Attachments (${files.length})`, "bg-stone-100"],
     ["invoices", `Invoices / Payments (${invoices.length})`, "bg-orange-50"],
     ["pos", `Purchase orders (${pos.length})`, "bg-emerald-50"],
     ["checklist", `Checklist (${tasksDone}/${tasks.length})`, "bg-sky-50"],
@@ -139,7 +146,37 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
               <span className="text-gray-500">({DEAL_STAGE_LABEL[deal.stage]})</span>
             </p>
           )}
+          <div aria-label="Labels" role="group" className="mt-2 flex flex-wrap items-center gap-1.5">
+            {labels.map((l) => (
+              <span key={l.id} className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${labelClass(l.color)}`}>
+                {l.name}
+              </span>
+            ))}
+            <details className="relative">
+              <summary className="cursor-pointer list-none rounded-full border border-dashed border-gray-300 px-2.5 py-0.5 text-xs text-gray-600 hover:bg-gray-50">{labels.length ? "Labels" : "+ Add label"}</summary>
+              <div className="absolute z-20 mt-1 w-60 space-y-1 rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
+                {allLabels.length === 0 ? (
+                  <p className="p-1 text-xs text-gray-600">
+                    No labels yet.{" "}
+                    <Link href="/settings?section=labels" className="text-brand underline">
+                      Set them up in Settings
+                    </Link>
+                  </p>
+                ) : (
+                  allLabels.map((l) => (
+                    <ActionButton key={l.id} className="flex w-full items-center justify-between gap-2 rounded px-1.5 py-1 text-left text-xs hover:bg-gray-50" label={`${hasLabel.has(l.id) ? "Remove" : "Add"} label ${l.name}`} action={setJobLabelAction.bind(null, job.id, l.id, !hasLabel.has(l.id))}>
+                      <span className={`rounded-full px-2 py-0.5 font-semibold ring-1 ${labelClass(l.color)}`}>{l.name}</span>
+                      <span aria-hidden className="text-gray-700">{hasLabel.has(l.id) ? "✓" : ""}</span>
+                    </ActionButton>
+                  ))
+                )}
+              </div>
+            </details>
+          </div>
           <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={`/jobs/${job.id}/work-order`} className="btn-secondary">
+              Work order
+            </Link>
             <EditJobButton
               jobId={job.id}
               number={job.number ?? job.title}
@@ -339,6 +376,52 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                       <ActionButton className="btn-secondary px-2 py-1 text-xs text-red-700" label={`Remove ${JOB_EVENT_LABEL[e.type]} on ${e.startDate}`} ask="Take this off the schedule?" action={deleteJobEventAction.bind(null, job.id, e.id)}>
                         Remove
                       </ActionButton>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+        {tab === "files" && (
+          <section aria-label="Attachments" className="card space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold">Attachments</h2>
+              <FormDialog button="+ Add photos or PDFs" className="btn-primary" title="Add photos or PDFs" submit="Upload" action={jobFileAction.bind(null, job.id)}>
+                <input type="file" name="file" multiple accept="image/*,application/pdf" aria-label="Files" className="block text-sm" required />
+                <p className="text-xs text-gray-500">Up to 4 MB each. Kept in the office; nothing is sent to the customer.</p>
+              </FormDialog>
+            </div>
+            {files.length === 0 ? (
+              <p className="text-sm text-gray-500">No files yet. Before and after photos, permits, drawings and spec sheets go here.</p>
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {files.map((f) => (
+                  <li key={f.id} className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+                    <a href={`/jobs/${job.id}/files/${f.id}`} target="_blank" rel="noreferrer" className="block bg-gray-50">
+                      {f.contentType.startsWith("image/") ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- private file served by our own route
+                        <img src={`/jobs/${job.id}/files/${f.id}`} alt={f.name} loading="lazy" className="h-40 w-full object-cover" />
+                      ) : (
+                        <span className="flex h-40 items-center justify-center text-sm font-semibold text-gray-500">PDF</span>
+                      )}
+                    </a>
+                    <div className="space-y-1.5 p-2 text-xs">
+                      <p className="truncate font-medium text-gray-900" title={f.name}>
+                        {f.name}
+                      </p>
+                      <p className="text-gray-500">
+                        {formatDateTime(f.createdAt)}
+                        {f.uploadedByName ? ` · ${f.uploadedByName}` : ""}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        <ActionButton className="btn-secondary px-2 py-1 text-xs" label={`${f.onWorkOrder ? "Take off" : "Put on"} the work order: ${f.name}`} action={jobFileWorkOrderAction.bind(null, job.id, f.id, !f.onWorkOrder)}>
+                          {f.onWorkOrder ? "On work order ✓" : "Add to work order"}
+                        </ActionButton>
+                        <ActionButton className="btn-secondary px-2 py-1 text-xs text-red-700" label={`Delete ${f.name}`} ask={`Delete ${f.name}?`} action={deleteJobFileAction.bind(null, job.id, f.id)}>
+                          Delete
+                        </ActionButton>
+                      </div>
                     </div>
                   </li>
                 ))}

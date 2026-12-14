@@ -1,0 +1,109 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { db } from "@/lib/db";
+import { createMemoryBlobStore, setBlobStore } from "@/lib/integrations/blob";
+import { USUAL_LABELS } from "@/lib/job-label-colors";
+import { addJobFile, addUsualLabels, deleteJobFile, deleteJobLabel, jobFile, jobFiles, listJobLabels, saveJobLabel, setJobFileOnWorkOrder, setJobLabel, workOrder } from "@/lib/services/job-extras";
+import { deleteRemodelJob } from "@/lib/services/remodel-jobs";
+import { approveWithoutSignature, createQuote, saveQuoteItem } from "@/lib/services/quotes";
+import { acceptChangeOrderWithoutSignature, createChangeOrder, saveChangeOrderItem } from "@/lib/services/change-orders";
+import { makeUser, resetDb } from "./helpers";
+
+const blobs = createMemoryBlobStore();
+beforeAll(() => setBlobStore(blobs));
+beforeEach(resetDb);
+afterAll(async () => {
+  setBlobStore(null);
+  await db.$disconnect();
+});
+
+const item = (extra: object = {}) => ({ name: "Cabinets", description: "", qty: 1, unit: "ea", unitCents: 1_000_000, taxable: true, optional: false, textOnly: false, packageId: null, ...extra });
+const png = { name: "before.png", type: "image/png", bytes: Buffer.from("png-bytes") };
+
+async function setup() {
+  const owner = await makeUser("owner", "o@x.test");
+  const customer = await db.customer.create({ data: { name: "Sam Sample", phone: "+15135550188" } });
+  const job = await db.job.create({ data: { companyId: "bulldog", number: "BRG-1001", customerId: customer.id, title: "Hall bath", status: "scheduled", totalCents: 0, depositCents: 0 } });
+  return { owner, job, customer };
+}
+
+describe("job labels", () => {
+  it("the owner sets them up; anyone in the company tags jobs", async () => {
+    const { owner, job } = await setup();
+    expect(await addUsualLabels(owner, "bulldog")).toBe(USUAL_LABELS.length);
+    expect(await addUsualLabels(owner, "bulldog")).toBe(0);
+    await saveJobLabel(owner, "bulldog", null, { name: "Waiting on tile", color: "sky" });
+    await expect(saveJobLabel(owner, "bulldog", null, { name: "waiting ON tile", color: "red" })).rejects.toThrow(/already a label/);
+    const labels = await listJobLabels(owner, "bulldog");
+    expect(labels).toHaveLength(USUAL_LABELS.length + 1);
+    const permit = labels.find((l) => l.name === "Permit Pend.")!;
+
+    const office = await makeUser("office", "b@x.test", ["bulldog"]);
+    await expect(saveJobLabel(office, "bulldog", null, { name: "Mine", color: "gray" })).rejects.toThrow(/Only the owner/);
+    await setJobLabel(office, job.id, permit.id, true);
+    await setJobLabel(office, job.id, permit.id, true);
+    expect((await db.job.findUniqueOrThrow({ where: { id: job.id }, include: { labels: true } })).labels.map((l) => l.name)).toEqual(["Permit Pend."]);
+    await setJobLabel(office, job.id, permit.id, false);
+    expect((await db.job.findUniqueOrThrow({ where: { id: job.id }, include: { labels: true } })).labels).toHaveLength(0);
+
+    // Deleting a label takes it off the jobs.
+    await setJobLabel(owner, job.id, permit.id, true);
+    await deleteJobLabel(owner, "bulldog", permit.id);
+    expect((await db.job.findUniqueOrThrow({ where: { id: job.id }, include: { labels: true } })).labels).toHaveLength(0);
+
+    // Other company: no access.
+    const degreeOnly = await makeUser("office", "d@x.test", ["degree"]);
+    await expect(setJobLabel(degreeOnly, job.id, labels[0]!.id, true)).rejects.toThrow(/not found/);
+    await expect(listJobLabels(degreeOnly, "bulldog")).rejects.toThrow();
+  });
+});
+
+describe("job files", () => {
+  it("keeps photos and PDFs on the job; checks type and size; cleans up", async () => {
+    const { owner, job } = await setup();
+    await expect(addJobFile(owner, job.id, { ...png, type: "text/html" })).rejects.toThrow(/Photos and PDFs/);
+    await expect(addJobFile(owner, job.id, { ...png, bytes: Buffer.alloc(4 * 1024 * 1024 + 1) })).rejects.toThrow(/4 MB/);
+    await addJobFile(owner, job.id, png);
+    await addJobFile(owner, job.id, { name: "permit.pdf", type: "application/pdf", bytes: Buffer.from("%PDF") });
+    const files = await jobFiles(owner, job.id);
+    expect(files.map((f) => f.name).sort()).toEqual(["before.png", "permit.pdf"]);
+    const photo = files.find((f) => f.name === "before.png")!;
+    expect((await jobFile(owner, job.id, photo.id)).blob?.body.toString()).toBe("png-bytes");
+
+    await setJobFileOnWorkOrder(owner, job.id, photo.id, true);
+    expect((await workOrder(owner, job.id)).photos.map((p) => p.name)).toEqual(["before.png"]);
+
+    const pdf = files.find((f) => f.name === "permit.pdf")!;
+    await deleteJobFile(owner, job.id, pdf.id);
+    expect(blobs.files.has(pdf.blobPath)).toBe(false);
+
+    // Deleting the job removes the stored files too.
+    await deleteRemodelJob(owner, job.id);
+    expect(blobs.files.has(photo.blobPath)).toBe(false);
+  });
+});
+
+describe("work order", () => {
+  it("lists the approved scope (chosen options, accepted change orders) with no prices", async () => {
+    const owner = await makeUser("owner", "o@x.test");
+    const customer = await db.customer.create({ data: { name: "Jay Sample" } });
+    const q = await createQuote(owner, "bulldog", { customerId: customer.id, title: "Kitchen" });
+    await db.quote.update({ where: { id: q.id }, data: { crewNote: "Dog in the yard" } });
+    await saveQuoteItem(owner, q.id, null, item({ description: "Shaker, white" }));
+    await saveQuoteItem(owner, q.id, null, item({ name: "Spice rack", unitCents: 30_000, optional: true }));
+    await saveQuoteItem(owner, q.id, null, item({ name: "Wine rack", unitCents: 50_000, optional: true }));
+    const wine = (await db.quoteItem.findFirstOrThrow({ where: { quoteId: q.id, name: "Wine rack" } })).id;
+    await approveWithoutSignature(owner, q.id, { signerName: "Jay Sample", optionIds: [wine] });
+    const co = await createChangeOrder(owner, q.id, { title: "Extras" });
+    await saveChangeOrderItem(owner, co.id, null, { name: "Pantry", description: "", qty: 1, unit: "ea", unitCents: 40_000, taxable: true });
+    await saveChangeOrderItem(owner, co.id, null, { name: "Skip trim", description: "", qty: 1, unit: "ea", unitCents: -5_000, taxable: true });
+    await acceptChangeOrderWithoutSignature(owner, co.id, { signerName: "Jay Sample" });
+
+    const jobId = (await db.quote.findUniqueOrThrow({ where: { id: q.id } })).jobId!;
+    const wo = await workOrder(owner, jobId);
+    expect(wo.scope).toHaveLength(1);
+    expect(wo.scope[0]!.items.map((i) => i.name)).toEqual(["Cabinets", "Wine rack"]);
+    expect(wo.scope[0]!.crewNote).toBe("Dog in the yard");
+    expect(wo.changes[0]!.items.map((i) => [i.name, i.credit])).toEqual([["Pantry", false], ["Skip trim", true]]);
+    expect(JSON.stringify(wo)).not.toMatch(/unitCents|totalCents|1000000/);
+  });
+});

@@ -162,6 +162,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - services/job-schedule.ts (Bulldog only): the Job Schedule (/schedule, Month / 3 Days) and each job's Schedule tab. A `JobEvent`
   is a plan for the office (crew days, inspections, deliveries, meetings); it never texts anyone. Saving one widens the job's
   start/end dates to cover it, never shrinks them. Degree keeps using /calendar.
+- services/job-extras.ts (Bulldog only): job labels (owner sets them in Settings -> Job labels; anyone in the company tags jobs;
+  shown on the job, pipeline cards and list), job attachments (photos/PDFs up to 4 MB, private, office only), and the crew work
+  order (/jobs/[id]/work-order, printable): days, approved scope (chosen package + taken options + accepted change orders), crew
+  note, checklist, photos marked for it. Never shows prices. Nothing is sent.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

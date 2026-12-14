@@ -4,6 +4,7 @@
 import { leadSourceOf } from "@/lib/customer-source";
 import { z } from "zod";
 import { db, type Tx } from "@/lib/db";
+import { getBlobStore } from "@/lib/integrations/blob";
 import { invoiceSums } from "@/lib/invoice-labels";
 import { JOB_STATUS_LABEL, OPEN_ITEM_STATUSES, REMODEL_STATUSES, type RemodelStatus } from "@/lib/job-labels";
 import { normalizeEmail, normalizePhone } from "@/lib/phone";
@@ -149,10 +150,12 @@ export async function deleteRemodelJob(actor: Actor, id: string) {
   if (!isOwner(actor)) throw new ForbiddenError("Only the owner can delete a job");
   if (await db.workEntry.count({ where: { jobId: id } })) throw new ValidationError("This job has crew work logged, which pay records depend on. Set it to Cancelled instead.");
   if (await db.invoice.count({ where: { jobId: id, sentAt: { not: null } } })) throw new ValidationError("This job has invoices the customer was sent. Set it to Cancelled instead.");
+  const files = await db.jobFile.findMany({ where: { jobId: id }, select: { blobPath: true } });
   await db.$transaction(async (tx) => {
     await tx.job.delete({ where: { id } });
     await recordActivity(tx, actor, { type: "job_deleted", customerId: job.customer.id, body: `Job ${job.number} ${job.title} deleted` });
   });
+  for (const f of files) await getBlobStore().del(f.blobPath).catch(() => undefined);
 }
 
 export async function listRemodelJobs(actor: Actor, opts: { companyId: string; filter?: "open" | "all" | RemodelStatus; q?: string }) {
@@ -167,7 +170,7 @@ export async function listRemodelJobs(actor: Actor, opts: { companyId: string; f
       ...(filter === "open" ? { status: { notIn: ["completed", "cancelled"] } } : filter === "all" ? {} : { status: filter }),
       ...(q ? { OR: [{ title: has(q) }, { number: has(q) }, { customer: { name: has(q) } }, { property: { street: has(q) } }] } : {}),
     },
-    include: { ...include, purchaseOrders: { include: { items: true } } },
+    include: { ...include, purchaseOrders: { include: { items: true } }, labels: { select: { id: true, name: true, color: true }, orderBy: { sortOrder: "asc" } } },
     orderBy: { createdAt: "desc" },
     take: 500,
   });
@@ -197,6 +200,7 @@ export async function remodelBoard(actor: Actor, companyId: string, today: strin
       property: { select: { street: true, city: true } },
       invoices: { orderBy: { createdAt: "desc" }, include: { items: { select: { qty: true, unitCents: true } }, payments: { select: { amountCents: true } } } },
       purchaseOrders: { where: { status: { not: "cancelled" } }, include: { items: { select: { status: true } } } },
+      labels: { select: { id: true, name: true, color: true }, orderBy: { sortOrder: "asc" } },
     },
     orderBy: [{ startDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
     take: 500,
@@ -210,6 +214,7 @@ export async function remodelBoard(actor: Actor, companyId: string, today: strin
       number: j.number,
       title: j.title,
       status: j.status,
+      labels: j.labels,
       customer: j.customer && { id: j.customer.id, name: j.customer.name },
       source: leadSourceOf(j.customer?.notes),
       /** The newest invoice that went out, for the card's link. */
