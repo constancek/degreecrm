@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { iconsFor } from "@/lib/app-icons";
 import Link from "next/link";
 import { changeOrderByToken, clientChangeOrder, markChangeOrderViewed } from "@/lib/services/change-orders";
 import { CustomerChangeOrder } from "./co-client";
 
-export const metadata: Metadata = { title: "Change order", referrer: "no-referrer" };
+// Bulldog customers: Bulldog's tab icon and name, not Degree's.
+export const metadata: Metadata = { title: { absolute: "Change order | Bulldog Remodel Group" }, referrer: "no-referrer", icons: iconsFor("remodel") };
 
 /** A customer's change order, by private link. Shows nothing for pending (unsent) ones or unknown links. */
 export default async function CustomerChangeOrderPage({ params }: PageProps<"/co/[token]">) {

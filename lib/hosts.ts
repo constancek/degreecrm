@@ -46,6 +46,8 @@ export function isClientPath(pathname: string): boolean {
     pathname === "/privacy" ||
     pathname === "/terms-of-service" ||
     pathname.startsWith("/brand/") ||
+    // Tab icons.
+    pathname.startsWith("/icons/") ||
     // Test-only stand-ins (404 unless MOCK_INTEGRATIONS=1).
     pathname.startsWith("/api/dev/") ||
     pathname === "/robots.txt" ||

@@ -12,6 +12,8 @@ import {
 } from "@/components/shell/app-shell";
 import { COLLAPSED_COOKIE } from "@/components/shell/menu-cookie";
 import { CompanySwitcher } from "./company-switcher";
+import type { Metadata } from "next";
+import { iconsFor } from "@/lib/app-icons";
 
 // Techs: their day and their calendar, nothing else to wander into.
 const TECH_NAV: NavGroup[] = [
@@ -120,6 +122,14 @@ const CREATE: Record<"service" | "remodel", CreateItem[]> = {
     { href: "/crew/new", label: "Crew member", icon: "users" },
   ],
 };
+
+/** The tab shows which company is picked: its icon and its name after the page title. */
+export async function generateMetadata(): Promise<Metadata> {
+  const user = await requireUser();
+  if (user.role === "tech") return {};
+  const { current } = await companyScope();
+  return { title: { default: current.name, template: `%s | ${current.name}` }, icons: iconsFor(current.kind === "remodel" ? "remodel" : "service") };
+}
 
 export default async function CrmLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();

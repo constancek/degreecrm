@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { iconsFor } from "@/lib/app-icons";
 import Link from "next/link";
 import { CHANGE_ORDER_STATUS_LABEL, QUOTE_STATUS_LABEL } from "@/lib/quote-math";
 import { INVOICE_STATE_LABEL } from "@/lib/invoice-labels";
@@ -8,7 +9,8 @@ import { formatPhone } from "@/lib/phone";
 import { easternYmd } from "@/lib/services/dispatch";
 import { portalByToken } from "@/lib/services/portal";
 
-export const metadata: Metadata = { title: "Your project", referrer: "no-referrer" };
+// Bulldog customers: Bulldog's tab icon and name, not Degree's.
+export const metadata: Metadata = { title: { absolute: "Your project | Bulldog Remodel Group" }, referrer: "no-referrer", icons: iconsFor("remodel") };
 
 const money = (c: number) => formatCents(c, { cents: true });
 

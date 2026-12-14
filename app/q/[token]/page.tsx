@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { iconsFor } from "@/lib/app-icons";
 import Link from "next/link";
 import { CHANGE_ORDER_STATUS_LABEL } from "@/lib/quote-math";
 import { formatCents } from "@/lib/money";
@@ -6,7 +7,8 @@ import { customerChangeOrders } from "@/lib/services/change-orders";
 import { clientQuote, markQuoteViewed, quoteByToken } from "@/lib/services/quotes";
 import { CustomerQuote } from "./quote-client";
 
-export const metadata: Metadata = { title: "Proposal", referrer: "no-referrer" };
+// Bulldog customers: Bulldog's tab icon and name, not Degree's.
+export const metadata: Metadata = { title: { absolute: "Proposal | Bulldog Remodel Group" }, referrer: "no-referrer", icons: iconsFor("remodel") };
 
 /** A customer's proposal, by private link. Shows nothing for drafts or unknown links. */
 export default async function CustomerQuotePage({ params }: PageProps<"/q/[token]">) {

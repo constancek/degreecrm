@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { iconsFor } from "@/lib/app-icons";
 import { InvoicePaper } from "@/components/invoices/invoice-paper";
 import { invoiceByToken, markInvoiceViewed } from "@/lib/services/invoices";
 
-export const metadata: Metadata = { title: "Invoice", referrer: "no-referrer" };
+// Bulldog customers: Bulldog's tab icon and name, not Degree's.
+export const metadata: Metadata = { title: { absolute: "Invoice | Bulldog Remodel Group" }, referrer: "no-referrer", icons: iconsFor("remodel") };
 
 /** A customer's invoice, by private link. Shows nothing for drafts or unknown links. */
 export default async function CustomerInvoicePage({ params }: PageProps<"/i/[token]">) {
