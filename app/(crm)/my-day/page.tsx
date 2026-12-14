@@ -11,6 +11,8 @@ import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { clock } from "@/lib/booking";
 import { stepInput, visitWhen } from "@/lib/visit-view";
 import { getCompany } from "@/lib/services/company";
+import { ClockBar } from "@/components/ops/clock-bar";
+import { currentEntry, timesheet } from "@/lib/services/time-clock";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -29,6 +31,8 @@ export default async function TodayPage({ searchParams }: PageProps<"/my-day">) 
   const today = easternYmd(new Date());
   const ymd = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : today;
   const from = easternMidnight(ymd);
+  const now = new Date();
+  const [clockOpen, mine] = ymd === today ? await Promise.all([currentEntry(user), timesheet(user, { week: today, userId: user.id }, now)]) : [null, null];
   const [visits, company] = await Promise.all([
     listVisits(user, {
       from,
@@ -61,6 +65,16 @@ export default async function TodayPage({ searchParams }: PageProps<"/my-day">) 
           <ChevronRight className="size-5" />
         </Link>
       </header>
+      {mine && (
+        <div className="mt-3">
+          <ClockBar openSince={clockOpen?.start ?? null} todayMinutes={mine.people[0]?.days[today] ?? 0} now={now} />
+          <p className="mt-1 text-right text-xs">
+            <Link href="/timesheets" className="text-brand">
+              My hours
+            </Link>
+          </p>
+        </div>
+      )}
 
       {visits.length === 0 && (
         <div className="mt-8 text-center text-sm text-gray-600">

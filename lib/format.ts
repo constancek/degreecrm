@@ -35,3 +35,10 @@ export function formatYmd(ymd: string | null | undefined, now = new Date()): str
   const d = new Date(`${ymd}T12:00:00Z`);
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", ...(d.getUTCFullYear() !== now.getUTCFullYear() ? { year: "numeric" } : {}) }).format(d);
 }
+
+/** Time on the clock: "7 h 30 min", "45 min". */
+export function hoursLabel(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
+}

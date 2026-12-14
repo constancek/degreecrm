@@ -154,6 +154,7 @@ model User {
   messagesSent  Message[]
   jobEvents     JobEvent[]     @relation("JobEventUser")
   tasks         Task[]         @relation("TaskAssignee")
+  timeEntries   TimeEntry[]
 }
 
 model Customer {
@@ -2026,4 +2027,21 @@ model CalendarEvent {
   updatedAt     DateTime @updatedAt
 
   @@index([start])
+}
+
+/// Time clock: one row per stretch on the clock. `end` is null while clocked in. Hours count on the Eastern day they start.
+model TimeEntry {
+  id           String    @id @default(cuid())
+  userId       String
+  start        DateTime
+  end          DateTime?
+  note         String    @default("")
+  /// Who last changed it by hand (owner corrections); empty when it came from the clock.
+  editedByName String    @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, start])
 }
