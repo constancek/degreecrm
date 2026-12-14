@@ -71,3 +71,13 @@ export async function setDealLabelAction(dealId: string, labelId: string, on: bo
   const user = await requireOffice();
   return run([`/sales/${dealId}`, "/sales"], () => X.setDealLabel(user, dealId, labelId, on));
 }
+
+export async function startCrewLinkAction(jobId: string) {
+  const user = await requireOffice();
+  return run([`/jobs/${jobId}/work-order`], () => X.startCrewLink(user, jobId), "Crew link on");
+}
+
+export async function stopCrewLinkAction(jobId: string) {
+  const user = await requireOffice();
+  return run([`/jobs/${jobId}/work-order`], () => X.stopCrewLink(user, jobId), "Crew link off");
+}

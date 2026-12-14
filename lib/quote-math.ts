@@ -4,16 +4,39 @@
 import { lineTotalCents } from "./money";
 
 export type QuoteMathItem = { id: string; packageId: string | null; qty: number; unitCents: number; taxable: boolean; optional: boolean; textOnly: boolean };
+/** A payment after the deposit: a percent of the total, or a fixed amount (cents set, percentBps 0). */
+export type QuoteMilestoneMath = { label: string; percentBps: number; cents?: number | null };
+
+/** Line measurements, as in DripJobs (shown in the builder and printed with the line). */
+export const MEASUREMENTS = { length: "Length", width: "Width", height: "Height", rise: "Rise", run: "Run" } as const;
+export type Measurements = Partial<Record<keyof typeof MEASUREMENTS, number>>;
+export function measurementsOf(raw: unknown): Measurements {
+  const out: Measurements = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const k of Object.keys(MEASUREMENTS) as (keyof typeof MEASUREMENTS)[]) {
+    const v = (raw as Record<string, unknown>)[k];
+    if (typeof v === "number" && Number.isFinite(v) && v > 0) out[k] = v;
+  }
+  return out;
+}
+export const measurementsText = (m: Measurements) =>
+  (Object.keys(MEASUREMENTS) as (keyof typeof MEASUREMENTS)[])
+    .filter((k) => m[k])
+    .map((k) => `${MEASUREMENTS[k]} ${m[k]}`)
+    .join(" · ");
+export const ITEM_KINDS = { service: "Service", product: "Product" } as const;
 export type QuoteMathPackage = { id: string; priceCents: number | null; taxManual: boolean };
 export type QuoteMathInput = {
   taxRateBps: number;
   depositBps: number;
+  /// A fixed deposit (cents); wins over depositBps when set.
+  depositCents?: number | null;
   discountCents: number;
   /// Percent off the subtotal (basis points); wins over discountCents when above 0.
   discountBps?: number;
   items: QuoteMathItem[];
   packages: QuoteMathPackage[];
-  milestones: { label: string; percentBps: number }[];
+  milestones: QuoteMilestoneMath[];
 };
 export type QuoteChoice = { packageId?: string | null; optionIds?: string[] };
 
@@ -74,15 +97,19 @@ export function quoteTotals(q: QuoteMathInput, choice: QuoteChoice = {}) {
   const taxBase = subtotal > 0 ? (Math.max(taxable, 0) * (subtotal - discount)) / subtotal : 0;
   const tax = Math.round((taxBase * q.taxRateBps) / 10_000);
   const total = subtotal - discount + tax;
-  const deposit = Math.round((total * q.depositBps) / 10_000);
+  // A fixed deposit or payment never asks for more than what is left.
+  const fixed = q.depositCents !== null && q.depositCents !== undefined;
+  const deposit = fixed ? Math.min(Math.max(q.depositCents!, 0), Math.max(total, 0)) : Math.round((total * q.depositBps) / 10_000);
+  const share = (c: number) => (total > 0 ? Math.round((c * 10_000) / total) : 0);
   let left = total - deposit;
-  const schedule: { label: string; percentBps: number; cents: number }[] = [{ label: "Deposit", percentBps: q.depositBps, cents: deposit }];
+  const schedule: { label: string; percentBps: number; cents: number }[] = [{ label: "Deposit", percentBps: fixed ? share(deposit) : q.depositBps, cents: deposit }];
   for (const m of q.milestones) {
-    const cents = Math.min(Math.round((total * m.percentBps) / 10_000), left);
+    const isFixed = m.cents !== null && m.cents !== undefined;
+    const cents = Math.max(0, Math.min(isFixed ? m.cents! : Math.round((total * m.percentBps) / 10_000), left));
     left -= cents;
-    schedule.push({ label: m.label, percentBps: m.percentBps, cents });
+    schedule.push({ label: m.label, percentBps: isFixed ? share(cents) : m.percentBps, cents });
   }
-  schedule.push({ label: "Remaining balance", percentBps: Math.max(0, 10_000 - q.depositBps - q.milestones.reduce((s, m) => s + m.percentBps, 0)), cents: left });
+  schedule.push({ label: "Remaining balance", percentBps: Math.max(0, 10_000 - schedule.reduce((s, x) => s + x.percentBps, 0)), cents: left });
   return { packageId: pkgId, subtotalCents: subtotal, optionsCents, discountCents: discount, taxCents: tax, totalCents: total, depositCents: deposit, balanceCents: total - deposit, schedule, optionIds: [...chosen].filter((id) => optionalItems(q.items, pkgId).some((i) => i.id === id)) };
 }
 export type QuoteTotals = ReturnType<typeof quoteTotals>;
@@ -102,14 +129,15 @@ export type ClientQuote = {
   address: string;
   taxRateBps: number;
   depositBps: number;
+  depositCents: number | null;
   discountCents: number;
   discountBps: number;
   discountLabel: string;
   flags: { showSchedule: boolean; showSchedulePct: boolean; quantityOnly: boolean; hideTotal: boolean; hideTopDeposit: boolean; hideBottomDeposit: boolean; allowReject: boolean; allowChanges: boolean; countersign: boolean };
   packages: { id: string; name: string; description: string; priceCents: number | null; taxManual: boolean; hideNotIncluded: boolean }[];
-  items: (QuoteMathItem & { name: string; description: string; unit: string })[];
+  items: (QuoteMathItem & { name: string; description: string; unit: string; kind: string; measurements: Measurements })[];
   sections: { id: string; title: string; body: string }[];
-  milestones: { label: string; percentBps: number }[];
+  milestones: QuoteMilestoneMath[];
   clientNote: string;
   terms: string;
   files: { id: string; name: string; contentType: string }[];

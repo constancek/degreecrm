@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { createMemoryBlobStore, setBlobStore } from "@/lib/integrations/blob";
 import { USUAL_LABELS } from "@/lib/job-label-colors";
-import { addJobFile, addUsualLabels, deleteJobFile, deleteJobLabel, jobFile, jobFiles, listJobLabels, saveJobLabel, setDealLabel, setJobFileOnWorkOrder, setJobLabel, workOrder } from "@/lib/services/job-extras";
+import { addJobFile, addUsualLabels, deleteJobFile, deleteJobLabel, jobFile, jobFiles, listJobLabels, saveJobLabel, setDealLabel, setJobFileOnWorkOrder, setJobLabel, startCrewLink, stopCrewLink, workOrder, workOrderByToken, workOrderFileByToken } from "@/lib/services/job-extras";
 import { deleteRemodelJob } from "@/lib/services/remodel-jobs";
 import { approveWithoutSignature, createQuote, saveQuoteItem } from "@/lib/services/quotes";
 import { acceptChangeOrderWithoutSignature, createChangeOrder, saveChangeOrderItem } from "@/lib/services/change-orders";
@@ -122,5 +122,43 @@ describe("work order", () => {
     expect(wo.scope[0]!.crewNote).toBe("Dog in the yard");
     expect(wo.changes[0]!.items.map((i) => [i.name, i.credit])).toEqual([["Pantry", false], ["Skip trim", true]]);
     expect(JSON.stringify(wo)).not.toMatch(/unitCents|totalCents|1000000/);
+  });
+});
+
+describe("crew work order link", () => {
+  it("shows the work order without the customer's contact details or office notes; turns off", async () => {
+    const { owner, job } = await setup();
+    await db.job.update({ where: { id: job.id }, data: { notes: "Gate code 4411, customer is difficult" } });
+    await addJobFile(owner, job.id, png);
+    await addJobFile(owner, job.id, { name: "secret.png", type: "image/png", bytes: Buffer.from("x") });
+    const files = await jobFiles(owner, job.id);
+    const marked = files.find((f) => f.name === "before.png")!;
+    const unmarked = files.find((f) => f.name === "secret.png")!;
+    await setJobFileOnWorkOrder(owner, job.id, marked.id, true);
+
+    expect(await workOrderByToken("nope-nope-nope-nope-nope")).toBeNull();
+    const token = await startCrewLink(owner, job.id);
+    expect(await startCrewLink(owner, job.id)).toBe(token); // same link while it's on
+    expect((await workOrder(owner, job.id)).crewToken).toBe(token);
+
+    const wo = (await workOrderByToken(token))!;
+    expect(wo.job.title).toBe("Hall bath");
+    expect(wo.customer).toBeNull();
+    const text = JSON.stringify(wo);
+    expect(text).not.toMatch(/Sam Sample|5135550188|Gate code/);
+    expect(wo.photos.map((p) => p.name)).toEqual(["before.png"]);
+    expect((await workOrderFileByToken(token, marked.id))?.blob?.body.toString()).toBe("png-bytes");
+    expect(await workOrderFileByToken(token, unmarked.id)).toBeNull();
+
+    await stopCrewLink(owner, job.id);
+    expect(await workOrderByToken(token)).toBeNull();
+    expect(await workOrderFileByToken(token, marked.id)).toBeNull();
+    expect(await startCrewLink(owner, job.id)).not.toBe(token); // a new link, the old one stays dead
+  });
+
+  it("only people in the company can turn it on", async () => {
+    const { job } = await setup();
+    const tech = await makeUser("tech", "t@x.test");
+    await expect(startCrewLink(tech, job.id)).rejects.toThrow(/not found/i);
   });
 });

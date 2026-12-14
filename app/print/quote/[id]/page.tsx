@@ -6,7 +6,7 @@ import { formatYmd } from "@/lib/format";
 import { formatCents } from "@/lib/money";
 import { verifyDocPrint } from "@/lib/pdf";
 import { formatPhone } from "@/lib/phone";
-import { formatPct, includedItems, itemCents, optionalItems, quoteTotals } from "@/lib/quote-math";
+import { formatPct, includedItems, itemCents, measurementsText, optionalItems, quoteTotals, type Measurements } from "@/lib/quote-math";
 import { docCompany, docLinks, docLook } from "@/lib/server/doc-company";
 import { SYSTEM } from "@/lib/services/actor";
 import { changeOrdersForPrint } from "@/lib/services/change-orders";
@@ -20,7 +20,7 @@ const longDay = (d: Date | string) => new Date(d).toLocaleDateString("en-US", { 
 const qtyText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 const imgSrc = (f: { body: Buffer; contentType: string }) => `data:${f.contentType};base64,${f.body.toString("base64")}`;
 
-type Row = { id: string; name: string; description: string; qty: number; unit: string; unitCents: number; taxable: boolean; textOnly?: boolean; optional?: boolean };
+type Row = { id: string; name: string; description: string; qty: number; unit: string; unitCents: number; taxable: boolean; textOnly?: boolean; optional?: boolean; measurements?: Measurements };
 
 /** One table of lines; which columns show comes from Settings -> PDF options (and "quantity only" hides money). */
 function LineTable({ rows, cols, priced, rateBps, first = "Product/Service", optionIds, optional = false }: { rows: Row[]; cols: DocColumns; priced: boolean; rateBps: number; first?: string; optionIds?: string[]; optional?: boolean }) {
@@ -58,6 +58,7 @@ function LineTable({ rows, cols, priced, rateBps, first = "Product/Service", opt
             <tr key={i.id}>
               <td>
                 <div className="item">{isOpt ? `Option - ${i.name}` : i.name}</div>
+                {i.measurements && measurementsText(i.measurements) && <div className="small muted">{measurementsText(i.measurements)}</div>}
                 {cols.note && <Md>{i.description}</Md>}
               </td>
               {show.qty && (
@@ -113,7 +114,7 @@ export default async function PrintQuote({ params, searchParams }: PageProps<"/p
   const links = style.quote.links ? docLinks({ website: row.company.website, socials: socialsOf(row.company.socials) }) : [];
   const cols = style.quote.columns;
   const priced = !q.flags.quantityOnly;
-  const p = row.job.property;
+  const p = row.site;
   const site = p ? [[p.street, p.unit].filter(Boolean).join(" "), [p.city, p.state].filter(Boolean).join(", ") + (p.zip ? ` ${p.zip}` : "")].filter((x) => x.trim()).join("\n") : q.address;
   const sig = q.accepted?.hasImage ? await quoteSignatureImage(SYSTEM("pdf"), id).catch(() => null) : null;
   const changeOrders = q.accepted ? await changeOrdersForPrint(id) : [];
@@ -329,7 +330,8 @@ export default async function PrintQuote({ params, searchParams }: PageProps<"/p
           {t.depositCents > 0 && !q.flags.hideBottomDeposit && (
             <div className="pkg-sum tnum">
               <strong>
-                Deposit Required {usd(t.depositCents)} ({formatPct(q.depositBps)})
+                Deposit Required {usd(t.depositCents)}
+                {q.depositCents === null ? ` (${formatPct(q.depositBps)})` : ""}
               </strong>
             </div>
           )}

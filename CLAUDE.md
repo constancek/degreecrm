@@ -174,7 +174,8 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - services/job-extras.ts (Bulldog only): card labels on jobs and deals (owner sets them in Settings -> Card labels; anyone in the company tags jobs;
   shown on the job, pipeline cards and list), job attachments (photos/PDFs up to 4 MB, private, office only), and the crew work
   order (/jobs/[id]/work-order, printable): days, approved scope (chosen package + taken options + accepted change orders), crew
-  note, checklist, photos marked for it. Never shows prices. Nothing is sent.
+  note, checklist, photos marked for it. Never shows prices. Nothing is sent. Crew link: `Job.workOrderToken` (`startCrewLink` / `stopCrewLink`), public
+  go.<host>/wo/<token> via `workOrderByToken` (no customer name/phone, no job notes); photos at /wo/<token>/files/<id>.
 - Degree leads use the same `JobLabel` rows (Degree company's labels; Settings -> Card labels shows both companies). `setLeadLabel`
   (job-extras.ts, runsService only); chips on the lead page and Degree pipeline cards (`leadSummaryInclude.labels`).
 - services/tasks.ts (Bulldog menu; works per company): office to-dos (`Task`) with optional due day and person (nobody = anyone),
@@ -215,6 +216,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   `CompanyDocument` rows, opened at /q/<token>/documents/<id> or /company-documents/<id>). The customer page gets them via
   `proposalBrand`. Print pages: /print/quote (DripJobs layout, includes sent/accepted change orders) and /print/change-order.
   Countersign: `Quote.countersign` + `countersignUserId`; `countersignQuote` after approval. Seed and test reset clear these.
+- Builder (2026-12-14): `Quote.depositCents` (fixed deposit, wins over `depositBps`), `QuoteMilestone.cents` (fixed payment),
+  `QuoteItem.kind` + `measurements`, `CatalogItem.kind`, `addCatalogItems` (Add Multiple), `Quote.propertyId` (`setQuoteAddress`;
+  null = the job's address; the view's `site`). Only percent items count toward 100%.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

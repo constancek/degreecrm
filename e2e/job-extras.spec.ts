@@ -5,7 +5,8 @@ const shots = process.env.SHOTS;
 // A 1x1 PNG.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
-test("Bulldog job labels, attachments and the crew work order", async ({ page }) => {
+test("Bulldog job labels, attachments and the crew work order", async ({ page, browser }) => {
+  test.setTimeout(120_000);
   const stamp = Date.now();
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
@@ -92,4 +93,24 @@ test("Bulldog job labels, attachments and the crew work order", async ({ page })
   await expect(page.getByText(/\$8,000/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Print work order" })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/work-order.png`, fullPage: true });
+
+  // The crew link: same work order, no prices, no customer name, and it can be turned off.
+  await page.getByRole("button", { name: "Make crew link" }).click();
+  const linkBox = page.getByLabel("Crew work order link");
+  await expect(linkBox).toHaveValue(/\/wo\/[\w-]+$/);
+  const crewLink = await linkBox.inputValue();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const crew = await ctx.newPage();
+  await crew.goto(crewLink);
+  await expect(crew.getByRole("heading", { level: 1, name: /^Work order · BRG-/ })).toBeVisible();
+  await expect(crew.getByText("Frame walls")).toBeVisible();
+  await expect(crew.getByRole("img", { name: "before.png" })).toBeVisible();
+  await expect(crew.getByText(`Morgan ${stamp}`)).toHaveCount(0);
+  await expect(crew.getByText(/\$8,000/)).toHaveCount(0);
+  if (shots) await crew.screenshot({ path: `${shots}/work-order-crew-link.png`, fullPage: true });
+  page.once("dialog", (dlg) => dlg.accept());
+  await page.getByRole("button", { name: "Turn link off" }).click();
+  await expect(page.getByRole("button", { name: "Make crew link" })).toBeVisible();
+  expect((await crew.goto(crewLink))?.status()).toBe(404);
+  await ctx.close();
 });

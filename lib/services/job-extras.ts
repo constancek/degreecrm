@@ -131,8 +131,12 @@ export async function jobFile(actor: Actor, jobId: string, fileId: string) {
  */
 export async function workOrder(actor: Actor, jobId: string) {
   const base = await remodelJob(actor, jobId);
+  return { ...(await buildWorkOrder(base.id)), crewToken: base.workOrderToken };
+}
+
+async function buildWorkOrder(jobId: string) {
   const job = await db.job.findUniqueOrThrow({
-    where: { id: base.id },
+    where: { id: jobId },
     include: {
       company: { select: { name: true, phone: true } },
       customer: { select: { name: true, phone: true } },
@@ -166,6 +170,48 @@ export async function workOrder(actor: Actor, jobId: string) {
     tasks: tasks.map((t) => ({ id: t.id, title: t.title, done: Boolean(t.doneAt) })),
     photos: job.files.map((f) => ({ id: f.id, name: f.name, contentType: f.contentType })),
   };
+}
+
+/** Turns on the crew's private work order link (go.<host>/wo/<token>); keeps the link if it's already on. */
+export async function startCrewLink(actor: Actor, jobId: string) {
+  const job = await remodelJob(actor, jobId);
+  if (job.workOrderToken) return job.workOrderToken;
+  const token = randomToken(24);
+  await db.$transaction(async (tx) => {
+    await tx.job.update({ where: { id: job.id }, data: { workOrderToken: token } });
+    await recordActivity(tx, actor, { type: "job_crew_link", jobId: job.id, customerId: job.customerId, body: "Crew work order link turned on" });
+  });
+  return token;
+}
+
+/** Turns the crew link off: the old link stops working at once. */
+export async function stopCrewLink(actor: Actor, jobId: string) {
+  const job = await remodelJob(actor, jobId);
+  if (!job.workOrderToken) return;
+  await db.$transaction(async (tx) => {
+    await tx.job.update({ where: { id: job.id }, data: { workOrderToken: null } });
+    await recordActivity(tx, actor, { type: "job_crew_link", jobId: job.id, customerId: job.customerId, body: "Crew work order link turned off" });
+  });
+}
+
+/**
+ * What the crew sees by private link: the work order without the customer's name or phone and without the office's
+ * job notes. Null when the link is off or wrong.
+ */
+export async function workOrderByToken(token: string) {
+  if (!token || token.length < 20) return null;
+  const job = await db.job.findUnique({ where: { workOrderToken: token }, select: { id: true, company: { select: { kind: true } } } });
+  if (!job || job.company.kind !== "remodel") return null;
+  const wo = await buildWorkOrder(job.id);
+  return { ...wo, customer: null, job: { ...wo.job, notes: "" } };
+}
+
+/** One photo marked for the work order, by the crew link. */
+export async function workOrderFileByToken(token: string, fileId: string) {
+  if (!token || token.length < 20) return null;
+  const f = await db.jobFile.findFirst({ where: { id: fileId, onWorkOrder: true, job: { workOrderToken: token, company: { kind: "remodel" } } } });
+  if (!f) return null;
+  return { file: f, blob: await getBlobStore().get(f.blobPath) };
 }
 
 /** DripJobs "Work Orders": live jobs with their next day on the schedule and who's on it. */

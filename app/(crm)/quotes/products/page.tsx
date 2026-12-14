@@ -10,14 +10,21 @@ import { catalogAction, deleteCatalogAction } from "../../quote-actions";
 
 export const metadata: Metadata = { title: "Products and services" };
 
-function Fields({ v }: { v?: { name: string; description: string; unit: string; unitCents: number; taxable: boolean; active: boolean } }) {
+function Fields({ v }: { v?: { name: string; description: string; unit: string; unitCents: number; taxable: boolean; active: boolean; kind: string } }) {
   return (
     <div className="space-y-4">
       <label className="block">
         <span className="label">Name</span>
         <input name="name" className="input" required maxLength={200} defaultValue={v?.name} />
       </label>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-4">
+        <label>
+          <span className="label">Item type</span>
+          <select name="kind" className="input" defaultValue={v?.kind ?? "service"}>
+            <option value="service">Service</option>
+            <option value="product">Product</option>
+          </select>
+        </label>
         <label>
           <span className="label">Price ($)</span>
           <input name="price" className="input" inputMode="decimal" defaultValue={v ? (v.unitCents / 100).toFixed(2) : ""} />
@@ -85,6 +92,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/quotes/
                 <tr key={i.id} className={i.active ? "" : "text-gray-400"}>
                   <td className="px-4 py-3">
                     <span className="font-medium">{i.name}</span>
+                    <span className="ml-2 text-xs text-gray-500">{i.kind === "product" ? "Product" : "Service"}</span>
                     {!i.active && <span className="ml-2 text-xs">(inactive)</span>}
                     {i.description && <span className="block max-w-xl truncate text-xs text-gray-500">{i.description}</span>}
                   </td>

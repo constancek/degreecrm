@@ -7,14 +7,15 @@ import { useState, useTransition } from "react";
 import { Modal } from "@/lib/client/modal";
 import { ErrorText, useKeepForm } from "@/lib/client/use-keep-form";
 import { formatCents } from "@/lib/money";
+import { ITEM_KINDS, MEASUREMENTS, type Measurements } from "@/lib/quote-math";
 
 type Result = { error?: string; ok?: string } | undefined;
 type FormAction = (prev: Result, fd: FormData) => Promise<Result>;
 const toDollars = (c: number) => (c ? (c / 100).toFixed(2) : "");
 const toPct = (bps: number) => String(bps / 100);
 
-export type ItemValue = { name: string; description: string; qty: number; unit: string; unitCents: number; taxable: boolean; optional: boolean; textOnly: boolean; packageId: string | null };
-export type CatalogOption = { id: string; name: string; description: string; unit: string; unitCents: number; taxable: boolean };
+export type ItemValue = { name: string; description: string; qty: number; unit: string; unitCents: number; taxable: boolean; optional: boolean; textOnly: boolean; packageId: string | null; kind?: string; measurements?: Measurements };
+export type CatalogOption = { id: string; name: string; description: string; unit: string; unitCents: number; taxable: boolean; kind?: string };
 
 function DialogShell({ title, onClose, action, submit = "Save", wide, children }: { title: string; onClose: () => void; action: FormAction; submit?: string; wide?: boolean; children: React.ReactNode }) {
   const { state, pending, onSubmit } = useKeepForm<{ error?: string; ok?: string }>(action, onClose);
@@ -80,7 +81,7 @@ export function ItemDialog({ button, className = "btn-secondary", title, action,
                 onChange={(e) => {
                   const c = catalog.find((x) => x.id === e.target.value);
                   if (!c) return;
-                  set({ name: c.name, description: c.description, unit: c.unit, taxable: c.taxable });
+                  set({ name: c.name, description: c.description, unit: c.unit, taxable: c.taxable, kind: c.kind ?? "service" });
                   setPrice(toDollars(c.unitCents));
                 }}
               >
@@ -93,10 +94,24 @@ export function ItemDialog({ button, className = "btn-secondary", title, action,
               </select>
             </label>
           )}
-          <label className="block">
-            <span className="label">Name</span>
-            <input name="name" className="input" value={v.name} onChange={(e) => set({ name: e.target.value })} required maxLength={200} />
-          </label>
+          <div className={v.textOnly || simple ? "" : "grid gap-3 sm:grid-cols-[1fr_10rem]"}>
+            <label className="block">
+              <span className="label">Name</span>
+              <input name="name" className="input" value={v.name} onChange={(e) => set({ name: e.target.value })} required maxLength={200} />
+            </label>
+            {!v.textOnly && !simple && (
+              <label className="block">
+                <span className="label">Item type</span>
+                <select name="kind" className="input" value={v.kind ?? "service"} onChange={(e) => set({ kind: e.target.value })}>
+                  {Object.entries(ITEM_KINDS).map(([k, l]) => (
+                    <option key={k} value={k}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
           {!v.textOnly && (
             <div className="grid gap-3 sm:grid-cols-4">
               <label>
@@ -116,6 +131,19 @@ export function ItemDialog({ button, className = "btn-secondary", title, action,
                 Taxable
               </label>
             </div>
+          )}
+          {!v.textOnly && !simple && (
+            <details className="rounded-md border border-gray-200 p-3" open={Object.keys(v.measurements ?? {}).length > 0}>
+              <summary className="cursor-pointer text-sm font-medium">Measurements</summary>
+              <div className="mt-2 grid gap-3 sm:grid-cols-5">
+                {(Object.entries(MEASUREMENTS) as [keyof typeof MEASUREMENTS, string][]).map(([k, l]) => (
+                  <label key={k}>
+                    <span className="label">{l}</span>
+                    <input name={`m.${k}`} className="input" inputMode="decimal" defaultValue={v.measurements?.[k] ?? ""} />
+                  </label>
+                ))}
+              </div>
+            </details>
           )}
           {packages.length > 0 && (
             <label className="block">
@@ -148,9 +176,10 @@ export function ItemDialog({ button, className = "btn-secondary", title, action,
 }
 
 /** Payments (deposit, tax, schedule) and what the customer sees. */
-export function SettingsForm({ action, initial, disabled, people = [] }: { action: FormAction; initial: { depositBps: number; taxRateBps: number; milestones: { label: string; percentBps: number }[]; flags: Record<string, boolean>; countersignUserId?: string | null; videoUrl?: string }; disabled: boolean; people?: { id: string; name: string }[] }) {
+export function SettingsForm({ action, initial, disabled, people = [] }: { action: FormAction; initial: { depositBps: number; depositCents?: number | null; taxRateBps: number; milestones: { label: string; percentBps: number; cents?: number | null }[]; flags: Record<string, boolean>; countersignUserId?: string | null; videoUrl?: string }; disabled: boolean; people?: { id: string; name: string }[] }) {
   const { state, pending, onSubmit } = useKeepForm<{ error?: string; ok?: string }>(action);
-  const [rows, setRows] = useState(initial.milestones.map((m, i) => ({ key: i, label: m.label, pct: toPct(m.percentBps) })));
+  const [rows, setRows] = useState(initial.milestones.map((m, i) => ({ key: i, label: m.label, pct: m.cents != null ? toDollars(m.cents) : toPct(m.percentBps), mode: m.cents != null ? "usd" : "pct" })));
+  const usdDeposit = initial.depositCents !== null && initial.depositCents !== undefined;
   const toggle = (name: string, title: string, help: string) => (
     <label className="flex items-start gap-3 py-1.5">
       <input type="checkbox" name={name} defaultChecked={initial.flags[name]} className="mt-1 size-4" disabled={disabled} />
@@ -166,10 +195,16 @@ export function SettingsForm({ action, initial, disabled, people = [] }: { actio
         <section className="rounded-lg border border-gray-200 p-4">
           <h3 className="font-semibold">Payments</h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <label>
-              <span className="label">Deposit (%)</span>
-              <input name="deposit" className="input" inputMode="decimal" defaultValue={toPct(initial.depositBps)} />
-            </label>
+            <div>
+              <span className="label">Deposit</span>
+              <div className="flex gap-2">
+                <input name="deposit" className="input" inputMode="decimal" aria-label="Deposit" defaultValue={usdDeposit ? toDollars(initial.depositCents!) : toPct(initial.depositBps)} />
+                <select name="depositMode" className="input w-20" aria-label="Deposit in" defaultValue={usdDeposit ? "usd" : "pct"}>
+                  <option value="pct">%</option>
+                  <option value="usd">$</option>
+                </select>
+              </div>
+            </div>
             <label>
               <span className="label">Tax rate (%)</span>
               <input name="tax" className="input" inputMode="decimal" defaultValue={toPct(initial.taxRateBps)} />
@@ -179,7 +214,7 @@ export function SettingsForm({ action, initial, disabled, people = [] }: { actio
           <div className="mt-4">
             <div className="flex items-center gap-3">
               <span className="text-xs font-semibold text-gray-500">Schedule</span>
-              <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => setRows((r) => [...r, { key: Date.now(), label: "", pct: "" }])}>
+              <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => setRows((r) => [...r, { key: Date.now(), label: "", pct: "", mode: "pct" }])}>
                 + Add payment
               </button>
             </div>
@@ -188,8 +223,11 @@ export function SettingsForm({ action, initial, disabled, people = [] }: { actio
               {rows.map((r) => (
                 <li key={r.key} className="flex flex-wrap items-center gap-2">
                   <input name="milestoneLabel" className="input max-w-xs" aria-label="Payment name" placeholder="e.g. Rough-in complete" defaultValue={r.label} maxLength={80} />
-                  <input name="milestonePct" className="input w-24" aria-label="Payment percent" placeholder="%" inputMode="decimal" defaultValue={r.pct} />
-                  <span className="text-sm text-gray-500">%</span>
+                  <input name="milestonePct" className="input w-28" aria-label="Payment amount" placeholder="0" inputMode="decimal" defaultValue={r.pct} />
+                  <select name="milestoneMode" className="input w-20" aria-label="Payment in" defaultValue={r.mode}>
+                    <option value="pct">%</option>
+                    <option value="usd">$</option>
+                  </select>
                   <button type="button" className="text-sm text-red-700 hover:underline" onClick={() => setRows((x) => x.filter((y) => y.key !== r.key))}>
                     Remove
                   </button>
@@ -364,3 +402,52 @@ export function StaffApprove({ action, packages, optional, customerName }: { act
   );
 }
 
+
+/** Add Multiple: tick several products / services and their quantities, add them in one go. */
+export function AddMultipleDialog({ action, catalog, packages }: { action: FormAction; catalog: CatalogOption[]; packages: { id: string; name: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const shown = catalog.filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <>
+      <button type="button" className="btn-secondary" onClick={() => setOpen(true)} disabled={catalog.length === 0} title={catalog.length === 0 ? "Add products and services first" : undefined}>
+        Add Multiple
+      </button>
+      {open && (
+        <DialogShell title="Add multiple items" onClose={() => setOpen(false)} action={action} submit="Add selected" wide>
+          <input className="input" placeholder="Search products and services" aria-label="Search products and services" value={q} onChange={(e) => setQ(e.target.value)} />
+          <ul className="max-h-80 divide-y overflow-y-auto border">
+            {catalog.map((c) => (
+              <li key={c.id} className={`flex items-center gap-3 px-3 py-2 text-sm ${shown.includes(c) ? "" : "hidden"}`}>
+                <input type="checkbox" name="pick" value={c.id} aria-label={`Add ${c.name}`} />
+                <span className="flex-1">
+                  {c.name} <span className="text-gray-500">({formatCents(c.unitCents, { cents: true })}{c.unit && c.unit !== "ea" ? ` / ${c.unit}` : ""})</span>
+                </span>
+                <input name={`qty.${c.id}`} className="input w-20" inputMode="decimal" defaultValue="1" aria-label={`Quantity of ${c.name}`} />
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-end gap-4">
+            {packages.length > 0 && (
+              <label>
+                <span className="label">Package</span>
+                <select name="packageId" className="input" defaultValue="">
+                  <option value="">Every package</option>
+                  {packages.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="flex items-center gap-2 pb-2 text-sm">
+              <input type="checkbox" name="optional" />
+              Optional (the customer can add them)
+            </label>
+          </div>
+        </DialogShell>
+      )}
+    </>
+  );
+}

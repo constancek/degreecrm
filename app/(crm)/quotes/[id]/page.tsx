@@ -13,13 +13,14 @@ import { formatPhone } from "@/lib/phone";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, formatPct, itemCents, optionalItems } from "@/lib/quote-math";
 import { getQuoClientFrom } from "@/lib/integrations/quo";
 import { NotFoundError } from "@/lib/services/actor";
-import { countersigners, getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
+import { countersigners, quoteAddressChoices, getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
 import { changeOrdersForQuote } from "@/lib/services/change-orders";
 import { discountValue, listDiscounts } from "@/lib/services/discounts";
 import { CHANGE_ORDER_STATUS_LABEL, CHANGE_ORDER_STATUS_TONE } from "@/lib/quote-math";
 import * as A from "../../quote-actions";
 import * as CO from "../../change-order-actions";
-import { ItemDialog, SendButtons, SettingsForm, StaffApprove, type ItemValue } from "./builder-parts";
+import { AddMultipleDialog, ItemDialog, SendButtons, SettingsForm, StaffApprove, type ItemValue } from "./builder-parts";
+import { ITEM_KINDS, measurementsOf, measurementsText } from "@/lib/quote-math";
 
 export const metadata: Metadata = { title: "Proposal" };
 
@@ -44,22 +45,24 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const [catalog, sectionTemplates, log, changeOrders, savedDiscounts, people] = await Promise.all([
+  const [catalog, sectionTemplates, log, changeOrders, savedDiscounts, people, addresses] = await Promise.all([
     listCatalog(user, q.companyId),
     tab === "sections" ? listSectionTemplates(user, q.companyId) : [],
     tab === "activity" ? quoteActivity(user, id) : [],
     q.status === "accepted" ? changeOrdersForQuote(user, id) : [],
     listDiscounts(user, q.companyId),
     tab === "settings" ? countersigners(user, q.companyId) : [],
+    quoteAddressChoices(user, id),
   ]);
   const declined = q.status === "accepted" ? q.items.filter((i) => i.optional && !i.textOnly && !q.acceptedOptionIds.includes(i.id) && (i.packageId === null || i.packageId === q.acceptedPackageId)) : [];
   const acceptedCos = changeOrders.filter((x) => x.status === "accepted").reduce((sum, x) => sum + (x.acceptedTotalCents ?? 0), 0);
   const c = q.job.customer;
-  const p = q.job.property;
+  const p = q.site;
   const address = p ? [p.street, p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
   const ro = !q.editable;
   const pkgs = q.packages.map((x) => ({ id: x.id, name: x.name }));
-  const cat = catalog.map((x) => ({ id: x.id, name: x.name, description: x.description, unit: x.unit, unitCents: x.unitCents, taxable: x.taxable }));
+  const cat = catalog.map((x) => ({ id: x.id, name: x.name, description: x.description, unit: x.unit, unitCents: x.unitCents, taxable: x.taxable, kind: x.kind }));
+  const addrText = (a: { street: string; unit: string | null; city: string; state: string; zip: string | null }) => [[a.street, a.unit].filter(Boolean).join(" "), a.city, [a.state, a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const status = q.expired ? "Expired" : QUOTE_STATUS_LABEL[q.status];
   const optional = optionalItems(q.items, null).concat(q.items.filter((i) => i.optional && i.packageId));
 
@@ -123,6 +126,30 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
           <Link href={`/quotes/${id}/preview`} className="btn-secondary">
             Customer view
           </Link>
+          {!ro && (
+            <FormDialog button="Project address" title="Project address for this proposal" action={A.quoteAddressAction.bind(null, id)}>
+              <label className="block">
+                <span className="label">Use one of the customer&apos;s addresses</span>
+                <select name="propertyId" className="input" defaultValue={q.propertyId ?? q.job.propertyId ?? ""}>
+                  {!q.job.propertyId && <option value="">No address</option>}
+                  {addresses.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {addrText(a)}
+                      {a.id === q.job.propertyId ? " (the job's address)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <fieldset className="mt-4 grid gap-3 sm:grid-cols-6">
+                <legend className="label sm:col-span-6">Or type a new address (it is added to the customer)</legend>
+                <input name="street" className="input sm:col-span-4" placeholder="Street" aria-label="New street" maxLength={200} />
+                <input name="unit" className="input sm:col-span-2" placeholder="Unit" aria-label="New unit" maxLength={50} />
+                <input name="city" className="input sm:col-span-3" placeholder="City" aria-label="New city" maxLength={100} />
+                <input name="state" className="input sm:col-span-1" placeholder="OH" aria-label="New state" maxLength={30} />
+                <input name="zip" className="input sm:col-span-2" placeholder="ZIP" aria-label="New ZIP" maxLength={20} />
+              </fieldset>
+            </FormDialog>
+          )}
           <FormDialog button="Edit details" title="Proposal details" action={A.quoteMetaAction.bind(null, id)}>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="sm:col-span-2">
@@ -186,6 +213,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
           </h2>
           {!ro && (
             <div className="flex flex-wrap gap-2">
+              <AddMultipleDialog action={A.addMultipleItemsAction.bind(null, id)} catalog={cat} packages={pkgs} />
               <ItemDialog button="Add Optional" title="Add optional item" action={A.quoteItemAction.bind(null, id, null)} catalog={cat} packages={pkgs} initial={{ ...blank, optional: true }} />
               <ItemDialog button="Add Text" title="Add a description line" action={A.quoteItemAction.bind(null, id, null)} catalog={[]} packages={pkgs} initial={{ ...blank, textOnly: true }} />
               <ItemDialog button="Add Item" className="btn-primary" title="Add item" action={A.quoteItemAction.bind(null, id, null)} catalog={cat} packages={pkgs} initial={blank} />
@@ -203,6 +231,8 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                   {pkgs.length > 0 && <th className="py-2 pr-3 font-medium">Package</th>}
                   <th className="py-2 pr-3 text-right font-medium">Quantity</th>
                   <th className="py-2 pr-3 text-right font-medium">Price</th>
+                  <th className="py-2 pr-3 text-right font-medium">Subtotal</th>
+                  <th className="py-2 pr-3 text-right font-medium">Tax</th>
                   <th className="py-2 pr-3 text-right font-medium">Total</th>
                   {!ro && <th className="py-2 text-right font-medium">Actions</th>}
                 </tr>
@@ -214,7 +244,9 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                       <span className="font-medium text-gray-900">{i.name}</span>
                       {i.optional && <span className="ml-2 rounded bg-purple-100 px-1.5 py-0.5 text-xs text-purple-800">Optional</span>}
                       {i.textOnly && <span className="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">Text</span>}
+                      {!i.textOnly && <span className="ml-2 text-xs text-gray-500">{ITEM_KINDS[i.kind as keyof typeof ITEM_KINDS] ?? "Service"}</span>}
                       {!i.taxable && !i.textOnly && <span className="ml-2 text-xs text-gray-500">No tax</span>}
+                      {measurementsText(measurementsOf(i.measurements)) && <p className="mt-0.5 text-xs text-gray-600">{measurementsText(measurementsOf(i.measurements))}</p>}
                       {i.description && <p className="mt-1 line-clamp-2 max-w-xl text-xs whitespace-pre-line text-gray-500">{i.description}</p>}
                     </td>
                     {pkgs.length > 0 && (
@@ -222,7 +254,9 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                     )}
                     <td className="py-3 pr-3 text-right">{i.textOnly ? "" : `${i.qty} ${i.unit}`}</td>
                     <td className="py-3 pr-3 text-right">{i.textOnly ? "" : usd(i.unitCents)}</td>
-                    <td className="py-3 pr-3 text-right font-medium">{i.textOnly ? "" : usd(itemCents(i))}</td>
+                    <td className="py-3 pr-3 text-right">{i.textOnly ? "" : usd(itemCents(i))}</td>
+                    <td className="py-3 pr-3 text-right">{i.textOnly ? "" : usd(i.taxable ? Math.round((itemCents(i) * q.taxRateBps) / 10_000) : 0)}</td>
+                    <td className="py-3 pr-3 text-right font-medium">{i.textOnly ? "" : usd(itemCents(i) + (i.taxable ? Math.round((itemCents(i) * q.taxRateBps) / 10_000) : 0))}</td>
                     {!ro && (
                       <td className="py-2 text-right">
                         <div className="flex flex-wrap justify-end gap-1">
@@ -234,7 +268,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                             action={A.quoteItemAction.bind(null, id, i.id)}
                             catalog={cat}
                             packages={pkgs}
-                            initial={{ name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, packageId: i.packageId }}
+                            initial={{ name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, packageId: i.packageId, kind: i.kind, measurements: measurementsOf(i.measurements) }}
                           />
                           <ActionButton className="btn-secondary px-2 py-1 text-xs" label={`Move ${i.name} up`} action={A.moveQuoteItemAction.bind(null, id, i.id, "up")}>
                             ↑
@@ -321,7 +355,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
             <dt>Total</dt>
             <dd data-testid="builder-total">{usd(q.totals.totalCents)}</dd>
           </div>
-          <Line label={`Deposit (${formatPct(q.depositBps)})`} value={usd(q.totals.depositCents)} />
+          <Line label={q.depositCents === null ? `Deposit (${formatPct(q.depositBps)})` : "Deposit"} value={usd(q.totals.depositCents)} />
         </dl>
         {!ro && (
           <div className="mt-3 flex justify-end">
@@ -433,8 +467,9 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
               countersignUserId: q.countersignUserId,
               videoUrl: q.videoUrl,
               depositBps: q.depositBps,
+              depositCents: q.depositCents,
               taxRateBps: q.taxRateBps,
-              milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps })),
+              milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps, cents: m.cents })),
               flags: { showSchedule: q.showSchedule, showSchedulePct: q.showSchedulePct, quantityOnly: q.quantityOnly, hideTotal: q.hideTotal, hideTopDeposit: q.hideTopDeposit, hideBottomDeposit: q.hideBottomDeposit, allowReject: q.allowReject, allowChanges: q.allowChanges, countersign: q.countersign },
             }}
           />

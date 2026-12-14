@@ -19,16 +19,16 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 
 | # | Feature | DripJobs | We have | Status |
 |---|---|---|---|---|
-| A1 | Line items | Product/service, qty, price, subtotal, tax, total per line; drag to reorder; duplicate line; attachments per line | Lines with qty/price/taxable, reorder, text lines, credits; no per-line tax column, no per-line attachments, no duplicate line | partial |
-| A2 | Item details | Item type (product/service), description-only line, measurements (length, width, height, rise, run), tax rate per item, "Save as new product/service" | Name, description, qty, unit, price, taxable | partial |
+| A1 | Line items | Product/service, qty, price, subtotal, tax, total per line; drag to reorder; duplicate line; attachments per line | Lines with qty/price/taxable; Price / Subtotal / Tax / Total columns (2026-12-14); reorder with arrows (no drag); text lines, credits; duplicate line. Missing: attachments per line | partial |
+| A2 | Item details | Item type (product/service), description-only line, measurements (length, width, height, rise, run), tax rate per item, "Save as new product/service" | Item type product/service on lines and in the product list; description-only (text) line; measurements length/width/height/rise/run, shown under the line and on the PDF; Save as product (2026-12-14). Missing: a tax rate per item (only taxable yes/no) | partial |
 | A3 | AI item description | "Generate with AI" writes the item description | Degree has Claude drafting; Bulldog proposals don't | missing |
-| A4 | Add Multiple | Add several catalog items at once | One at a time | missing |
+| A4 | Add Multiple | Add several catalog items at once | Add Multiple: search, tick, quantity each, package, optional (2026-12-14) | have |
 | A5 | Optional items | Add Optional; customer ticks them | Optional add-ons | have |
 | A6 | Packages | Name, description, manual price or summed, tax on manual price, tax preview, items per package, customer picks | Same | have |
 | A7 | Areas | "Areas + Optional Areas" (rooms/areas with their own items; tied to Production Rates) | Sections only | missing |
 | A8 | Discount | Quick 5/10/15/20%, amount, note | Saved or typed, $ or % | have |
-| A9 | Deposit | % or $ | % only | partial |
-| A10 | Payment schedule | Named payments in $ or %; show schedule / show % toggles | % milestones; toggles | partial |
+| A9 | Deposit | % or $ | % or a fixed $ amount, never more than the total (2026-12-14) | have |
+| A10 | Payment schedule | Named payments in $ or %; show schedule / show % toggles | Each payment in % or $; fixed ones come out of what's left; toggles (2026-12-14) | have |
 | A11 | Tax rate per proposal | Editable | Editable | have |
 | A12 | Display toggles | Qty only, hide bottom total, hide top deposit, hide bottom deposit, allow reject, allow change requests | Same | have |
 | A13 | Countersign | Toggle + signatory; company default signatory | Countersign switch + who signs (builder Settings tab), Countersign button after approval, printed on the PDF; company default in Settings -> Proposal page | have (2026-12-14) |
@@ -37,7 +37,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | A16 | Expiration date | Per proposal | Per proposal + default days | have |
 | A17 | Salesperson | Per proposal | Per proposal | have |
 | A18 | Display name | Per proposal | Per proposal | have |
-| A19 | Project address | Change per proposal | Uses the job's property | partial |
+| A19 | Project address | Change per proposal | Project address per proposal: any of the customer's addresses or a new one; shown on the page and PDF (2026-12-14) | have |
 | A20 | Language | Per proposal + company default (Google Translate) | None | missing **[decision: translation cost]** |
 | A21 | Notes | Crew note, client note, company note | Same three | have |
 | A22 | Attachments | Attachments tab | Files, share with customer | have |
@@ -46,7 +46,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | A25 | Booking form tab | Link a booking form to the proposal | None | missing |
 | A26 | Activity log | Load activity log | Activity on the proposal | have |
 | A27 | Actions | Re-send, duplicate, archive, delete, approve without signature | Same, but "send" is text only | partial |
-| A28 | Work order from proposal | View/send/copy work order, **secret work order** (no prices), download work order PDF | Printable work order, nothing sent | partial |
+| A28 | Work order from proposal | View/send/copy work order, **secret work order** (no prices), download work order PDF | Printable work order (print to PDF); secret crew link go.…/wo/<token> without prices, customer name/phone or job notes, office copies it and can turn it off (2026-12-14). Not built: sending it (nothing is sent until go-live) | partial |
 | A29 | Proposal templates | New/edit/duplicate, active/default, deposit columns, custom section templates | Templates + section templates | have |
 | A30 | Proposals list | Status filter, columns, new from template | List with filters | have |
 
@@ -203,7 +203,7 @@ Rates (paid, not enabled), Google-Translate language picker (needs a paid transl
 
 1. **Proposals and change orders, 1:1** (A, B, C, D). Part 1 released 2026-12-14 (PDFs, customer page, PDF options,
    proposal page settings, documents, countersign, video); compared side by side with DripJobs (screenshots kept in a
-   private folder outside the repo because the DripJobs ones show real customers). Part 2 = the builder gaps below. Proposal and change order PDFs, the full customer page (hero, trust
+   private folder outside the repo because the DripJobs ones show real customers). Part 2 released 2026-12-14 (Add Multiple, item type + measurements, per-line tax column, $ deposit and $ payments, project address per proposal, secret crew work order link); still open from phase 1: attachments per line, tax rate per item, sending the work order. Proposal and change order PDFs, the full customer page (hero, trust
    builders, about us, social proof, section order, documents, video, countersign), builder gaps (per-line tax column,
    item types and measurements, Add Multiple, save as product, duplicate line, $ deposit, $ schedule payments,
    address per proposal, secret work order), PDF options screen.

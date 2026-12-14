@@ -8,6 +8,7 @@ import { dollars, signedDollars, message, type FormResult } from "@/lib/server/f
 import { requireOffice } from "@/lib/session";
 import { ValidationError } from "@/lib/services/actor";
 import * as Q from "@/lib/services/quotes";
+import { MEASUREMENTS } from "@/lib/quote-math";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
 const on = (fd: FormData, k: string) => fd.get(k) === "on" || fd.get(k) === "true";
@@ -104,8 +105,45 @@ export async function quoteItemAction(id: string, itemId: string | null, _prev: 
       optional: on(fd, "optional"),
       textOnly: on(fd, "textOnly"),
       packageId: s(fd, "packageId") || null,
+      kind: s(fd, "kind") === "product" ? "product" : "service",
+      measurements: measurements(fd),
       saveToCatalog: on(fd, "saveToCatalog"),
     }),
+  );
+}
+
+/** Length, width, height, rise, run from the item dialog (blank = not measured). */
+function measurements(fd: FormData): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const k of Object.keys(MEASUREMENTS)) {
+    const raw = s(fd, `m.${k}`).replace(/,/g, "").trim();
+    if (!raw) continue;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) throw new ValidationError(`${MEASUREMENTS[k as keyof typeof MEASUREMENTS]} isn't a number`);
+    if (n > 0) out[k] = n;
+  }
+  return out;
+}
+
+export async function addMultipleItemsAction(id: string, _prev: FormResult, fd: FormData) {
+  const user = await requireOffice();
+  return run(id, async () => {
+    const picks = fd.getAll("pick").map(String).map((catalogId) => {
+      const raw = s(fd, `qty.${catalogId}`).replace(/,/g, "").trim() || "1";
+      const n = Number(raw);
+      if (!Number.isFinite(n)) throw new ValidationError("Quantity isn't a number");
+      return { catalogId, qty: n };
+    });
+    await Q.addCatalogItems(user, id, { picks, packageId: s(fd, "packageId") || null, optional: on(fd, "optional") });
+  });
+}
+
+export async function quoteAddressAction(id: string, _prev: FormResult, fd: FormData) {
+  const user = await requireOffice();
+  return run(id, () =>
+    s(fd, "street").trim()
+      ? Q.setQuoteAddress(user, id, { street: s(fd, "street"), unit: s(fd, "unit"), city: s(fd, "city"), state: s(fd, "state"), zip: s(fd, "zip") })
+      : Q.setQuoteAddress(user, id, { propertyId: s(fd, "propertyId") || null }),
   );
 }
 
@@ -171,16 +209,20 @@ export async function quoteSettingsAction(id: string, _prev: FormResult, fd: For
   return run(id, async () => {
     const labels = fd.getAll("milestoneLabel").map(String);
     const pcts = fd.getAll("milestonePct").map(String);
+    const modes = fd.getAll("milestoneMode").map(String);
     const milestones = labels
-      .map((label, i) => ({ label: label.trim(), raw: (pcts[i] ?? "").trim() }))
+      .map((label, i) => ({ label: label.trim(), raw: (pcts[i] ?? "").trim(), usd: modes[i] === "usd" }))
       .filter((m) => m.label || m.raw)
       .map((m) => {
         const f = new FormData();
         f.set("p", m.raw);
-        return { label: m.label, percentBps: pct(f, "p", `"${m.label || "Payment"}"`) };
+        const name = `"${m.label || "Payment"}"`;
+        return m.usd ? { label: m.label, percentBps: 0, cents: dollars(f, "p", name) } : { label: m.label, percentBps: pct(f, "p", name), cents: null };
       });
+    const usdDeposit = s(fd, "depositMode") === "usd";
     await Q.saveQuoteSettings(user, id, {
-      depositBps: pct(fd, "deposit", "The deposit"),
+      depositBps: usdDeposit ? 0 : pct(fd, "deposit", "The deposit"),
+      depositCents: usdDeposit ? dollars(fd, "deposit", "The deposit") : null,
       taxRateBps: pct(fd, "tax", "The tax rate"),
       milestones,
       flags: {
@@ -320,7 +362,7 @@ export async function deleteSectionTemplateAction(templateId: string) {
 export async function catalogAction(companyId: string, itemId: string | null, _prev: FormResult, fd: FormData) {
   const user = await requireOffice();
   try {
-    await Q.saveCatalogItem(user, companyId, itemId, { name: s(fd, "name"), description: s(fd, "description"), unit: s(fd, "unit"), unitCents: dollars(fd, "price", "Price"), taxable: on(fd, "taxable"), active: itemId ? on(fd, "active") : true });
+    await Q.saveCatalogItem(user, companyId, itemId, { name: s(fd, "name"), description: s(fd, "description"), unit: s(fd, "unit"), unitCents: dollars(fd, "price", "Price"), taxable: on(fd, "taxable"), active: itemId ? on(fd, "active") : true, kind: s(fd, "kind") === "product" ? "product" : "service" });
   } catch (err) {
     return { error: message(err) };
   }

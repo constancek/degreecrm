@@ -13,7 +13,7 @@ import { getQuoClientFrom } from "@/lib/integrations/quo";
 import { proposalPageOf, videoEmbedUrl } from "@/lib/company-look";
 import { formatCents } from "@/lib/money";
 import { normalizeEmail } from "@/lib/phone";
-import { formatPct, itemCents, quoteTotals, type ClientQuote } from "@/lib/quote-math";
+import { formatPct, itemCents, measurementsOf, quoteTotals, type ClientQuote } from "@/lib/quote-math";
 import type { Prisma } from "@/generated/prisma/client";
 import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
 import { recordActivity } from "./activity";
@@ -38,6 +38,7 @@ const include = {
   milestones: { orderBy: { sortOrder: "asc" } },
   files: { orderBy: { createdAt: "asc" } },
   company: true,
+  property: true,
   job: { include: { customer: true, property: true, deal: { select: { id: true, title: true, stage: true } } } },
 } satisfies Prisma.QuoteInclude;
 type Loaded = Prisma.QuoteGetPayload<{ include: typeof include }>;
@@ -47,14 +48,16 @@ function view(q: Loaded) {
   const expired = q.status === "sent" && Boolean(q.expiresOn && q.expiresOn < today());
   // The terms that apply: its own, or (a draft without its own) today's terms from Settings, or what it was sent with.
   const effectiveTerms = q.customTerms || q.status !== "draft" ? q.terms : q.company.quoteTerms;
-  return { ...q, totals, expired, effectiveTerms, link: quoteLink(q.token), editable: q.status === "draft" || q.status === "sent" };
+  // The job address for this proposal: its own when the office picked one, else the job's.
+  const site = q.property ?? q.job.property;
+  return { ...q, totals, expired, effectiveTerms, site, link: quoteLink(q.token), editable: q.status === "draft" || q.status === "sent" };
 }
 export type QuoteView = ReturnType<typeof view>;
 
 /** The customer-facing data (no internal notes, no crew notes, only shared files). */
 export function clientQuote(q: QuoteView, opts: { preview?: boolean } = {}): ClientQuote {
   const c = q.job.customer;
-  const p = q.job.property;
+  const p = q.site;
   return {
     number: q.number,
     title: q.displayName || q.job.title,
@@ -67,14 +70,15 @@ export function clientQuote(q: QuoteView, opts: { preview?: boolean } = {}): Cli
     address: p ? [p.street, p.unit, p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "",
     taxRateBps: q.taxRateBps,
     depositBps: q.depositBps,
+    depositCents: q.depositCents,
     discountCents: q.discountCents,
     discountBps: q.discountBps,
     discountLabel: q.discountLabel,
     flags: { showSchedule: q.showSchedule, showSchedulePct: q.showSchedulePct, quantityOnly: q.quantityOnly, hideTotal: q.hideTotal, hideTopDeposit: q.hideTopDeposit, hideBottomDeposit: q.hideBottomDeposit, allowReject: q.allowReject, allowChanges: q.allowChanges, countersign: q.countersign },
     packages: q.packages.map((x) => ({ id: x.id, name: x.name, description: x.description, priceCents: x.priceCents, taxManual: x.taxManual, hideNotIncluded: x.hideNotIncluded })),
-    items: q.items.map((i) => ({ id: i.id, packageId: i.packageId, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly })),
+    items: q.items.map((i) => ({ id: i.id, packageId: i.packageId, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, kind: i.kind, measurements: measurementsOf(i.measurements) })),
     sections: q.sections.map((x) => ({ id: x.id, title: x.title, body: x.body })),
-    milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps })),
+    milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps, cents: m.cents })),
     clientNote: q.clientNote,
     // A draft shows today's terms from Settings (what sending would copy on), unless it has its own.
     terms: q.customTerms ? q.terms : q.status === "draft" || opts.preview && !q.terms ? q.company.quoteTerms : q.terms,
@@ -140,13 +144,14 @@ async function remodelCompany(actor: Actor, companyId: string) {
 
 const templateData = z.object({
   depositBps: z.number().int().optional(),
+  depositCents: z.number().int().nullable().optional(),
   taxRateBps: z.number().int().optional(),
   clientNote: z.string().optional(),
   settings: z.record(z.string(), z.boolean()).optional(),
   packages: z.array(z.object({ key: z.string(), name: z.string(), description: z.string(), priceCents: z.number().int().nullable(), taxManual: z.boolean(), hideNotIncluded: z.boolean() })).default([]),
-  items: z.array(z.object({ packageKey: z.string().nullable(), name: z.string(), description: z.string(), qty: z.number(), unit: z.string(), unitCents: z.number().int(), taxable: z.boolean(), optional: z.boolean(), textOnly: z.boolean() })).default([]),
+  items: z.array(z.object({ packageKey: z.string().nullable(), name: z.string(), description: z.string(), qty: z.number(), unit: z.string(), unitCents: z.number().int(), taxable: z.boolean(), optional: z.boolean(), textOnly: z.boolean(), kind: z.string().optional(), measurements: z.record(z.string(), z.number()).optional() })).default([]),
   sections: z.array(z.object({ title: z.string(), body: z.string() })).default([]),
-  milestones: z.array(z.object({ label: z.string(), percentBps: z.number().int() })).default([]),
+  milestones: z.array(z.object({ label: z.string(), percentBps: z.number().int(), cents: z.number().int().nullable().optional() })).default([]),
 });
 type TemplateData = z.infer<typeof templateData>;
 const SETTING_KEYS = ["showSchedule", "showSchedulePct", "quantityOnly", "hideTotal", "hideTopDeposit", "hideBottomDeposit", "allowReject", "allowChanges", "countersign"] as const;
@@ -155,13 +160,14 @@ export type QuoteSettingKey = (typeof SETTING_KEYS)[number];
 function snapshot(q: QuoteView): TemplateData {
   return {
     depositBps: q.depositBps,
+    depositCents: q.depositCents,
     taxRateBps: q.taxRateBps,
     clientNote: q.clientNote,
     settings: Object.fromEntries(SETTING_KEYS.map((k) => [k, q[k]])),
     packages: q.packages.map((p) => ({ key: p.id, name: p.name, description: p.description, priceCents: p.priceCents, taxManual: p.taxManual, hideNotIncluded: p.hideNotIncluded })),
-    items: q.items.map((i) => ({ packageKey: i.packageId, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly })),
+    items: q.items.map((i) => ({ packageKey: i.packageId, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, kind: i.kind, measurements: measurementsOf(i.measurements) as Record<string, number> })),
     sections: q.sections.map((s) => ({ title: s.title, body: s.body })),
-    milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps })),
+    milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps, cents: m.cents })),
   };
 }
 
@@ -171,13 +177,13 @@ async function fill(tx: Tx, quoteId: string, data: TemplateData) {
     const row = await tx.quotePackage.create({ data: { quoteId, sortOrder, name: p.name, description: p.description, priceCents: p.priceCents, taxManual: p.taxManual, hideNotIncluded: p.hideNotIncluded } });
     keys.set(p.key, row.id);
   }
-  await tx.quoteItem.createMany({ data: data.items.map((i, sortOrder) => ({ quoteId, sortOrder, packageId: i.packageKey ? (keys.get(i.packageKey) ?? null) : null, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly })) });
+  await tx.quoteItem.createMany({ data: data.items.map((i, sortOrder) => ({ quoteId, sortOrder, packageId: i.packageKey ? (keys.get(i.packageKey) ?? null) : null, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, kind: i.kind === "product" ? "product" : "service", measurements: measurementsOf(i.measurements) })) });
   await tx.quoteSection.createMany({ data: data.sections.map((s, sortOrder) => ({ quoteId, sortOrder, ...s })) });
-  await tx.quoteMilestone.createMany({ data: data.milestones.map((m, sortOrder) => ({ quoteId, sortOrder, ...m })) });
+  await tx.quoteMilestone.createMany({ data: data.milestones.map((m, sortOrder) => ({ quoteId, sortOrder, label: m.label, percentBps: m.percentBps, cents: m.cents ?? null })) });
   const settings = Object.fromEntries(Object.entries(data.settings ?? {}).filter(([k]) => (SETTING_KEYS as readonly string[]).includes(k)));
   await tx.quote.update({
     where: { id: quoteId },
-    data: { ...settings, ...(data.depositBps !== undefined ? { depositBps: data.depositBps } : {}), ...(data.taxRateBps !== undefined ? { taxRateBps: data.taxRateBps } : {}), ...(data.clientNote ? { clientNote: data.clientNote } : {}) },
+    data: { ...settings, ...(data.depositBps !== undefined ? { depositBps: data.depositBps } : {}), ...(data.depositCents !== undefined ? { depositCents: data.depositCents } : {}), ...(data.taxRateBps !== undefined ? { taxRateBps: data.taxRateBps } : {}), ...(data.clientNote ? { clientNote: data.clientNote } : {}) },
   });
 }
 
@@ -318,17 +324,20 @@ const itemInput = z.object({
   optional: z.boolean(),
   textOnly: z.boolean(),
   packageId: z.string().nullable(),
+  kind: z.enum(["service", "product"]).default("service"),
+  measurements: z.record(z.string(), z.number().min(0, "Measurements can't be negative").max(1_000_000)).default({}),
   saveToCatalog: z.boolean().default(false),
 });
 export type QuoteItemInput = z.input<typeof itemInput>;
 
 export async function saveQuoteItem(actor: Actor, quoteId: string, itemId: string | null, raw: QuoteItemInput) {
   const input = itemInput.parse(raw);
-  const { saveToCatalog, ...data } = input;
+  const { saveToCatalog, ...rest } = input;
+  const data = { ...rest, measurements: measurementsOf(rest.measurements) };
   if (data.textOnly) Object.assign(data, { unitCents: 0, qty: 1, optional: false });
   return edit(actor, quoteId, itemId ? `"${data.name}" changed` : `"${data.name}" added`, async (tx, q) => {
     if (data.packageId && !q.packages.some((p) => p.id === data.packageId)) throw new ValidationError("That package isn't on this proposal");
-    if (saveToCatalog && !data.textOnly) await tx.catalogItem.create({ data: { companyId: q.companyId, name: data.name, description: data.description, unit: data.unit || "ea", unitCents: data.unitCents, taxable: data.taxable } });
+    if (saveToCatalog && !data.textOnly) await tx.catalogItem.create({ data: { companyId: q.companyId, name: data.name, description: data.description, unit: data.unit || "ea", unitCents: data.unitCents, taxable: data.taxable, kind: data.kind } });
     if (itemId) {
       const { count } = await tx.quoteItem.updateMany({ where: { id: itemId, quoteId }, data: { ...data, unit: data.unit || "ea" } });
       if (!count) throw new NotFoundError("Item not found");
@@ -351,7 +360,7 @@ export async function duplicateQuoteItem(actor: Actor, quoteId: string, itemId: 
     const i = q.items.find((x) => x.id === itemId);
     if (!i) throw new NotFoundError("Item not found");
     await tx.quoteItem.updateMany({ where: { quoteId, sortOrder: { gt: i.sortOrder } }, data: { sortOrder: { increment: 1 } } });
-    await tx.quoteItem.create({ data: { quoteId, packageId: i.packageId, name: `${i.name} (copy)`.slice(0, 200), description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, sortOrder: i.sortOrder + 1 } });
+    await tx.quoteItem.create({ data: { quoteId, packageId: i.packageId, name: `${i.name} (copy)`.slice(0, 200), description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, kind: i.kind, measurements: measurementsOf(i.measurements), sortOrder: i.sortOrder + 1 } });
   });
 }
 
@@ -440,8 +449,16 @@ export async function setQuoteTerms(actor: Actor, quoteId: string, raw: { terms:
 
 const settingsInput = z.object({
   depositBps: bps("The deposit"),
+  /** A fixed deposit in cents; null/absent = use the percent. */
+  depositCents: z.number().int().min(0, "The deposit can't be negative").max(2_000_000_000).nullable().optional(),
   taxRateBps: bps("The tax rate"),
-  milestones: z.array(z.object({ label: z.string().trim().min(1, "Name each payment").max(80), percentBps: bps("A payment").min(1, "Each payment needs a percent") })).max(10, "Up to 10 payments"),
+  milestones: z
+    .array(
+      z
+        .object({ label: z.string().trim().min(1, "Name each payment").max(80), percentBps: bps("A payment"), cents: z.number().int().min(1, "Each payment needs an amount").max(2_000_000_000).nullable().optional() })
+        .refine((m) => (m.cents ?? null) !== null || m.percentBps > 0, "Each payment needs a percent or an amount"),
+    )
+    .max(10, "Up to 10 payments"),
   flags: z.object(Object.fromEntries(SETTING_KEYS.map((k) => [k, z.boolean().optional()])) as Record<QuoteSettingKey, z.ZodOptional<z.ZodBoolean>>),
   /** Who countersigns (a person who works in this company); null = whoever from the office signs. */
   countersignUserId: z.string().max(100).nullable().optional(),
@@ -456,7 +473,8 @@ export type QuoteSettingsInput = z.input<typeof settingsInput>;
 
 export async function saveQuoteSettings(actor: Actor, quoteId: string, raw: QuoteSettingsInput) {
   const input = settingsInput.parse(raw);
-  if (input.depositBps + input.milestones.reduce((s, m) => s + m.percentBps, 0) > 10_000) throw new ValidationError("The deposit and payments add up to more than 100%");
+  const pctDeposit = input.depositCents === null || input.depositCents === undefined ? input.depositBps : 0;
+  if (pctDeposit + input.milestones.reduce((s, m) => s + (m.cents ? 0 : m.percentBps), 0) > 10_000) throw new ValidationError("The deposit and payments add up to more than 100%");
   await edit(actor, quoteId, "Payment and display settings changed", async (tx, q) => {
     let countersign: { countersignUserId?: string | null; countersignName?: string } = {};
     if (input.countersignUserId !== undefined) {
@@ -466,9 +484,9 @@ export async function saveQuoteSettings(actor: Actor, quoteId: string, raw: Quot
         countersign = { countersignUserId: u.id, countersignName: u.name };
       } else countersign = { countersignUserId: null, countersignName: "" };
     }
-    await tx.quote.update({ where: { id: quoteId }, data: { depositBps: input.depositBps, taxRateBps: input.taxRateBps, ...input.flags, ...countersign, ...(input.videoUrl !== undefined ? { videoUrl: input.videoUrl } : {}) } });
+    await tx.quote.update({ where: { id: quoteId }, data: { depositBps: input.depositBps, ...(input.depositCents !== undefined ? { depositCents: input.depositCents } : {}), taxRateBps: input.taxRateBps, ...input.flags, ...countersign, ...(input.videoUrl !== undefined ? { videoUrl: input.videoUrl } : {}) } });
     await tx.quoteMilestone.deleteMany({ where: { quoteId } });
-    await tx.quoteMilestone.createMany({ data: input.milestones.map((m, sortOrder) => ({ ...m, quoteId, sortOrder })) });
+    await tx.quoteMilestone.createMany({ data: input.milestones.map((m, sortOrder) => ({ label: m.label, percentBps: m.cents ? 0 : m.percentBps, cents: m.cents ?? null, quoteId, sortOrder })) });
   });
 }
 
@@ -665,7 +683,7 @@ async function approve(tx: Tx, actor: Actor, q: QuoteView, choice: { packageId: 
         issuedOn,
         dueOn: issuedOn,
         createdByName: "Proposal approval",
-        items: { create: [{ sortOrder: 0, description: `Deposit (${formatPct(q.depositBps)}) on proposal ${q.number}`, qty: 1, unitCents: totals.depositCents }] },
+        items: { create: [{ sortOrder: 0, description: q.depositCents !== null ? `Deposit on proposal ${q.number}` : `Deposit (${formatPct(q.depositBps)}) on proposal ${q.number}`, qty: 1, unitCents: totals.depositCents }] },
       },
     });
     await recordActivity(tx, actor, { type: "invoice_created", jobId: q.jobId, body: `Draft deposit invoice ${number} for ${formatCents(totals.depositCents)} (check it and send it)` });
@@ -917,7 +935,7 @@ export async function deleteQuoteTemplate(actor: Actor, id: string) {
 
 // ---------- products & services ----------
 
-const catalogInput = z.object({ name: z.string().trim().min(1, "Give it a name").max(200), description: z.string().trim().max(20_000), unit: z.string().trim().max(20), unitCents: cents, taxable: z.boolean(), active: z.boolean() });
+const catalogInput = z.object({ name: z.string().trim().min(1, "Give it a name").max(200), description: z.string().trim().max(20_000), unit: z.string().trim().max(20), unitCents: cents, taxable: z.boolean(), active: z.boolean(), kind: z.enum(["service", "product"]).default("service") });
 export type CatalogInput = z.input<typeof catalogInput>;
 
 export async function listCatalog(actor: Actor, companyId: string, opts: { all?: boolean; q?: string } = {}) {
@@ -964,4 +982,57 @@ export async function countersigners(actor: Actor, companyId: string) {
   if (!canWorkIn(actor, companyId)) throw new NotFoundError("Company not found");
   const users = await db.user.findMany({ where: { active: true, role: { in: ["owner", "office"] } }, select: { id: true, name: true, email: true, role: true, companyIds: true }, orderBy: { name: "asc" } });
   return users.filter((u) => canWorkIn({ kind: "user", ...u }, companyId)).map((u) => ({ id: u.id, name: u.name || u.email }));
+}
+
+/** Add Multiple: several products / services from the catalog at once, each with its quantity. */
+export async function addCatalogItems(actor: Actor, quoteId: string, raw: { picks: { catalogId: string; qty: number }[]; packageId: string | null; optional: boolean }) {
+  const input = z
+    .object({
+      picks: z.array(z.object({ catalogId: z.string().min(1), qty: z.number().min(0, "Quantity can't be negative").max(1_000_000) })).min(1, "Pick at least one product or service").max(100),
+      packageId: z.string().nullable(),
+      optional: z.boolean(),
+    })
+    .parse(raw);
+  return edit(actor, quoteId, `${input.picks.length} line${input.picks.length === 1 ? "" : "s"} added`, async (tx, q) => {
+    if (input.packageId && !q.packages.some((p) => p.id === input.packageId)) throw new ValidationError("That package isn't on this proposal");
+    const rows = await tx.catalogItem.findMany({ where: { companyId: q.companyId, id: { in: input.picks.map((p) => p.catalogId) } } });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    let sortOrder = q.items.length ? Math.max(...q.items.map((i) => i.sortOrder)) + 1 : 0;
+    for (const pick of input.picks) {
+      const c = byId.get(pick.catalogId);
+      if (!c) throw new NotFoundError("One of those products isn't in this company's list");
+      await tx.quoteItem.create({ data: { quoteId, packageId: input.packageId, name: c.name, description: c.description, qty: pick.qty, unit: c.unit || "ea", unitCents: c.unitCents, taxable: c.taxable, kind: c.kind, optional: input.optional, sortOrder: sortOrder++ } });
+    }
+  });
+}
+
+/** The job address for this proposal: one of the customer's addresses, a new one, or back to the job's own (null). */
+export async function setQuoteAddress(actor: Actor, quoteId: string, raw: { propertyId: string | null } | { street: string; unit?: string; city: string; state: string; zip: string }) {
+  return edit(actor, quoteId, "Project address changed", async (tx, q) => {
+    const customerId = q.job.customerId;
+    if (!customerId) throw new ValidationError("This job has no customer to hold an address");
+    let propertyId: string | null;
+    if ("propertyId" in raw) {
+      propertyId = raw.propertyId;
+      if (propertyId) {
+        const prop = await tx.property.findUnique({ where: { id: propertyId } });
+        if (!prop || prop.customerId !== customerId) throw new ValidationError("Pick one of this customer's addresses");
+      }
+      if (propertyId === q.job.propertyId) propertyId = null;
+    } else {
+      const a = z
+        .object({ street: z.string().trim().min(1, "Street is required").max(200), unit: z.string().trim().max(50).default(""), city: z.string().trim().min(1, "City is required").max(100), state: z.string().trim().min(2, "State is required").max(30), zip: z.string().trim().max(20) })
+        .parse(raw);
+      const prop = await tx.property.create({ data: { customerId, street: a.street, unit: a.unit || null, city: a.city, state: a.state.toUpperCase(), zip: a.zip || null } });
+      propertyId = prop.id;
+    }
+    await tx.quote.update({ where: { id: quoteId }, data: { propertyId } });
+  });
+}
+
+/** The customer's addresses, for the builder's "Project address" picker. */
+export async function quoteAddressChoices(actor: Actor, quoteId: string) {
+  const q = await load(actor, quoteId);
+  if (!q.job.customerId) return [];
+  return db.property.findMany({ where: { customerId: q.job.customerId }, orderBy: { createdAt: "asc" }, select: { id: true, street: true, unit: true, city: true, state: true, zip: true } });
 }

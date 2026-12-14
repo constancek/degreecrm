@@ -269,6 +269,7 @@ model Property {
   equipment Equipment[]
   plans     CustomerPlan[]
   recurring RecurringWork[]
+  quotes    Quote[]
 
   @@index([customerId])
 }
@@ -737,6 +738,8 @@ enum JobStatus {
 model Job {
   /// Custom field values by CustomField id (text; see services/custom-fields.ts).
   customFields         Json      @default("{}")
+  /// Bulldog crew link to the secret work order (go.<host>/wo/<token>): no prices, no customer contact. Null = off.
+  workOrderToken       String?   @unique
   id                   String    @id @default(cuid())
   companyId            String    @default("degree")
   leadId               String?
@@ -1830,6 +1833,11 @@ model Quote {
   rejectedAt         DateTime?
   /// Countersign: a person from the company signs the approved proposal too (`countersignName` = who; set when chosen).
   countersign        Boolean     @default(false)
+  /// A fixed deposit in cents (wins over depositBps when set).
+  depositCents       Int?
+  /// The job address for this proposal when it isn't the job's own property.
+  propertyId         String?
+  property           Property?   @relation(fields: [propertyId], references: [id], onDelete: SetNull)
   countersignUserId  String?
   countersignName    String      @default("")
   countersignedAt    DateTime?
@@ -1949,21 +1957,25 @@ model QuotePackage {
 }
 
 model QuoteItem {
-  id          String   @id @default(cuid())
-  quoteId     String
-  packageId   String?
-  name        String
-  description String   @default("")
-  qty         Float    @default(1)
-  unit        String   @default("ea")
-  unitCents   Int      @default(0)
-  taxable     Boolean  @default(true)
+  id           String   @id @default(cuid())
+  quoteId      String
+  packageId    String?
+  name         String
+  description  String   @default("")
+  qty          Float    @default(1)
+  unit         String   @default("ea")
+  unitCents    Int      @default(0)
+  taxable      Boolean  @default(true)
   /// The customer can tick it on; not in the total until they do.
-  optional    Boolean  @default(false)
+  optional     Boolean  @default(false)
   /// Text only, no price.
-  textOnly    Boolean  @default(false)
-  sortOrder   Int
-  createdAt   DateTime @default(now())
+  textOnly     Boolean  @default(false)
+  /// "product" or "service".
+  kind         String   @default("service")
+  /// Length, width, height, rise, run (numbers as typed; see lib/quote-math.ts MEASUREMENTS).
+  measurements Json     @default("{}")
+  sortOrder    Int
+  createdAt    DateTime @default(now())
 
   quote   Quote         @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   package QuotePackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
@@ -1990,6 +2002,8 @@ model QuoteMilestone {
   quoteId    String
   label      String
   percentBps Int
+  /// A fixed amount in cents instead of a percent (percentBps is then 0).
+  cents      Int?
   sortOrder  Int
 
   quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
@@ -2050,6 +2064,8 @@ model CatalogItem {
   unit        String   @default("ea")
   unitCents   Int      @default(0)
   taxable     Boolean  @default(true)
+  /// "product" or "service".
+  kind        String   @default("service")
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
