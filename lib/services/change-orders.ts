@@ -25,7 +25,7 @@ export const changeOrderLink = (token: string) => `${clientUrl()}/co/${token}`;
 const include = {
   items: { orderBy: { sortOrder: "asc" } },
   company: true,
-  quote: { select: { id: true, number: true, displayName: true, status: true, acceptedTotalCents: true, taxRateBps: true } },
+  quote: { select: { id: true, number: true, displayName: true, status: true, acceptedTotalCents: true, taxRateBps: true, token: true } },
   job: { include: { customer: true, property: true, deal: { select: { id: true, title: true, stage: true } } } },
 } satisfies Prisma.ChangeOrderInclude;
 type Loaded = Prisma.ChangeOrderGetPayload<{ include: typeof include }>;
@@ -404,6 +404,18 @@ export async function listChangeOrders(actor: Actor, opts: { companyId: string; 
 export async function changeOrdersForQuote(actor: Actor, quoteId: string) {
   const rows = await db.changeOrder.findMany({ where: { quoteId }, include, orderBy: { createdAt: "asc" } });
   return rows.filter((c) => canWorkIn(actor, c.companyId)).map(view);
+}
+
+/**
+ * For the customer's proposal page (reached by the proposal's private link): change orders they were sent or accepted,
+ * with their own links. Never drafts or cancelled ones.
+ */
+export async function customerChangeOrders(quoteId: string) {
+  const rows = await db.changeOrder.findMany({ where: { quoteId, status: { in: ["sent", "accepted"] } }, include, orderBy: { createdAt: "asc" } });
+  return rows.map((c) => {
+    const v = view(c);
+    return { number: c.number, title: c.title, status: c.status, acceptedOn: c.acceptedAt, totalCents: c.acceptedTotalCents ?? v.totals.totalCents, token: c.token };
+  });
 }
 
 export async function changeOrdersForJob(actor: Actor, jobId: string) {

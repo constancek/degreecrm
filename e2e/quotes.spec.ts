@@ -93,6 +93,7 @@ test("Bulldog proposal: build it, customer picks a package and an add-on, signs;
   await a.getByLabel(/I agree to sign electronically/).check();
   await a.getByRole("button", { name: "Approve and sign" }).click();
   await expect(c.getByText(/Approved and signed by Casey/)).toBeVisible();
+  await expect(c.getByRole("dialog")).toBeHidden();
   const pdf = await page.request.get(`${ORIGIN}${new URL(link).pathname}/pdf`, { headers: { host: "go.localhost:3100" } });
   expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
   await ctx.close();

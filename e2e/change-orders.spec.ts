@@ -73,6 +73,12 @@ test("Bulldog change order: from an approved proposal, add a declined option and
   await sign.getByLabel(/I approve this change/).check();
   await sign.getByRole("button", { name: "Approve and sign" }).click();
   await expect(c.getByRole("status").filter({ hasText: /Approved and signed by Jordan/ })).toBeVisible();
+  await expect(c.getByRole("dialog")).toBeHidden();
+  // From there, the approved proposal lists its change orders and the new project total.
+  await c.getByRole("link", { name: "See your approved proposal and all its change orders" }).click();
+  const coList = c.getByRole("region", { name: "Change orders" });
+  await expect(coList.getByRole("link", { name: /^BRG-CO-\d+ · Pantry upgrade$/ })).toBeVisible();
+  await expect(c.getByTestId("project-total")).toContainText("$10,250.00");
   await ctx.close();
 
   // The office sees it accepted, the job total up, and can draft its invoice.

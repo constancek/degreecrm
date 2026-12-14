@@ -87,6 +87,9 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Bulldog job labels (DripJobs' 23 usual labels offered once in Settings -> Job labels), Attachments tab on jobs, and a
   printable crew Work order (no prices). Proposal files are now capped at 4 MB to match the upload limit (was 15 MB, which
   failed above 4 MB with a vague error).
+- Customer proposal page (go./q/<token>) lists the proposal's sent and accepted change orders with links, and the project
+  total (approved proposal + approved changes). Each change-order page links back to its proposal. Signing windows now close
+  after a successful signature (before, the "Approved" message sat behind the open window).
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

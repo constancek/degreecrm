@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { changeOrderByToken, clientChangeOrder, markChangeOrderViewed } from "@/lib/services/change-orders";
 import { CustomerChangeOrder } from "./co-client";
 
@@ -19,8 +20,15 @@ export default async function CustomerChangeOrderPage({ params }: PageProps<"/co
   await markChangeOrderViewed(c.id);
   return (
     <div className="min-h-screen bg-gray-100">
-      <main className="mx-auto w-full max-w-3xl p-4 sm:py-8">
+      <main className="mx-auto w-full max-w-3xl space-y-3 p-4 sm:py-8">
         <CustomerChangeOrder c={await clientChangeOrder(c)} token={token} />
+        {c.quote.status === "accepted" && (
+          <p className="text-center text-sm">
+            <Link href={`/q/${c.quote.token}`} className="text-gray-700 underline">
+              See your approved proposal and all its change orders
+            </Link>
+          </p>
+        )}
       </main>
     </div>
   );

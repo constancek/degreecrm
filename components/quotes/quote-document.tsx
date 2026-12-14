@@ -428,6 +428,7 @@ function ApproveDialog({ q, totals, packageName, onClose, onSubmit }: { q: Clien
     start(async () => {
       const r = await onSubmit({ name, email, termsAccepted: true, esignConsent: true, signature });
       if (r?.error) setError(r.error);
+      else onClose();
     });
   };
   return (

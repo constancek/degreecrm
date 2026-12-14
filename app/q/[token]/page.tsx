@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { CHANGE_ORDER_STATUS_LABEL } from "@/lib/quote-math";
+import { formatCents } from "@/lib/money";
+import { customerChangeOrders } from "@/lib/services/change-orders";
 import { clientQuote, markQuoteViewed, quoteByToken } from "@/lib/services/quotes";
 import { CustomerQuote } from "./quote-client";
 
@@ -17,10 +21,50 @@ export default async function CustomerQuotePage({ params }: PageProps<"/q/[token
     );
   }
   await markQuoteViewed(q.id);
+  const changes = q.status === "accepted" ? await customerChangeOrders(q.id) : [];
+  const accepted = changes.filter((c) => c.status === "accepted");
+  const base = q.acceptedTotalCents ?? 0;
   return (
     <div className="min-h-screen bg-gray-100">
-      <main className="mx-auto w-full max-w-4xl p-4 sm:py-8">
+      <main className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:py-8">
         <CustomerQuote q={clientQuote(q)} token={token} />
+        {changes.length > 0 && (
+          <section aria-labelledby="co-heading" className="rounded-xl bg-white p-5 shadow-sm">
+            <h2 id="co-heading" className="text-lg font-semibold">
+              Change orders
+            </h2>
+            <ul className="mt-3 divide-y divide-gray-100">
+              {changes.map((c) => (
+                <li key={c.number} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                  <span>
+                    <Link href={`/co/${c.token}`} className="font-medium text-brand underline">
+                      {c.number}
+                      {c.title ? ` · ${c.title}` : ""}
+                    </Link>
+                    <span className="ml-2 text-gray-500">{c.status === "sent" ? "Waiting for your approval" : CHANGE_ORDER_STATUS_LABEL[c.status]}</span>
+                  </span>
+                  <span className="tabular-nums">{formatCents(c.totalCents, { cents: true })}</span>
+                </li>
+              ))}
+            </ul>
+            {accepted.length > 0 && (
+              <dl className="mt-3 space-y-1 border-t border-gray-200 pt-3 text-sm">
+                <div className="flex justify-between">
+                  <dt>Approved proposal</dt>
+                  <dd className="tabular-nums">{formatCents(base, { cents: true })}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt>Approved changes</dt>
+                  <dd className="tabular-nums">{formatCents(accepted.reduce((s, c) => s + c.totalCents, 0), { cents: true })}</dd>
+                </div>
+                <div className="flex justify-between font-semibold" data-testid="project-total">
+                  <dt>Project total</dt>
+                  <dd className="tabular-nums">{formatCents(base + accepted.reduce((s, c) => s + c.totalCents, 0), { cents: true })}</dd>
+                </div>
+              </dl>
+            )}
+          </section>
+        )}
       </main>
     </div>
   );

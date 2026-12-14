@@ -162,6 +162,7 @@ function ApproveDialog({ c, onClose, onSubmit }: { c: ClientChangeOrder; onClose
     start(async () => {
       const r = await onSubmit({ name, email, esignConsent: true, signature });
       if (r?.error) setError(r.error);
+      else onClose();
     });
   };
   return (
