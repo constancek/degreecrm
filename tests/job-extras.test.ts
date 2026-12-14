@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { createMemoryBlobStore, setBlobStore } from "@/lib/integrations/blob";
 import { USUAL_LABELS } from "@/lib/job-label-colors";
-import { addJobFile, addUsualLabels, deleteJobFile, deleteJobLabel, jobFile, jobFiles, listJobLabels, saveJobLabel, setJobFileOnWorkOrder, setJobLabel, workOrder } from "@/lib/services/job-extras";
+import { addJobFile, addUsualLabels, deleteJobFile, deleteJobLabel, jobFile, jobFiles, listJobLabels, saveJobLabel, setDealLabel, setJobFileOnWorkOrder, setJobLabel, workOrder } from "@/lib/services/job-extras";
 import { deleteRemodelJob } from "@/lib/services/remodel-jobs";
 import { approveWithoutSignature, createQuote, saveQuoteItem } from "@/lib/services/quotes";
 import { acceptChangeOrderWithoutSignature, createChangeOrder, saveChangeOrderItem } from "@/lib/services/change-orders";
@@ -54,6 +54,23 @@ describe("job labels", () => {
     const degreeOnly = await makeUser("office", "d@x.test", ["degree"]);
     await expect(setJobLabel(degreeOnly, job.id, labels[0]!.id, true)).rejects.toThrow(/not found/);
     await expect(listJobLabels(degreeOnly, "bulldog")).rejects.toThrow();
+  });
+});
+
+describe("deal labels", () => {
+  it("the same labels go on deals; deleting one takes it off both", async () => {
+    const { owner, job, customer } = await setup();
+    await saveJobLabel(owner, "bulldog", null, { name: "Hot lead", color: "red" });
+    const [hot] = await listJobLabels(owner, "bulldog");
+    const deal = await db.deal.create({ data: { companyId: "bulldog", customerId: customer.id, title: "Kitchen" } });
+    await setDealLabel(owner, deal.id, hot!.id, true);
+    await setJobLabel(owner, job.id, hot!.id, true);
+    expect((await listJobLabels(owner, "bulldog"))[0]!._count).toEqual({ jobs: 1, deals: 1 });
+    expect((await db.activity.findMany({ where: { dealId: deal.id, type: "deal_label" } })).length).toBe(1);
+    const degreeOnly = await makeUser("office", "d@x.test", ["degree"]);
+    await expect(setDealLabel(degreeOnly, deal.id, hot!.id, true)).rejects.toThrow(/not found/);
+    await deleteJobLabel(owner, "bulldog", hot!.id);
+    expect((await db.deal.findUniqueOrThrow({ where: { id: deal.id }, include: { labels: true } })).labels).toHaveLength(0);
   });
 });
 

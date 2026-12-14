@@ -5,7 +5,7 @@ export const SETTINGS_SECTIONS = [
   { key: "crew", label: "Crew paperwork", owner: true },
   { key: "invoices", label: "Invoices", owner: true },
   { key: "proposals", label: "Proposals (Bulldog)", owner: true },
-  { key: "labels", label: "Job labels (Bulldog)", owner: true },
+  { key: "labels", label: "Card labels (Bulldog)", owner: true },
   { key: "taxes", label: "Sales tax", owner: true },
   { key: "terms", label: "Terms and conditions", owner: true },
   { key: "texts", label: "Automatic texts", owner: true, href: "/settings/texts" },

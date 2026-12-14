@@ -1589,7 +1589,8 @@ model Deal {
   /// e.g. dj-deal:<id> when copied in from DripJobs.
   importRef String? @unique
 
-  tasks Task[]
+  tasks  Task[]
+  labels JobLabel[]
 
   @@index([companyId, stage])
   @@index([customerId])
@@ -1933,6 +1934,7 @@ model JobLabel {
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   jobs    Job[]
+  deals   Deal[]
 
   @@unique([companyId, name])
 }

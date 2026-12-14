@@ -103,7 +103,7 @@ export async function dealBoard(actor: Actor, companyId: string) {
   const now = new Date();
   const rows = await db.deal.findMany({
     where: { companyId, stage: { not: "won" } },
-    include: { customer: { select: { id: true, name: true } }, property: { select: { street: true } }, job: { select: { id: true, number: true, totalCents: true, status: true } } },
+    include: { customer: { select: { id: true, name: true } }, property: { select: { street: true } }, job: { select: { id: true, number: true, totalCents: true, status: true } }, labels: { select: { id: true, name: true, color: true }, orderBy: { sortOrder: "asc" } } },
     orderBy: [{ appointmentAt: { sort: "asc", nulls: "last" } }, { updatedAt: "desc" }],
     take: 1000,
   });

@@ -96,6 +96,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   (/work-orders: live jobs, soonest next scheduled day first, crew, link to each printable work order).
 - Bulldog Home: today's job-schedule days and deal appointments, tasks due (mine + anyone's), and the Open jobs tile now
   counts all open jobs (it stopped at 8 before).
+- Card labels: the same labels go on deals (deal page + sales pipeline cards); Settings section renamed "Card labels (Bulldog)".
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

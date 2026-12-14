@@ -162,7 +162,7 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - services/job-schedule.ts (Bulldog only): the Job Schedule (/schedule, Month / 3 Days) and each job's Schedule tab. A `JobEvent`
   is a plan for the office (crew days, inspections, deliveries, meetings); it never texts anyone. Saving one widens the job's
   start/end dates to cover it, never shrinks them. Degree keeps using /calendar.
-- services/job-extras.ts (Bulldog only): job labels (owner sets them in Settings -> Job labels; anyone in the company tags jobs;
+- services/job-extras.ts (Bulldog only): card labels on jobs and deals (owner sets them in Settings -> Card labels; anyone in the company tags jobs;
   shown on the job, pipeline cards and list), job attachments (photos/PDFs up to 4 MB, private, office only), and the crew work
   order (/jobs/[id]/work-order, printable): days, approved scope (chosen package + taken options + accepted change orders), crew
   note, checklist, photos marked for it. Never shows prices. Nothing is sent.

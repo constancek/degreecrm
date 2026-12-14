@@ -61,3 +61,8 @@ export async function addUsualLabelsAction(companyId: string) {
   const user = await requireOffice();
   return run(["/settings"], () => X.addUsualLabels(user, companyId), "Added");
 }
+
+export async function setDealLabelAction(dealId: string, labelId: string, on: boolean) {
+  const user = await requireOffice();
+  return run([`/sales/${dealId}`, "/sales"], () => X.setDealLabel(user, dealId, labelId, on));
+}

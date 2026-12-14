@@ -46,6 +46,24 @@ test("Bulldog job labels, attachments and the crew work order", async ({ page })
   await expect(labels.getByText("Permit Pend.", { exact: true }).first()).toBeVisible();
   await expect(labels.getByRole("button", { name: "Remove label Permit Pend." })).toBeAttached();
 
+  // The same labels go on deals (and their pipeline cards).
+  await page.goto("/sales?new=1");
+  const lead = page.getByRole("dialog");
+  await lead.getByLabel("Deal name").fill(`Attic ${stamp}`);
+  await lead.getByLabel("Customer name").fill(`Drew ${stamp}`);
+  await lead.getByLabel("Street").fill("7 Sample Ct");
+  await lead.getByRole("button", { name: "Add lead" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Attic ${stamp}` })).toBeVisible();
+  const dealLabels = page.getByRole("group", { name: "Labels" });
+  await expect(async () => {
+    await dealLabels.getByText("+ Add label").click();
+    await expect(dealLabels.getByRole("button", { name: "Add label Need Access" })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await dealLabels.getByRole("button", { name: "Add label Need Access" }).click();
+  await expect(dealLabels.getByRole("button", { name: "Remove label Need Access" })).toBeAttached();
+  await page.goto("/sales");
+  await expect(page.getByRole("article").filter({ hasText: `Attic ${stamp}` }).getByText("Need Access")).toBeVisible();
+
   // It shows on the jobs pipeline card.
   await page.goto("/jobs/board");
   const card = page.getByRole("article").filter({ hasText: `Basement ${stamp}` });
@@ -67,7 +85,7 @@ test("Bulldog job labels, attachments and the crew work order", async ({ page })
   await expect(files.getByRole("button", { name: "Take off the work order: before.png" })).toBeVisible();
 
   // The work order: scope without prices, and the photo.
-  await page.getByRole("link", { name: "Work order" }).click();
+  await page.getByRole("link", { name: "Work order", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: /^Work order · BRG-/ })).toBeVisible();
   await expect(page.getByText("Frame walls")).toBeVisible();
   await expect(page.getByRole("img", { name: "before.png" })).toBeVisible();

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LabelChips } from "@/components/ops/label-picker";
 import { redirect } from "next/navigation";
 import * as I from "@/components/ui/icons";
 import { FormDialog } from "@/components/ui/form-dialog";
@@ -61,6 +62,7 @@ export default async function SalesPipelinePage({ searchParams }: PageProps<"/sa
                       {d.title}
                     </Link>
                     <p className="text-xs text-gray-500">{d.source || "No lead source"}</p>
+                    <LabelChips labels={d.labels} />
                     <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-gray-50 px-3 py-2 text-sm">
                       {d.appointmentAt ? (
                         <span className={`flex items-center gap-2 ${d.appointmentPast ? "text-rose-600" : "text-gray-800"}`}>

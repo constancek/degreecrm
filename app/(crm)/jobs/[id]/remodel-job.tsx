@@ -17,7 +17,7 @@ import { quotesForJob } from "@/lib/services/quotes";
 import { changeOrdersForJob } from "@/lib/services/change-orders";
 import { JOB_EVENT_LABEL, jobEvents, scheduleCrew, scheduleUsers } from "@/lib/services/job-schedule";
 import { FormDialog } from "@/components/ui/form-dialog";
-import { labelClass } from "@/lib/job-label-colors";
+import { LabelPicker } from "@/components/ops/label-picker";
 import { jobFiles, listJobLabels } from "@/lib/services/job-extras";
 import { tasksFor } from "@/lib/services/tasks";
 import { saveTaskAction } from "../../task-actions";
@@ -99,7 +99,6 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
   ]);
   const [allLabels, onJob, files, todos] = await Promise.all([listJobLabels(user, job.companyId), db.jobLabel.findMany({ where: { jobs: { some: { id } } }, select: { id: true } }), jobFiles(user, id), tasksFor(user, { jobId: id })]);
   const hasLabel = new Set(onJob.map((l) => l.id));
-  const labels = allLabels.filter((l) => hasLabel.has(l.id));
   const today = easternYmd(new Date());
   const { committedCents, paidCents, unpaidCents, openItems } = summarizePos(pos);
   const over = job.materialsBudgetCents > 0 && committedCents > job.materialsBudgetCents;
@@ -150,33 +149,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
               <span className="text-gray-500">({DEAL_STAGE_LABEL[deal.stage]})</span>
             </p>
           )}
-          <div aria-label="Labels" role="group" className="mt-2 flex flex-wrap items-center gap-1.5">
-            {labels.map((l) => (
-              <span key={l.id} className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${labelClass(l.color)}`}>
-                {l.name}
-              </span>
-            ))}
-            <details className="relative">
-              <summary className="cursor-pointer list-none rounded-full border border-dashed border-gray-300 px-2.5 py-0.5 text-xs text-gray-600 hover:bg-gray-50">{labels.length ? "Labels" : "+ Add label"}</summary>
-              <div className="absolute z-20 mt-1 w-60 space-y-1 rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
-                {allLabels.length === 0 ? (
-                  <p className="p-1 text-xs text-gray-600">
-                    No labels yet.{" "}
-                    <Link href="/settings?section=labels" className="text-brand underline">
-                      Set them up in Settings
-                    </Link>
-                  </p>
-                ) : (
-                  allLabels.map((l) => (
-                    <ActionButton key={l.id} className="flex w-full items-center justify-between gap-2 rounded px-1.5 py-1 text-left text-xs hover:bg-gray-50" label={`${hasLabel.has(l.id) ? "Remove" : "Add"} label ${l.name}`} action={setJobLabelAction.bind(null, job.id, l.id, !hasLabel.has(l.id))}>
-                      <span className={`rounded-full px-2 py-0.5 font-semibold ring-1 ${labelClass(l.color)}`}>{l.name}</span>
-                      <span aria-hidden className="text-gray-700">{hasLabel.has(l.id) ? "✓" : ""}</span>
-                    </ActionButton>
-                  ))
-                )}
-              </div>
-            </details>
-          </div>
+          <LabelPicker all={allLabels} on={hasLabel} toggle={(labelId, add) => setJobLabelAction.bind(null, job.id, labelId, add)} />
           <div className="mt-3 flex flex-wrap gap-2">
             <Link href={`/jobs/${job.id}/work-order`} className="btn-secondary">
               Work order

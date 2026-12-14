@@ -23,7 +23,7 @@ async function remodelJob(actor: Actor, jobId: string) {
 
 export async function listJobLabels(actor: Actor, companyId: string) {
   requireCompany(actor, companyId);
-  return db.jobLabel.findMany({ where: { companyId }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { jobs: true } } } });
+  return db.jobLabel.findMany({ where: { companyId }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { jobs: true, deals: true } } } });
 }
 
 const labelInput = z.object({ name: z.string().trim().min(1, "Give the label a name").max(40, "Keep it under 40 characters"), color: z.enum(LABEL_COLORS) });
@@ -186,4 +186,16 @@ export async function workOrderList(actor: Actor, companyId: string, today: stri
   return jobs
     .map((j) => ({ ...j, next: j.events[0] ? { ...j.events[0], crew: j.events[0].crewIds.map((id) => crewName.get(id) ?? "Former crew") } : null }))
     .sort((a, b) => (a.next?.startDate ?? a.startDate ?? "9999").localeCompare(b.next?.startDate ?? b.startDate ?? "9999"));
+}
+
+/** Turns one label on or off for a deal (DripJobs card labels go on deal cards too). */
+export async function setDealLabel(actor: Actor, dealId: string, labelId: string, on: boolean) {
+  const deal = await db.deal.findUnique({ where: { id: dealId } });
+  if (!deal || !canWorkIn(actor, deal.companyId)) throw new NotFoundError("Deal not found");
+  const label = await db.jobLabel.findFirst({ where: { id: labelId, companyId: deal.companyId } });
+  if (!label) throw new NotFoundError("Label not found");
+  await db.$transaction(async (tx) => {
+    await tx.deal.update({ where: { id: dealId }, data: { labels: on ? { connect: { id: labelId } } : { disconnect: { id: labelId } } } });
+    await recordActivity(tx, actor, { type: "deal_label", dealId, customerId: deal.customerId, body: `${on ? "Label added" : "Label removed"}: ${label.name}` });
+  });
 }

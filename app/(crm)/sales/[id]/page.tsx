@@ -23,6 +23,10 @@ import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
 import { quotesForJob } from "@/lib/services/quotes";
 import { scheduleUsers } from "@/lib/services/job-schedule";
 import { tasksFor } from "@/lib/services/tasks";
+import { LabelPicker } from "@/components/ops/label-picker";
+import { listJobLabels } from "@/lib/services/job-extras";
+import { db } from "@/lib/db";
+import { setDealLabelAction } from "../../job-extras-actions";
 import { saveTaskAction } from "../../task-actions";
 import { TaskFields, TaskList } from "../../tasks/task-list";
 
@@ -46,7 +50,12 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
   const address = p ? formatAddress(p) : "";
   const won = d.stage === "won";
   const quotes = d.job ? await quotesForJob(user, d.companyId, d.job.id) : [];
-  const [tasks, taskUsers] = await Promise.all([tasksFor(user, { dealId: d.id }), scheduleUsers(user, d.companyId)]);
+  const [tasks, taskUsers, allLabels, onDeal] = await Promise.all([
+    tasksFor(user, { dealId: d.id }),
+    scheduleUsers(user, d.companyId),
+    listJobLabels(user, d.companyId),
+    db.jobLabel.findMany({ where: { deals: { some: { id: d.id } } }, select: { id: true } }),
+  ]);
   const openTasks = tasks.filter((t) => !t.doneAt).length;
 
   return (
@@ -62,6 +71,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
           </nav>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{d.title}</h1>
           <p className="mt-0.5 text-sm text-gray-500">Created {timeAgo(d.createdAt)}</p>
+          <LabelPicker all={allLabels} on={new Set(onDeal.map((l) => l.id))} toggle={(labelId, add) => setDealLabelAction.bind(null, d.id, labelId, add)} />
           <div className="mt-3 flex flex-wrap gap-2">
             <FormDialog button="Edit deal" title={`Edit ${d.title}`} wide action={updateDealAction.bind(null, id)}>
               <div className="grid gap-4 sm:grid-cols-2">
