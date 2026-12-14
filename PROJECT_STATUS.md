@@ -142,6 +142,9 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   discount can be picked from them or typed in, in dollars or as a percent of the subtotal (follows what the customer picks;
   shown as "Name (10%)" on the proposal, customer page and PDF). The pick is copied, so later edits never change a proposal.
   Degree estimates keep their typed package prices.
+- Estimate templates (EST-04, Degree): "Save as template" on any estimate (name + category) keeps its three packages, prices,
+  add-ons, assumptions/exclusions and payment schedule (not tax). The lead's New proposal page has "Start from a template"
+  (this trade first); Price book -> Estimate templates lists them by category to rename or delete.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
   keeps its purple + Montserrat heads. Layouts and wiring unchanged. Middle-dot meta lines are now commas (six that tests
   check are kept); red/green/amber are remapped to the theme's error/success/ochre.
@@ -155,7 +158,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).
-4. Estimate templates, configurable pipeline columns, then the rest of gap-analysis.md.
+4. Configurable pipeline columns, then the rest of gap-analysis.md.
 
 ## Open
 - npm audit still lists 7 high (transitive: prisma tooling, @vercel/blob -> zod); fixing needs breaking changes.

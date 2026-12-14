@@ -13,6 +13,7 @@ async function main() {
 
   await db.$transaction([
     db.company.updateMany({ data: { goalCollectedCents: null, goalSoldCents: null } }),
+    db.estimateTemplate.deleteMany(),
     db.discount.deleteMany(),
     db.customField.deleteMany(),
     db.leadSourceName.deleteMany(),

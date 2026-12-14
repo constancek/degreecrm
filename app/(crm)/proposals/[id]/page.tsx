@@ -17,6 +17,8 @@ import { formatCents } from "@/lib/money";
 import { RecordDepositForm } from "@/components/ops/ops-forms";
 import { estimateNumber } from "@/lib/estimate";
 import { TIER_LABELS } from "@/lib/tiers";
+import { SaveAsTemplateButton } from "@/components/estimates/template-parts";
+import { listEstimateTemplates } from "@/lib/services/estimate-templates";
 
 export const metadata: Metadata = { title: "Proposal" };
 
@@ -244,6 +246,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
           </section>
         )}
         {!editable && p.status !== "signed" && <ReviseButton proposalId={p.id} />}
+        {runsService(user) && <SaveAsTemplateButton proposalId={p.id} categories={[...new Set((await listEstimateTemplates()).map((t) => t.category).filter(Boolean))]} />}
       </aside>
     </div>
   );

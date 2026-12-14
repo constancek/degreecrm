@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireServiceOffice } from "@/lib/session";
 import { listPriceBook } from "@/lib/services/pricebook";
 import { PriceBookEditor } from "./pricebook-editor";
@@ -12,7 +13,12 @@ export default async function PriceBookPage({ searchParams }: PageProps<"/priceb
   const items = await listPriceBook({ includeInactive: inactive === "1" });
   return (
     <div className="mx-auto w-full max-w-6xl p-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Price book</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Price book</h1>
+        <Link href="/estimate-templates" className="btn-secondary">
+          Estimate templates
+        </Link>
+      </div>
       <p className="mt-1 text-sm text-gray-600">
         Claude builds proposals only from these items and never invents prices. Anything missing is flagged &ldquo;needs
         price&rdquo; in the draft.

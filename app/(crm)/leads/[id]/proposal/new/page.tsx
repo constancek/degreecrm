@@ -6,6 +6,8 @@ import { getLead } from "@/lib/services/leads";
 import { NotFoundError } from "@/lib/services/actor";
 import { listPriceBook } from "@/lib/services/pricebook";
 import { GenerateForm } from "./generate-form";
+import { StartFromTemplate } from "@/components/estimates/template-parts";
+import { listEstimateTemplates } from "@/lib/services/estimate-templates";
 
 export const metadata: Metadata = { title: "New proposal" };
 // Claude can take a minute or two to draft three options.
@@ -18,7 +20,7 @@ export default async function NewProposalPage({ params }: PageProps<"/leads/[id]
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const bookSize = (await listPriceBook({ trade: lead.trade })).length;
+  const [bookSize, templates] = await Promise.all([listPriceBook({ trade: lead.trade }).then((b) => b.length), listEstimateTemplates()]);
 
   return (
     <div className="mx-auto w-full max-w-3xl p-4">
@@ -35,6 +37,7 @@ export default async function NewProposalPage({ params }: PageProps<"/leads/[id]
           first for better drafts.
         </p>
       )}
+      {templates.length > 0 && <StartFromTemplate leadId={lead.id} templates={templates.map((t) => ({ id: t.id, name: t.name, category: t.category, match: t.trade === lead.trade }))} />}
       <GenerateForm leadId={lead.id} trade={lead.trade} />
     </div>
   );

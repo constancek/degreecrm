@@ -1618,6 +1618,23 @@ model Discount {
   @@unique([companyId, name])
 }
 
+/// Degree estimate templates: the three packages (titles, scope lines, add-ons, prices), summary, terms lists and payment
+/// schedule of an estimate, saved under a category. Starting from one makes an ordinary draft; tax comes from the address.
+model EstimateTemplate {
+  id            String   @id @default(cuid())
+  name          String
+  category      String   @default("")
+  trade         Trade
+  /// proposalEditInput shape (lib/services/proposals.ts) without tax.
+  data          Json
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([name])
+  @@index([category])
+}
+
 /// What's owed for a plan. Paying is recorded by hand; nothing is charged.
 model PlanBill {
   id          String            @id @default(cuid())

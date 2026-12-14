@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { requireUser } from "@/lib/session";
+import type { FormResult } from "@/lib/server/form";
 import { DraftError } from "@/lib/integrations/claude";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/services/actor";
 import {
@@ -16,6 +17,7 @@ import {
   type ProposalContentInput,
 } from "@/lib/services/proposals";
 import { savePriceBookItem } from "@/lib/services/pricebook";
+import { deleteEstimateTemplate, renameEstimateTemplate, saveEstimateTemplate, startFromTemplate } from "@/lib/services/estimate-templates";
 
 function message(err: unknown): string {
   if (err instanceof z.ZodError) return err.issues.map((i) => i.message).join(" ");
@@ -135,4 +137,53 @@ export async function addToPriceBookAction(input: {
   } catch (err) {
     return { error: message(err) };
   }
+}
+
+// ---- Estimate templates -------------------------------------------------------
+
+export async function saveEstimateTemplateAction(proposalId: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireUser();
+  try {
+    await saveEstimateTemplate(user, proposalId, { name: String(fd.get("name") ?? ""), category: String(fd.get("category") ?? "") });
+  } catch (err) {
+    return { error: message(err) };
+  }
+  revalidatePath("/estimate-templates");
+  return { ok: "Saved as a template" };
+}
+
+export async function renameEstimateTemplateAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireUser();
+  try {
+    await renameEstimateTemplate(user, id, { name: String(fd.get("name") ?? ""), category: String(fd.get("category") ?? "") });
+  } catch (err) {
+    return { error: message(err) };
+  }
+  revalidatePath("/estimate-templates");
+  return { ok: "Saved" };
+}
+
+export async function deleteEstimateTemplateAction(id: string): Promise<{ error?: string }> {
+  const user = await requireUser();
+  try {
+    await deleteEstimateTemplate(user, id);
+  } catch (err) {
+    return { error: message(err) };
+  }
+  revalidatePath("/estimate-templates");
+  return {};
+}
+
+export async function startFromTemplateAction(leadId: string, _prev: GenerateState, fd: FormData): Promise<GenerateState> {
+  const user = await requireUser();
+  let id: string;
+  try {
+    const templateId = String(fd.get("templateId") ?? "");
+    if (!templateId) return { error: "Pick a template" };
+    id = (await startFromTemplate(user, leadId, templateId)).id;
+  } catch (err) {
+    return { error: message(err) };
+  }
+  revalidatePath(`/leads/${leadId}`);
+  redirect(`/proposals/${id}`);
 }

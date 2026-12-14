@@ -208,6 +208,8 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   (`tickRecurringWork`, every 10 min) closes booked visits and keeps open-ended work listed 12 months ahead.
 - services/discounts.ts: saved `Discount` per company (owner). `Quote.discountBps` (percent of the subtotal picked) wins over
   `discountCents` in `quoteTotals`; `setQuoteDiscount({ discountId })` copies a saved one. Seed and test reset clear the table.
+- services/estimate-templates.ts (Degree): `EstimateTemplate.data` = `toEditInput` shape without tax; `startFromTemplate` =
+  `createProposalDraft` + `saveProposal` (keeps add-on prices and schedule). Saving/renaming/deleting: runsService; any user starts.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.
