@@ -4,7 +4,8 @@ import { login } from "./helpers";
 test("Degree Activity: a website request shows under Leads and stages, linked to the lead", async ({ page, request }) => {
   const stamp = Date.now();
   await request.post("/api/intake/web", {
-    headers: { origin: "https://cincydegreeofcomfort.com" },
+    // Its own client address, so it doesn't use up the shared per-address limit the other web-form tests rely on.
+    headers: { origin: "https://cincydegreeofcomfort.com", "x-forwarded-for": "203.0.113.42" },
     data: { name: `Feed Person ${stamp}`, phone: `513555${String(stamp).slice(-4)}`, street: "9 Feed St", message: "Water heater leaking" },
   });
   await login(page);

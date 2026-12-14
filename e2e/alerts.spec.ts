@@ -4,7 +4,8 @@ import { login } from "./helpers";
 test("alerts: a website request lights the bell; opening Alerts lists it and clears the bell", async ({ page, request }) => {
   const stamp = Date.now();
   await request.post("/api/intake/web", {
-    headers: { origin: "https://cincydegreeofcomfort.com" },
+    // Its own client address, so it doesn't use up the shared per-address limit the other web-form tests rely on.
+    headers: { origin: "https://cincydegreeofcomfort.com", "x-forwarded-for": "203.0.113.41" },
     data: { name: `Alert Person ${stamp}`, phone: `513555${String(stamp).slice(-4)}`, street: "5 Bell St", message: "Furnace noise" },
   });
   await login(page);
