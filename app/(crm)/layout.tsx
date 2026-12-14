@@ -46,6 +46,7 @@ const NAV: Record<"service" | "remodel", { title?: string; items: Item[] }[]> =
       {
         items: [
           { href: "/texts", label: "Texts", icon: "message" },
+          { href: "/activity", label: "Activity", icon: "doc" },
           { href: "/pay", label: "Pay", icon: "dollar" },
           { href: "/crew", label: "Crew", icon: "users" },
           { href: "/timesheets", label: "Timesheets", icon: "clock" },

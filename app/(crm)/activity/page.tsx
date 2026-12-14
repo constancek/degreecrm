@@ -1,25 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { runsService } from "@/lib/services/actor";
 import { companyScope } from "@/lib/company-scope";
 import { formatDateTime } from "@/lib/format";
-import { FEED_KINDS, activityFeed, type FeedKind } from "@/lib/services/activity-feed";
-import { scheduleUsers } from "@/lib/services/job-schedule";
+import { activityFeed, feedKinds, feedUsers } from "@/lib/services/activity-feed";
 import { FilterSelect } from "../schedule/filters";
 
 export const metadata: Metadata = { title: "Activity" };
 
 const dayFmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
-/** Bulldog: what happened on every deal and job, newest first. */
+/** What happened on every record of the company, newest first: Bulldog deals and jobs, Degree leads and service jobs. */
 export default async function ActivityPage({ searchParams }: PageProps<"/activity">) {
   const { user, current } = await companyScope();
-  if (current.kind !== "remodel") redirect("/home");
+  if (current.kind === "service" && !runsService(user)) redirect("/jobs");
+  const KINDS = feedKinds(current.kind);
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const kind = one("kind") in FEED_KINDS ? (one("kind") as FeedKind) : undefined;
+  const kind = one("kind") in KINDS ? one("kind") : undefined;
   const before = one("before") && !Number.isNaN(Date.parse(one("before"))) ? new Date(one("before")) : undefined;
-  const [feed, users] = await Promise.all([activityFeed(user, current.id, { kind, userId: one("user") || undefined, before }), scheduleUsers(user, current.id)]);
+  const [feed, users] = await Promise.all([activityFeed(user, current.id, { kind, userId: one("user") || undefined, before }), feedUsers(user, current)]);
   const days = new Map<string, typeof feed.rows>();
   for (const a of feed.rows) {
     const k = dayFmt.format(a.createdAt);
@@ -31,7 +32,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/activit
     <div className="mx-auto w-full max-w-4xl space-y-5 p-4 sm:p-6">
       <h1 className="text-3xl font-semibold tracking-tight">Activity</h1>
       <div className="flex flex-wrap items-center gap-3">
-        <FilterSelect name="kind" label="What" options={[{ value: "", label: "Everything" }, ...Object.entries(FEED_KINDS).map(([value, k]) => ({ value, label: k.label }))]} />
+        <FilterSelect name="kind" label="What" options={[{ value: "", label: "Everything" }, ...Object.entries(KINDS).map(([value, k]) => ({ value, label: k.label }))]} />
         <FilterSelect name="user" label="Who" options={[{ value: "", label: "Everyone" }, ...users.map((u) => ({ value: u.id, label: u.name }))]} />
         {before && (
           <Link href="/activity" className="text-sm text-brand underline">
@@ -59,15 +60,23 @@ export default async function ActivityPage({ searchParams }: PageProps<"/activit
                         </Link>
                       </>
                     )}
-                    {a.job && (
+                    {a.lead && (
                       <>
                         {", "}
-                        <Link href={`/jobs/${a.job.id}`} className="text-brand hover:underline">
-                          {a.job.number} {a.job.title}
+                        <Link href={`/leads/${a.lead.id}`} className="text-brand hover:underline">
+                          {a.lead.customer.name}: {a.lead.title}
                         </Link>
                       </>
                     )}
-                    {a.customer && !a.deal && !a.job && `, ${a.customer.name}`}
+                    {a.job && !a.lead && (
+                      <>
+                        {", "}
+                        <Link href={`/jobs/${a.job.id}`} className="text-brand hover:underline">
+                          {[a.job.number, a.job.title].filter(Boolean).join(" ")}
+                        </Link>
+                      </>
+                    )}
+                    {a.customer && !a.deal && !a.job && !a.lead && `, ${a.customer.name}`}
                   </p>
                 </li>
               ))}

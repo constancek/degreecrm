@@ -198,6 +198,8 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - services/alerts.ts: the bell + /alerts. `ALERT_TYPES` = Activity types that count when `userId` is null (customer/system);
   scope = Degree leads (runsService) + jobs/deals of the person's companies; `User.alertsSeenAt` marks them seen (only forward).
   New customer-facing events should record an Activity with one of these types (or add the type) to show up.
+- services/activity-feed.ts: /activity for both companies. Bulldog = jobs without a lead + deals (`FEED_KINDS`); Degree = rows with
+  a lead or a Degree job (`SERVICE_FEED_KINDS`, runsService only). `feedUsers` adds techs for Degree.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

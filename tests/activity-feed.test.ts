@@ -28,4 +28,27 @@ describe("activity feed", () => {
     const degreeOnly = await makeUser("office", "d@x.test", ["degree"]);
     await expect(activityFeed(degreeOnly, "bulldog")).rejects.toThrow();
   });
+
+  it("Degree: leads and service jobs, Degree filter groups, techs as people; Bulldog-only office staff can't open it", async () => {
+    const owner = await makeUser("owner", "o@x.test");
+    const tech = await makeUser("tech", "t@x.test");
+    const customer = await db.customer.create({ data: { name: "Lee Ray" } });
+    const lead = await db.lead.create({ data: { customerId: customer.id, title: "No heat", trade: "hvac" } });
+    const bulldogJob = await db.job.create({ data: { companyId: "bulldog", number: "BRG-2", customerId: customer.id, title: "Deck", status: "scheduled", totalCents: 0, depositCents: 0 } });
+    const at = (m: number) => new Date(Date.UTC(2026, 11, 13, 12, m));
+    await db.activity.create({ data: { type: "stage_changed", body: "Moved to Scheduled", leadId: lead.id, userId: owner.id, createdAt: at(1) } });
+    await db.activity.create({ data: { type: "visit_status", body: "On the way", leadId: lead.id, userId: tech.id, createdAt: at(2) } });
+    await db.activity.create({ data: { type: "proposal_signed", body: "Signed", leadId: lead.id, createdAt: at(3) } });
+    await db.activity.create({ data: { type: "note", body: "Bulldog note", jobId: bulldogJob.id, userId: owner.id, createdAt: at(4) } });
+
+    const all = await activityFeed(owner, "degree");
+    expect(all.rows.map((a) => a.body)).toEqual(["Signed", "On the way", "Moved to Scheduled"]);
+    expect(all.rows[0]!.lead).toMatchObject({ id: lead.id, customer: { name: "Lee Ray" } });
+    expect((await activityFeed(owner, "degree", { kind: "visits" })).rows.map((a) => a.body)).toEqual(["On the way"]);
+    expect((await activityFeed(owner, "degree", { kind: "estimates" })).rows.map((a) => a.body)).toEqual(["Signed"]);
+    expect((await activityFeed(owner, "degree", { kind: "leads" })).rows.map((a) => a.body)).toEqual(["Moved to Scheduled"]);
+    expect((await activityFeed(owner, "degree", { userId: tech.id })).rows.map((a) => a.body)).toEqual(["On the way"]);
+    const bulldogOnly = await makeUser("office", "b@x.test", ["bulldog"]);
+    await expect(activityFeed(bulldogOnly, "degree")).rejects.toThrow();
+  });
 });

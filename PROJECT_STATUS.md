@@ -129,6 +129,8 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Alerts (COM-03, office and owner): a bell in the top bar counts what customers did since you last looked (web and booking
   requests, estimates/proposals/change orders opened, signed, declined, change requests, deposits and payments); /alerts lists
   the latest 50 with links. Read from Activity rows with no staff user; per-person `alertsSeenAt`. Nothing is sent.
+- Degree Activity (SET-02 audit history): /activity now works for Degree too (menu: after Texts), over leads and service jobs,
+  with Degree groups (leads and stages, estimates, visits, jobs and payments, texts) and every staff member, techs included.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
   keeps its purple + Montserrat heads. Layouts and wiring unchanged. Middle-dot meta lines are now commas (six that tests
   check are kept); red/green/amber are remapped to the theme's error/success/ochre.
