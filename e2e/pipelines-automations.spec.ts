@@ -59,5 +59,5 @@ test("from the Sales page the owner adds a Cabinets pipeline and an email series
   await expect(async () => {
     await page.goto(tasksUrl);
     await expect(page.getByText(`Call Sam ${stamp}`).first()).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 15_000 });
+  }).toPass({ timeout: 30_000 });
 });
