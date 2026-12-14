@@ -144,6 +144,8 @@ model User {
   /// Last time the inbound calendar poll ran for this user.
   googleCalendarPolledAt    DateTime?
   lastLoginAt               DateTime?
+  /// Alerts (customer and system activity) newer than this are "new" for this person. Null = never opened.
+  alertsSeenAt              DateTime?
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
@@ -308,6 +310,7 @@ model Activity {
   @@index([dealId, createdAt])
   @@index([quoteId, createdAt])
   @@index([changeOrderId, createdAt])
+  @@index([type, createdAt])
 }
 
 /// Outbound notifications queue (Discord now; more channels later) so an outage never blocks the app.

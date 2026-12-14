@@ -1,6 +1,7 @@
 import { signOut } from "@/lib/auth";
 import { companyScope } from "@/lib/company-scope";
 import { unreadTexts } from "@/lib/services/text-inbox";
+import { alertCount } from "@/lib/services/alerts";
 import { requireUser } from "@/lib/session";
 import { cookies } from "next/headers";
 import {
@@ -122,7 +123,7 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
   const isTech = user.role === "tech";
   const scope = isTech ? null : await companyScope();
   const kind = scope?.current.kind;
-  const unread = kind === "service" ? await unreadTexts(user) : 0;
+  const [unread, alerts] = await Promise.all([kind === "service" ? unreadTexts(user) : 0, isTech ? undefined : alertCount(user)]);
 
   const groups: NavGroup[] = kind
     ? NAV[kind]
@@ -173,6 +174,7 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
       initialCollapsed={(await cookies()).get(COLLAPSED_COOKIE)?.value === "1"}
       user={{ name: user.name ?? user.email ?? "", role: user.role }}
       logout={logout}
+      alerts={alerts}
     >
       {children}
     </AppShell>

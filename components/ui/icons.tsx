@@ -120,6 +120,12 @@ export const ClockIcon = (p: P) => (
     <path d="M12 7v5l3 2" />
   </Svg>
 );
+export const BellIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
+  </Svg>
+);
 export const CartIcon = (p: P) => (
   <Svg {...p}>
     <path d="M3 3h2l2.4 12h11l2-8H6" />

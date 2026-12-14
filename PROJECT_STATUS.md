@@ -126,6 +126,9 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Lead sources (LED-04, Settings -> Lead sources, owner, per company; "Add the usual sources" for a start): Degree leads get
   "Heard about us" (new lead + lead page; the sales report adds them up), Bulldog's deal Lead source offers them as you type.
   Rename carries over to the records; turning one off keeps it on them. Degree's old Source (phone/web form/Claude) stays.
+- Alerts (COM-03, office and owner): a bell in the top bar counts what customers did since you last looked (web and booking
+  requests, estimates/proposals/change orders opened, signed, declined, change requests, deposits and payments); /alerts lists
+  the latest 50 with links. Read from Activity rows with no staff user; per-person `alertsSeenAt`. Nothing is sent.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
   keeps its purple + Montserrat heads. Layouts and wiring unchanged. Middle-dot meta lines are now commas (six that tests
   check are kept); red/green/amber are remapped to the theme's error/success/ochre.

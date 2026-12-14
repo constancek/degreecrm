@@ -95,6 +95,7 @@ export function AppShell({
   initialCollapsed,
   user,
   logout,
+  alerts,
   children,
 }: {
   company: { name: string; color: string };
@@ -107,6 +108,8 @@ export function AppShell({
   initialCollapsed: boolean;
   user: { name: string; role: string };
   logout: () => Promise<void>;
+  /** New alerts for the bell; undefined = no bell (techs). */
+  alerts?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -328,7 +331,10 @@ export function AppShell({
               />
             </form>
           )}
-          <UserMenu user={user} color={company.color} logout={logout} />
+          <div className="ml-auto flex items-center gap-1">
+            {alerts !== undefined && <AlertBell count={alerts} />}
+            <UserMenu user={user} color={company.color} logout={logout} />
+          </div>
         </header>
         <div className="flex flex-1">
           <aside className={`sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 border-r border-gray-200 bg-white transition-[width] lg:block print:hidden ${collapsed ? "w-[72px]" : "w-60"}`}>
@@ -407,10 +413,25 @@ export function AppShell({
               {company.name}
             </span>
           )}
+          {alerts !== undefined && <AlertBell count={alerts} className="ml-auto" />}
         </header>
         <main className="flex flex-1 flex-col">{children}</main>
       </div>
     </div>
+  );
+}
+
+function AlertBell({ count, className = "" }: { count: number; className?: string }) {
+  const label = count ? `Alerts, ${count === 99 ? "99 or more" : count} new` : "Alerts";
+  return (
+    <Link href="/alerts" aria-label={label} title={label} className={`icon-btn relative shrink-0 ${className}`}>
+      <I.BellIcon className="size-5" />
+      {count > 0 && (
+        <span aria-hidden className="code absolute -top-0.5 -right-0.5 min-w-4 bg-brand px-1 text-center text-[10px] leading-4 font-semibold text-white">
+          {count === 99 ? "99+" : count}
+        </span>
+      )}
+    </Link>
   );
 }
 
