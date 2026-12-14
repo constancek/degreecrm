@@ -25,7 +25,8 @@ test("Degree lead labels: the owner makes one in Settings, tags a lead, and it s
   const labels = page.getByRole("group", { name: "Labels" });
   await labels.getByText("+ Add label").click();
   await labels.getByRole("button", { name: `Add label ${name}` }).click();
-  await expect(labels.getByText(name, { exact: true }).first()).toBeVisible();
+  // Saved once the menu offers to remove it.
+  await expect(labels.getByRole("button", { name: `Remove label ${name}` })).toBeAttached();
 
   await page.goto("/pipeline");
   await expect(page.locator(`[data-lead-id="${leadId}"]`).getByText(name, { exact: true })).toBeVisible();
