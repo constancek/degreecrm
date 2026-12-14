@@ -92,3 +92,65 @@ test("Bulldog email: test mode, templates, send now and later, notifications", a
   await log.getByRole("button", { name: "Cancel" }).click();
   await expect(log.getByRole("listitem").first()).toContainText("Cancelled");
 });
+
+test("Bulldog payments: ask for a progress payment, email a receipt when it's recorded", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await switchCompany(page, "Bulldog", "/home");
+
+  // Sender + test address (this test can run on its own).
+  await page.goto("/settings?section=email");
+  const bulldog = page.getByRole("region", { name: "Bulldog Remodel Group email and texting" });
+  await bulldog.getByLabel("Test email addresses").fill("me@example.test");
+  await bulldog.getByLabel("Send customer emails from").fill("Bulldog Remodel Group <hello@bulldog.example>");
+  await bulldog.getByRole("button", { name: "Save" }).click();
+  await expect(bulldog.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+
+  // A job whose customer email is the test address, and a $5,000 invoice.
+  await page.goto("/jobs/new");
+  await page.getByLabel("Job name").fill(`Deck ${stamp}`);
+  await page.getByLabel("Customer", { exact: true }).fill(`Robin ${stamp}`);
+  await page.getByLabel("Customer email").fill("me@example.test");
+  await page.getByLabel("Contract price ($)").fill("5000");
+  await page.getByRole("button", { name: "Create job" }).click();
+  await page.getByRole("button", { name: "New invoice" }).click();
+  await expect(page.getByRole("heading", { name: /^BRG-INV-\d+$/ })).toBeVisible();
+  await page.getByLabel("Percent of contract").fill("100");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Save invoice" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+
+  // Ask for $2,000 of it.
+  const ask = page.getByRole("region", { name: "Payment request" });
+  await ask.getByRole("button", { name: "Email payment request" }).click();
+  const d = page.getByRole("dialog", { name: "Email the payment request" });
+  await expect(d.getByLabel("Amount to ask for ($)", { exact: true })).toHaveValue("5000.00");
+  await expect(d.getByLabel("Message")).toHaveValue(/progress payment in the amount of: \{payment-request-amount\}/);
+  await d.getByLabel("Amount to ask for ($)", { exact: true }).fill("2000");
+  if (shots) await page.screenshot({ path: `${shots}/payment-request-dialog.png`, fullPage: true });
+  await d.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(ask.getByRole("list", { name: "Messages sent" }).getByRole("listitem").first()).toContainText("Email to me@example.test");
+
+  // Record a payment with "Email a receipt" on: the receipt shows under the payment.
+  const form = page.getByRole("form", { name: "Record a payment" });
+  await expect(form.getByLabel("Email a receipt to me@example.test")).toBeChecked();
+  await form.getByLabel("Amount ($)").fill("2000");
+  await form.getByRole("button", { name: "Record payment" }).click();
+  await expect(page.getByText("$3,000.00 owed")).toBeVisible();
+  const paid = page.getByRole("listitem", { name: "Payment of $2,000.00" });
+  await expect(paid.getByRole("list", { name: "Messages sent" })).toContainText("Email to me@example.test");
+  await expect(paid.getByRole("list", { name: "Messages sent" })).toContainText("Sent");
+  await expect(paid.getByRole("button", { name: "Email receipt" })).toBeVisible();
+
+  // Mark the $2,000 request paid: a second payment, and the balance drops to $1,000.
+  await ask.getByRole("button", { name: "Mark as paid" }).click();
+  const mp = page.getByRole("dialog", { name: "Mark the $2,000.00 request paid" });
+  await mp.getByRole("button", { name: "Record payment" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("$1,000.00 owed")).toBeVisible();
+  await expect(ask.getByRole("list", { name: "Messages sent" })).toContainText("Paid · Sent");
+  if (shots) await page.screenshot({ path: `${shots}/payment-receipt.png`, fullPage: true });
+});

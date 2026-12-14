@@ -5,21 +5,21 @@
 
 import { revalidatePath } from "next/cache";
 import { easternLocalToDate } from "@/lib/eastern";
-import type { MessageKind } from "@/lib/message-templates";
+import { MESSAGE_KINDS, type MessageKind } from "@/lib/message-templates";
+import { parseDollars } from "@/lib/money";
 import { NOTIFY_EVENT_KEYS } from "@/lib/notify-events";
 import { message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
 import { ValidationError } from "@/lib/services/actor";
 import * as M from "@/lib/services/messaging";
-import { cancelMessage, sendMessage } from "@/lib/services/outbound";
+import { cancelMessage, markRequestPaid, sendMessage } from "@/lib/services/outbound";
 import { saveNotifyPrefs, setCompanyNotify } from "@/lib/services/notify";
 
-const KINDS: MessageKind[] = ["quote", "change_order", "invoice", "work_order"];
 
 export async function sendMessageAction(kind: MessageKind, id: string, path: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
   const user = await requireOffice();
   try {
-    if (!KINDS.includes(kind)) throw new ValidationError("Unknown record");
+    if (!MESSAGE_KINDS.includes(kind)) throw new ValidationError("Unknown record");
     const later = fd.get("when") === "later";
     const sendAt = later ? easternLocalToDate(String(fd.get("sendAt") ?? "")) : null;
     if (later && !sendAt) throw new ValidationError("Pick the day and time to send it");
@@ -31,6 +31,7 @@ export async function sendMessageAction(kind: MessageKind, id: string, path: str
       body: String(fd.get("body") ?? ""),
       attachPdf: fd.get("attachPdf") === "on",
       sendAt,
+      amountCents: kind === "payment_request" ? parseDollars(String(fd.get("amount") ?? "")) : null,
     });
     revalidatePath(path);
     return { ok: r.scheduled ? "Scheduled" : "Sent" };
@@ -38,6 +39,17 @@ export async function sendMessageAction(kind: MessageKind, id: string, path: str
     revalidatePath(path);
     return { error: message(err) };
   }
+}
+
+export async function markRequestPaidAction(messageId: string, path: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  try {
+    await markRequestPaid(user, messageId, { paidOn: String(fd.get("paidOn") ?? ""), method: String(fd.get("method") ?? ""), reference: String(fd.get("reference") ?? "") });
+  } catch (err) {
+    return { error: message(err) };
+  }
+  revalidatePath(path);
+  return { ok: "Saved" };
 }
 
 export async function cancelMessageAction(messageId: string, path: string) {

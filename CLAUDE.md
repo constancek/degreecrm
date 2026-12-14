@@ -225,7 +225,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   dialogs (`composeMessage` / `sendMessage`, now or `sendAt`, `OutboundMessage` = log, tick `sendDueMessages`); templates in
   lib/message-templates.ts (DripJobs keywords; `MessageTemplate` = owner's edits). services/notify.ts: `recordActivity` queues a
   "notify" outbox event for types in lib/notify-events.ts; `NotifyPref` per person (in app / email / text), `Company.notifyOff`
-  per company; the bell honours both. Seed and test reset clear these.
+  per company; the bell honours both. Seed and test reset clear these. Part 2: kinds `payment_request` (an invoice; `OutboundMessage.amountCents` fills {payment-request-amount}
+  as it goes; `markRequestPaid` records the payment, `paidPaymentId`), `receipt` (an InvoicePayment, email only, BCC `bccOnReceipt`;
+  `emailReceipt` never throws, logs a failed row) and `change_order_accepted` (accepted change orders).
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

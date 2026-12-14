@@ -50,6 +50,41 @@ export const TEMPLATES = {
     body: "Please review invoice {invoice-number} from {company-name}: {online-payment-button}",
     keywords: [...COMMON, "invoice-number", "invoice-balance", "invoice-due-date", "online-payment-button"],
   },
+  change_order_accepted_email: {
+    label: "Change Order Accepted Email",
+    channel: "email",
+    subject: "Change order {change-order-number} accepted",
+    body: "Hi, {first-name}!\n\nThis is a confirmation that a Change Order in the amount of {change-order-amount} has been accepted on your behalf for {job-name}.\n\nThe invoice ({invoice-number}) and work order have been updated automatically to reflect this change.\n\nIf you have any questions, please call us at {company-phone} or visit {company-website}.\n\nThank you!\n\n{current-user-name}\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "change-order-number", "change-order-amount", "invoice-number", "view-change-order-button"],
+  },
+  change_order_accepted_sms: {
+    label: "Change Order Accepted SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi, {first-name}! A Change Order ({change-order-amount}) for {job-name} has been accepted on your behalf. Your invoice and work order have been updated. Questions? Call {company-phone}. - {company-name}",
+    keywords: [...COMMON, "change-order-number", "change-order-amount", "invoice-number", "view-change-order-button"],
+  },
+  payment_request_email: {
+    label: "Payment Request Email",
+    channel: "email",
+    subject: "Payment request from {company-name}",
+    body: "Hi, {first-name}!\n\nThis is a request for a progress payment on our project.\n\nPlease make a progress payment in the amount of: {payment-request-amount} by clicking the button below.\n\n{online-payment-button}\n\nIf you have any questions regarding this progress payment request, please call our office: {company-phone}.\n\nThank you!\n\n{salesperson-name}\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "salesperson-name", "invoice-number", "invoice-balance", "payment-request-amount", "online-payment-button"],
+  },
+  payment_request_sms: {
+    label: "Payment Request SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi there! This is a request for a progress payment on your project with {company-name}. Please make a progress payment in the amount of: {payment-request-amount}. You can view your invoice here: {online-payment-button}",
+    keywords: [...COMMON, "salesperson-name", "invoice-number", "invoice-balance", "payment-request-amount", "online-payment-button"],
+  },
+  receipt_email: {
+    label: "Receipt Email",
+    channel: "email",
+    subject: "Receipt for your payment to {company-name}",
+    body: "Hi {customer-name},\n\nThank you for your payment of {payment-amount} towards invoice #{invoice-number}. Please allow up to 48 hours for this to reflect on your credit card / bank statement!\n\nThanks,\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "invoice-number", "invoice-balance", "payment-amount", "payment-date", "online-payment-button"],
+  },
   secret_work_order_email: {
     label: "Secret Work Order Email",
     channel: "email",
@@ -68,14 +103,18 @@ export const TEMPLATES = {
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATES) as TemplateKey[];
 
-/** Which template a record kind uses for a channel. */
-export const TEMPLATE_FOR = {
+/** Which template a record kind uses for a channel. A kind without a channel can't be sent that way (receipts: email). */
+export const TEMPLATE_FOR: Record<string, Partial<Record<Channel, TemplateKey>>> = {
   quote: { email: "proposal_email", sms: "proposal_sms" },
   change_order: { email: "change_order_email", sms: "change_order_sms" },
+  change_order_accepted: { email: "change_order_accepted_email", sms: "change_order_accepted_sms" },
   invoice: { email: "invoice_email", sms: "invoice_sms" },
+  payment_request: { email: "payment_request_email", sms: "payment_request_sms" },
+  receipt: { email: "receipt_email" },
   work_order: { email: "secret_work_order_email", sms: "secret_work_order_sms" },
-} as const satisfies Record<string, Record<Channel, TemplateKey>>;
-export type MessageKind = keyof typeof TEMPLATE_FOR;
+} satisfies Record<MessageKind, Partial<Record<Channel, TemplateKey>>>;
+export const MESSAGE_KINDS = ["quote", "change_order", "change_order_accepted", "invoice", "payment_request", "receipt", "work_order"] as const;
+export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
 /** Keywords that stand for a link; in an email they become a button, in a text the bare link. */
 export const BUTTONS: Record<string, string> = {

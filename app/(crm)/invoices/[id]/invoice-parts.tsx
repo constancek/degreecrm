@@ -76,7 +76,7 @@ export function SendPanel({ id, sent, link, customer, canText, ready }: { id: st
   );
 }
 
-export function PaymentForm({ id, balanceCents, today }: { id: string; balanceCents: number; today: string }) {
+export function PaymentForm({ id, balanceCents, today, customerEmail }: { id: string; balanceCents: number; today: string; customerEmail: string | null }) {
   const { state, pending, onSubmit } = useKeepForm(invoicePaymentAction.bind(null, id));
   return (
     <form onSubmit={onSubmit} aria-label="Record a payment" className="mt-3 grid grid-cols-2 gap-3 border-t pt-3">
@@ -101,6 +101,10 @@ export function PaymentForm({ id, balanceCents, today }: { id: string; balanceCe
       <label>
         <span className="label">Check # or note</span>
         <input name="reference" className="input" maxLength={120} />
+      </label>
+      <label className="col-span-2 flex items-center gap-2 text-sm">
+        <input type="checkbox" name="emailReceipt" defaultChecked={Boolean(customerEmail)} disabled={!customerEmail} />
+        {customerEmail ? `Email a receipt to ${customerEmail}` : "Email a receipt (this customer has no email address)"}
       </label>
       <div className="col-span-2 space-y-2">
         <button className="btn-primary" disabled={pending}>

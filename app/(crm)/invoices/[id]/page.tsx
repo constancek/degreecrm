@@ -64,18 +64,28 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
               <MessagePanel actor={user} kind="invoice" id={id} noun="invoice" path={`/invoices/${id}`} canSend={inv.state !== "paid"} />
             </section>
           )}
+          {inv.status !== "void" && inv.totalCents > 0 && (inv.balanceCents > 0 || inv.status === "sent") && (
+            <section aria-label="Payment request" className="card p-4 text-sm">
+              <h2 className="mb-2 font-semibold">Payment requests</h2>
+              <p className="mb-2 text-gray-600">Ask for part of what&apos;s owed (a progress payment). The link opens this invoice.</p>
+              <MessagePanel actor={user} kind="payment_request" id={id} noun="payment request" path={`/invoices/${id}`} canSend={inv.balanceCents > 0} />
+            </section>
+          )}
           {inv.status === "sent" && (
             <section className="card p-4 text-sm">
               <h2 className="font-semibold">Payments</h2>
               {inv.payments.length > 0 && (
                 <ul className="mt-2 divide-y">
                   {inv.payments.map((p) => (
-                    <li key={p.id} className="flex items-start justify-between gap-2 py-2">
-                      <span>
-                        <span className="font-medium tabular-nums">{formatCents(p.amountCents, { cents: true })}</span> {PAY_METHOD_LABEL[p.method]}
-                        <span className="block text-gray-500">{[formatYmd(p.paidOn), p.reference, p.addedByName && `added by ${p.addedByName}`].filter(Boolean).join(", ")}</span>
-                      </span>
-                      {user.role === "owner" && <RemovePayment id={id} paymentId={p.id} amount={formatCents(p.amountCents)} />}
+                    <li key={p.id} aria-label={`Payment of ${formatCents(p.amountCents, { cents: true })}`} className="space-y-2 py-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <span>
+                          <span className="font-medium tabular-nums">{formatCents(p.amountCents, { cents: true })}</span> {PAY_METHOD_LABEL[p.method]}
+                          <span className="block text-gray-500">{[formatYmd(p.paidOn), p.reference, p.addedByName && `added by ${p.addedByName}`].filter(Boolean).join(", ")}</span>
+                        </span>
+                        {user.role === "owner" && <RemovePayment id={id} paymentId={p.id} amount={formatCents(p.amountCents)} />}
+                      </div>
+                      <MessagePanel actor={user} kind="receipt" id={p.id} noun="receipt" path={`/invoices/${id}`} />
                     </li>
                   ))}
                 </ul>
@@ -89,7 +99,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                   "Paid in full"
                 )}
               </p>
-              {inv.balanceCents > 0 && <PaymentForm key={inv.balanceCents} id={id} balanceCents={inv.balanceCents} today={easternYmd(new Date())} />}
+              {inv.balanceCents > 0 && <PaymentForm key={inv.balanceCents} id={id} balanceCents={inv.balanceCents} today={easternYmd(new Date())} customerEmail={inv.job.customer?.email ?? null} />}
             </section>
           )}
           <section className="card p-4 text-sm text-gray-600">

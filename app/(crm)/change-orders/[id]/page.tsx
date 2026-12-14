@@ -193,6 +193,11 @@ export default async function ChangeOrderPage({ params }: PageProps<"/change-ord
             <SendButtons noun="change order" send={A.sendChangeOrderAction.bind(null, id)} text={A.textChangeOrderAction.bind(null, id)} status={c.status} canText={false} />
             <MessagePanel actor={user} kind="change_order" id={id} noun="change order" path={`/change-orders/${id}`} />
           </div>
+        ) : c.status === "accepted" ? (
+          <div className="space-y-3">
+            <p className="text-sm text-gray-600">This change order is accepted. A further change needs a new change order. Let the customer know it went through:</p>
+            <MessagePanel actor={user} kind="change_order_accepted" id={id} noun="confirmation" path={`/change-orders/${id}`} />
+          </div>
         ) : (
           <p className="text-sm text-gray-600">This change order is {CHANGE_ORDER_STATUS_LABEL[c.status].toLowerCase()}. A further change needs a new change order.</p>
         )}

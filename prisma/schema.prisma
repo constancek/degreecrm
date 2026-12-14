@@ -170,21 +170,21 @@ enum LeadStage {
 }
 
 model User {
-  id                        String    @id @default(cuid())
+  id                        String       @id @default(cuid())
   name                      String
-  email                     String    @unique
-  role                      Role      @default(tech)
+  email                     String       @unique
+  role                      Role         @default(tech)
   phone                     String?
   image                     String?
-  active                    Boolean   @default(true)
+  active                    Boolean      @default(true)
   /// Companies an office user can work in. Owners always see every company.
-  companyIds                String[]  @default(["degree"])
+  companyIds                String[]     @default(["degree"])
   /// Encrypted with DATA_ENCRYPTION_KEY. Set when a tech connects Google Calendar.
   googleRefreshToken        String?
   googleCalendarEmail       String?
   /// Google calendars (ids) this person picked to show and check for busy time; empty = their main calendar only.
   googleCalendarIds         String[]
-  dealAppointments          Deal[]    @relation("DealAppointmentUser")
+  dealAppointments          Deal[]       @relation("DealAppointmentUser")
   googleCalendarConnectedAt DateTime?
   /// Last time the inbound calendar poll ran for this user.
   googleCalendarPolledAt    DateTime?
@@ -192,8 +192,8 @@ model User {
   /// Alerts (customer and system activity) newer than this are "new" for this person. Null = never opened.
   alertsSeenAt              DateTime?
   notifyPrefs               NotifyPref[]
-  createdAt                 DateTime  @default(now())
-  updatedAt                 DateTime  @updatedAt
+  createdAt                 DateTime     @default(now())
+  updatedAt                 DateTime     @updatedAt
 
   assignedLeads Lead[]         @relation("LeadAssignee")
   activities    Activity[]
@@ -2468,26 +2468,31 @@ model MessageTemplate {
 
 /// One email or text to a customer (or crew), sent now or at sendAt by the tick. Also the sent log.
 model OutboundMessage {
-  id          String    @id @default(cuid())
-  companyId   String
-  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  /// What it is about: quote | change_order | invoice | work_order
-  kind        String
-  recordId    String
-  jobId       String?
-  channel     String // email | sms
-  to          String
-  cc          String    @default("")
-  subject     String    @default("")
-  body        String
-  attachPdf   Boolean   @default(false)
-  sendAt      DateTime  @default(now())
+  id            String    @id @default(cuid())
+  companyId     String
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  /// What it is about: quote | change_order | invoice | work_order | payment_request (an invoice) | receipt (an
+  /// InvoicePayment) | change_order_accepted (a change order)
+  kind          String
+  recordId      String
+  jobId         String?
+  channel       String // email | sms
+  to            String
+  cc            String    @default("")
+  subject       String    @default("")
+  body          String
+  attachPdf     Boolean   @default(false)
+  /// Payment requests: the amount asked for ({payment-request-amount}).
+  amountCents   Int?
+  /// Payment requests: the InvoicePayment recorded by "Mark as paid".
+  paidPaymentId String?
+  sendAt        DateTime  @default(now())
   /// scheduled | sent | failed | cancelled
-  status      String    @default("scheduled")
-  error       String?
-  sentAt      DateTime?
-  createdById String?
-  createdAt   DateTime  @default(now())
+  status        String    @default("scheduled")
+  error         String?
+  sentAt        DateTime?
+  createdById   String?
+  createdAt     DateTime  @default(now())
 
   @@index([status, sendAt])
   @@index([kind, recordId])
@@ -2495,13 +2500,13 @@ model OutboundMessage {
 
 /// How one person hears about one event: in the bell, by email, by text.
 model NotifyPref {
-  id        String  @id @default(cuid())
-  userId    String
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  event     String
-  inApp     Boolean @default(true)
-  email     Boolean @default(false)
-  text      Boolean @default(false)
+  id     String  @id @default(cuid())
+  userId String
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event  String
+  inApp  Boolean @default(true)
+  email  Boolean @default(false)
+  text   Boolean @default(false)
 
   @@unique([userId, event])
 }

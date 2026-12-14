@@ -5,7 +5,7 @@ import { FormDialog } from "@/components/ui/form-dialog";
 import { tomorrowAt8 } from "@/lib/eastern";
 
 type Result = { error?: string; ok?: string } | undefined;
-export type Composed = { to: string; subject: string; body: string; pdf: boolean; testMode: boolean; problems: string[] };
+export type Composed = { to: string; subject: string; body: string; pdf: boolean; testMode: boolean; problems: string[]; amountCents?: number | null };
 
 /** "Email" / "Text" buttons: the template filled in, editable, sent now or at a set time (Eastern). */
 export function SendDialog({ channel, noun, composed, action, primary }: { channel: "email" | "sms"; noun: string; composed: Composed; action: (prev: Result, fd: FormData) => Promise<Result>; primary?: boolean }) {
@@ -43,6 +43,15 @@ function Fields({ channel, composed }: { channel: "email" | "sms"; composed: Com
           </label>
         )}
       </div>
+      {composed.amountCents != null && (
+        <div>
+          <label className="block">
+            <span className="label">Amount to ask for ($)</span>
+            <input name="amount" className="input w-40" inputMode="decimal" required defaultValue={(composed.amountCents / 100).toFixed(2)} />
+          </label>
+          <p className="mt-1 text-xs text-gray-500">Goes into the message where it says {"{payment-request-amount}"}.</p>
+        </div>
+      )}
       {email && (
         <label className="block">
           <span className="label">Subject</span>

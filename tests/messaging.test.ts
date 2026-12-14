@@ -207,3 +207,83 @@ describe("staff notifications", () => {
     await expect(saveNotifyPrefs(owner, [{ event: "invoice_paid", inApp: true, email: false, text: true }])).rejects.toThrow(/mobile number/);
   });
 });
+
+describe("payments: requests, receipts, change order confirmations", () => {
+  async function billed() {
+    const owner = await makeUser("owner", "owner@x.test");
+    const job = await createRemodelJob(owner, "bulldog", { title: "Kitchen", customerName: "Pat Doe", customerPhone: "5135550142", customerEmail: "pat@customer.test", street: "", city: "", state: "", zip: "", status: "in_progress", contractCents: 0, materialsBudgetCents: 0, startDate: "", endDate: "", notes: "" });
+    const inv = await createInvoice(owner, job.id);
+    await saveInvoice(owner, inv.id, { title: "Kitchen", issuedOn: "2026-12-01", dueOn: "2026-12-08", taxCents: 0, notes: "", items: [{ description: "Cabinets", qty: 1, unitCents: 500_000 }] }, inv.version);
+    await db.company.update({ where: { id: "bulldog" }, data: { emailFrom: "Bulldog <hello@bulldog.test>", textFrom: "+15135550100", sendMode: "live", bccOnReceipt: "books@bulldog.test" } });
+    return { owner, job, inv };
+  }
+
+  it("asks for part of the balance; the amount goes in as it's sent; the invoice opens to the customer", async () => {
+    const { owner, inv } = await billed();
+    const c = await composeMessage(owner, "payment_request", inv.id, "email");
+    expect(c.amountCents).toBe(500_000);
+    expect(c.body).toContain("Hi, Pat!");
+    expect(c.body).toContain("{payment-request-amount}");
+    await expect(sendMessage(owner, "payment_request", inv.id, { channel: "email", to: c.to, subject: c.subject, body: c.body, amountCents: 600_000 })).rejects.toThrow(/Only \$5,000/);
+    await expect(sendMessage(owner, "payment_request", inv.id, { channel: "email", to: c.to, subject: c.subject, body: c.body })).rejects.toThrow(/How much/);
+    await sendMessage(owner, "payment_request", inv.id, { channel: "email", to: c.to, subject: c.subject, body: c.body, amountCents: 200_000, attachPdf: true });
+    expect(sentEmails[0]!.text).toContain("progress payment in the amount of: $2,000.00");
+    expect(sentEmails[0]!.html).toContain(`/i/`);
+    expect(sentEmails[0]!.attachments?.[0]?.filename).toMatch(/^Invoice /);
+    expect((await db.invoice.findUniqueOrThrow({ where: { id: inv.id } })).status).toBe("sent");
+
+    const t = await composeMessage(owner, "payment_request", inv.id, "sms");
+    await sendMessage(owner, "payment_request", inv.id, { channel: "sms", to: t.to, body: t.body, amountCents: 150_000 });
+    expect(quo.sent[0]!.content).toContain("amount of: $1,500.00. You can view your invoice here: http");
+    expect((await messagesFor(owner, "payment_request", inv.id)).map((m) => m.amountCents)).toEqual([150_000, 200_000]);
+
+    // Mark as paid records the payment for the amount asked, once.
+    const { markRequestPaid } = await import("@/lib/services/outbound");
+    const [smsReq, emailReq] = await messagesFor(owner, "payment_request", inv.id);
+    const p = await markRequestPaid(owner, emailReq!.id, { paidOn: "2026-12-03", method: "check", reference: "77" });
+    expect(p.amountCents).toBe(200_000);
+    await expect(markRequestPaid(owner, emailReq!.id, { paidOn: "2026-12-03", method: "check" })).rejects.toThrow(/already marked paid/);
+    expect((await db.outboundMessage.findUniqueOrThrow({ where: { id: emailReq!.id } })).paidPaymentId).toBe(p.id);
+    await recordInvoicePayment(owner, inv.id, { amountCents: 250_000, paidOn: "2026-12-03", method: "cash", reference: "" });
+    // Only $500 is left, so the $1,500 request records $500.
+    expect((await markRequestPaid(owner, smsReq!.id, { paidOn: "2026-12-04", method: "cash" })).amountCents).toBe(50_000);
+  });
+
+  it("emails a receipt with a copy to the company's receipt address; email only", async () => {
+    const { owner, inv } = await billed();
+    await markSent(owner, inv.id);
+    const p = await recordInvoicePayment(owner, inv.id, { amountCents: 125_050, paidOn: "2026-12-02", method: "check", reference: "1001" });
+    await expect(composeMessage(owner, "receipt", p.id, "sms")).rejects.toThrow(/can't go by text/);
+    const { emailReceipt } = await import("@/lib/services/outbound");
+    expect(await emailReceipt(owner, p.id)).toBeNull();
+    expect(sentEmails[0]).toMatchObject({ to: "pat@customer.test", bcc: ["books@bulldog.test"] });
+    expect(sentEmails[0]!.text).toContain("Thank you for your payment of $1,250.50 towards invoice #");
+
+    // In test mode the customer is refused; the reason is logged under the payment, and the BCC is left off for the test address.
+    await db.company.update({ where: { id: "bulldog" }, data: { sendMode: "test", testEmails: ["me@x.test"] } });
+    expect(await emailReceipt(owner, p.id)).toMatch(/test mode/);
+    const log = await messagesFor(owner, "receipt", p.id);
+    expect(log[0]).toMatchObject({ status: "failed" });
+    expect(log[0]!.error).toMatch(/test mode/);
+  });
+
+  it("confirms an accepted change order, with its amount and the invoice number", async () => {
+    const { owner, job, inv } = await billed();
+    const { acceptChangeOrderWithoutSignature, createChangeOrder, saveChangeOrderItem } = await import("@/lib/services/change-orders");
+    const { approveWithoutSignature } = await import("@/lib/services/quotes");
+    const q = await createQuote(owner, "bulldog", { customerId: (await db.job.findUniqueOrThrow({ where: { id: job.id } })).customerId!, title: "Kitchen" });
+    await saveQuoteItem(owner, q.id, null, item);
+    await approveWithoutSignature(owner, q.id, { signerName: "Pat Doe", optionIds: [] });
+    const co = await createChangeOrder(owner, q.id, { title: "Island" });
+    await saveChangeOrderItem(owner, co.id, null, { name: "Island top", description: "", qty: 1, unit: "ea", unitCents: 80_000, taxable: false });
+    await expect(composeMessage(owner, "change_order_accepted", co.id, "email")).rejects.toThrow(/once the change order is accepted/);
+    await acceptChangeOrderWithoutSignature(owner, co.id, { signerName: "Pat Doe" });
+    const c = await composeMessage(owner, "change_order_accepted", co.id, "email");
+    expect(c.body).toContain("in the amount of $800.00 has been accepted on your behalf");
+    const latest = await db.invoice.findFirstOrThrow({ where: { jobId: (await db.quote.findUniqueOrThrow({ where: { id: q.id } })).jobId, status: { not: "void" } }, orderBy: { createdAt: "desc" } });
+    expect(c.body).toContain(`The invoice (${latest.number})`);
+    expect(inv.number).toBeTruthy();
+    await sendMessage(owner, "change_order_accepted", co.id, { channel: "email", to: c.to, subject: c.subject, body: c.body });
+    expect(sentEmails[0]!.subject).toBe(`Change order ${co.number} accepted`);
+  });
+});

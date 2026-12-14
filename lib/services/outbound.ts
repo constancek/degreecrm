@@ -15,8 +15,17 @@ import { NotFoundError, SYSTEM, ValidationError, canWorkIn, type Actor } from ".
 import { recordActivity } from "./activity";
 import { blockedReason, emailReady, sendEmailAs, sendTextAs, templateFor, textClientFor } from "./messaging";
 
-const KIND_NOUN: Record<MessageKind, string> = { quote: "Proposal", change_order: "Change order", invoice: "Invoice", work_order: "Work order" };
-const PDF_KIND: Partial<Record<MessageKind, PrintDoc>> = { quote: "quote", change_order: "change-order", invoice: "invoice" };
+const KIND_NOUN: Record<MessageKind, string> = {
+  quote: "Proposal",
+  change_order: "Change order",
+  change_order_accepted: "Change order confirmation",
+  invoice: "Invoice",
+  payment_request: "Payment request",
+  receipt: "Receipt",
+  work_order: "Work order",
+};
+const PDF_KIND: Partial<Record<MessageKind, PrintDoc>> = { quote: "quote", change_order: "change-order", change_order_accepted: "change-order", invoice: "invoice", payment_request: "invoice" };
+const money = (c: number) => formatCents(c, { cents: true });
 
 type Company = Awaited<ReturnType<typeof db.company.findUniqueOrThrow>>;
 type Customer = { name: string; email: string | null; phone: string | null; smsOptOut: boolean } | null;
@@ -44,19 +53,51 @@ async function subject(actor: Actor, kind: MessageKind, id: string, sender: stri
     const values = { ...base(q.company, q.job.customer, q.job), "proposal-number": q.number, "proposal-total": formatCents(q.totals.totalCents, { cents: true }) };
     return { companyId: q.companyId, company: q.company, jobId: q.jobId, number: q.number, link: q.link, customer: q.job.customer as Customer, values };
   }
-  if (kind === "change_order") {
+  if (kind === "change_order" || kind === "change_order_accepted") {
     const { getChangeOrder } = await import("./change-orders");
     const c = await getChangeOrder(actor, id);
-    if (c.status !== "draft" && c.status !== "sent") throw new ValidationError(`This change order is ${c.status}`);
-    const values = { ...base(c.company, c.job.customer, c.job), "change-order-number": c.number, "change-order-total": formatCents(c.totals.totalCents, { cents: true }) };
+    if (kind === "change_order" && c.status !== "draft" && c.status !== "sent") throw new ValidationError(`This change order is ${c.status}`);
+    if (kind === "change_order_accepted" && c.status !== "accepted") throw new ValidationError("Send the confirmation once the change order is accepted");
+    // {invoice-number}: the change order's own invoice, else the job's latest one that isn't void.
+    const inv = c.invoiceId
+      ? await db.invoice.findUnique({ where: { id: c.invoiceId }, select: { number: true } })
+      : await db.invoice.findFirst({ where: { jobId: c.jobId, status: { not: "void" } }, orderBy: { createdAt: "desc" }, select: { number: true } });
+    const values = {
+      ...base(c.company, c.job.customer, c.job),
+      "change-order-number": c.number,
+      "change-order-total": money(c.totals.totalCents),
+      "change-order-amount": money(c.totals.totalCents),
+      "invoice-number": inv?.number,
+    };
     return { companyId: c.companyId, company: c.company, jobId: c.jobId, number: c.number, link: c.link, customer: c.job.customer as Customer, values };
   }
-  if (kind === "invoice") {
+  if (kind === "invoice" || kind === "payment_request") {
     const { getInvoice } = await import("./invoices");
     const inv = await getInvoice(actor, id);
     if (inv.status === "void") throw new ValidationError("This invoice is void");
-    const values = { ...base(inv.company, inv.job.customer, inv.job), "invoice-number": inv.number, "invoice-balance": formatCents(inv.balanceCents, { cents: true }), "invoice-due-date": formatYmd(inv.dueOn) };
-    return { companyId: inv.companyId, company: inv.company, jobId: inv.jobId, number: inv.number, link: inv.link, customer: inv.job.customer as Customer, values };
+    if (kind === "payment_request" && inv.balanceCents <= 0) throw new ValidationError("Nothing is owed on this invoice");
+    const values = {
+      ...base(inv.company, inv.job.customer, inv.job),
+      "salesperson-name": sender,
+      "invoice-number": inv.number,
+      "invoice-balance": money(inv.balanceCents),
+      "invoice-due-date": formatYmd(inv.dueOn),
+    };
+    return { companyId: inv.companyId, company: inv.company, jobId: inv.jobId, number: inv.number, link: inv.link, customer: inv.job.customer as Customer, values, balanceCents: inv.balanceCents };
+  }
+  if (kind === "receipt") {
+    const p = await db.invoicePayment.findUnique({ where: { id }, select: { invoiceId: true, amountCents: true, paidOn: true } });
+    if (!p) throw new NotFoundError("Payment not found");
+    const { getInvoice } = await import("./invoices");
+    const inv = await getInvoice(actor, p.invoiceId);
+    const values = {
+      ...base(inv.company, inv.job.customer, inv.job),
+      "invoice-number": inv.number,
+      "invoice-balance": money(inv.balanceCents),
+      "payment-amount": money(p.amountCents),
+      "payment-date": formatYmd(p.paidOn),
+    };
+    return { companyId: inv.companyId, company: inv.company, jobId: inv.jobId, number: inv.number, link: inv.link, customer: inv.job.customer as Customer, values, invoiceId: inv.id };
   }
   // Crew work order: goes to a crew member, by the job's secret link.
   const job = await db.job.findUnique({ where: { id }, include: { company: true } });
@@ -69,8 +110,10 @@ const senderName = (actor: Actor) => (actor.kind === "user" ? actor.name : actor
 
 /** What the Send dialog starts with: the template filled in, the customer's address, and anything that blocks sending. */
 export async function composeMessage(actor: Actor, kind: MessageKind, id: string, channel: Channel) {
+  const key = TEMPLATE_FOR[kind]?.[channel];
+  if (!key) throw new ValidationError(`${KIND_NOUN[kind]}s can't go by ${channel === "email" ? "email" : "text"}`);
   const s = await subject(actor, kind, id, senderName(actor));
-  const t = await templateFor(s.companyId, TEMPLATE_FOR[kind][channel]);
+  const t = await templateFor(s.companyId, key);
   const to = channel === "email" ? (s.customer?.email ?? "") : (s.customer?.phone ?? "");
   const problems: string[] = [];
   if (channel === "email") {
@@ -89,6 +132,8 @@ export async function composeMessage(actor: Actor, kind: MessageKind, id: string
     pdf: Boolean(PDF_KIND[kind]) && channel === "email",
     testMode: s.company.sendMode !== "live",
     problems,
+    /** Payment requests: the amount the dialog starts with (the balance). */
+    amountCents: kind === "payment_request" ? (s.balanceCents ?? null) : null,
   };
 }
 
@@ -101,13 +146,22 @@ const sendInput = z.object({
   attachPdf: z.boolean().default(false),
   /** null = now. */
   sendAt: z.date().nullable().default(null),
+  /** Payment requests only: how much to ask for. */
+  amountCents: z.number().int().nullable().default(null),
 });
 export type SendInput = z.input<typeof sendInput>;
 
 /** Sends now (and reports a failure right away) or schedules it for the tick. */
 export async function sendMessage(actor: Actor, kind: MessageKind, id: string, raw: SendInput, now = new Date()) {
   const input = sendInput.parse(raw);
+  if (!TEMPLATE_FOR[kind]?.[input.channel]) throw new ValidationError(`${KIND_NOUN[kind]}s can't go by ${input.channel === "email" ? "email" : "text"}`);
   const s = await subject(actor, kind, id, senderName(actor));
+  let amountCents: number | null = null;
+  if (kind === "payment_request") {
+    amountCents = input.amountCents;
+    if (!amountCents || amountCents < 1) throw new ValidationError("How much are you asking for?");
+    if (amountCents > (s.balanceCents ?? 0)) throw new ValidationError(`Only ${money(s.balanceCents ?? 0)} is owed on this invoice`);
+  }
   let to = input.to;
   const cc = input.cc ? input.cc.split(/[\s,;]+/).filter(Boolean) : [];
   if (input.channel === "email") {
@@ -142,6 +196,7 @@ export async function sendMessage(actor: Actor, kind: MessageKind, id: string, r
       subject: input.channel === "email" ? input.subject : "",
       body: input.body,
       attachPdf: input.channel === "email" && input.attachPdf && Boolean(PDF_KIND[kind]),
+      amountCents,
       sendAt: later ? input.sendAt! : now,
       createdById: actor.kind === "user" ? actor.id : null,
     },
@@ -155,7 +210,7 @@ export async function sendMessage(actor: Actor, kind: MessageKind, id: string, r
   return { id: msg.id, scheduled: false };
 }
 
-const on = (kind: MessageKind, id: string, jobId: string) => ({ jobId, ...(kind === "quote" ? { quoteId: id } : kind === "change_order" ? { changeOrderId: id } : {}) });
+const on = (kind: MessageKind, id: string, jobId: string) => ({ jobId, ...(kind === "quote" ? { quoteId: id } : kind === "change_order" || kind === "change_order_accepted" ? { changeOrderId: id } : {}) });
 const easternWhen = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d);
 
 /** Sends one stored message. Returns the reason when it failed (also stored on the row), else null. */
@@ -170,13 +225,18 @@ export async function deliverOutbound(id: string, actor: Actor = SYSTEM("Schedul
     // The record opens to the customer the moment its message goes out.
     if (kind === "quote") await (await import("./quotes")).markQuoteSent(by, m.recordId);
     else if (kind === "change_order") await (await import("./change-orders")).markChangeOrderSent(by, m.recordId);
-    else if (kind === "invoice") await (await import("./invoices")).markSent(by, m.recordId);
+    else if (kind === "invoice" || kind === "payment_request") await (await import("./invoices")).markSent(by, m.recordId);
+    // The amount is filled in as it goes, so the dialog and the template keep the keyword.
+    const body = m.amountCents != null ? fillTemplate(m.body, { "payment-request-amount": money(m.amountCents) }) : m.body;
+    const subjectLine = m.amountCents != null ? fillTemplate(m.subject, { "payment-request-amount": money(m.amountCents) }) : m.subject;
     if (m.channel === "sms") {
-      await sendTextAs(s.company, { to: m.to, content: emailText(m.body, s.link) });
+      await sendTextAs(s.company, { to: m.to, content: emailText(body, s.link) });
     } else {
       const pdfKind = PDF_KIND[kind];
-      const attachments = m.attachPdf && pdfKind ? [{ filename: `${KIND_NOUN[kind]} ${s.number}.pdf`, content: await documentPdf(pdfKind, m.recordId) }] : undefined;
-      await sendEmailAs(s.company, { to: m.to, cc: m.cc ? m.cc.split(", ") : undefined, subject: m.subject, text: emailText(m.body, s.link), html: emailHtml(m.body, s.link), attachments });
+      const attachments = m.attachPdf && pdfKind ? [{ filename: `${pdfKind === "invoice" ? "Invoice" : KIND_NOUN[kind]} ${s.number}.pdf`, content: await documentPdf(pdfKind, m.recordId) }] : undefined;
+      // Receipts: a copy to the company's receipt address (Settings -> Email and texting), when it may get mail.
+      const bccTo = kind === "receipt" && s.company.bccOnReceipt && !blockedReason(s.company, "email", s.company.bccOnReceipt) ? [s.company.bccOnReceipt] : undefined;
+      await sendEmailAs(s.company, { to: m.to, cc: m.cc ? m.cc.split(", ") : undefined, bcc: bccTo, subject: subjectLine, text: emailText(body, s.link), html: emailHtml(body, s.link), attachments });
     }
     await db.outboundMessage.update({ where: { id }, data: { status: "sent", sentAt: new Date(), error: null } });
     await recordActivity(db, by, { ...on(kind, m.recordId, s.jobId), type: m.channel === "email" ? "message_emailed" : "message_texted", body: `${KIND_NOUN[kind]} ${s.number} ${m.channel === "email" ? "emailed" : "texted"} to ${m.to}` });
@@ -204,7 +264,12 @@ export async function messagesFor(actor: Actor, kind: MessageKind, id: string) {
 }
 
 async function subjectAccess(actor: Actor, kind: MessageKind, id: string) {
-  const table = { quote: db.quote, change_order: db.changeOrder, invoice: db.invoice, work_order: db.job }[kind] as unknown as { findUnique(a: { where: { id: string }; select: { companyId: true } }): Promise<{ companyId: string } | null> };
+  if (kind === "receipt") {
+    const p = await db.invoicePayment.findUnique({ where: { id }, select: { invoice: { select: { companyId: true } } } });
+    if (!p || !canWorkIn(actor, p.invoice.companyId)) throw new NotFoundError("Not found");
+    return p.invoice;
+  }
+  const table = { quote: db.quote, change_order: db.changeOrder, change_order_accepted: db.changeOrder, invoice: db.invoice, payment_request: db.invoice, work_order: db.job }[kind] as unknown as { findUnique(a: { where: { id: string }; select: { companyId: true } }): Promise<{ companyId: string } | null> };
   const row = await table.findUnique({ where: { id }, select: { companyId: true } });
   if (!row || !canWorkIn(actor, row.companyId)) throw new NotFoundError("Not found");
   return row;
@@ -219,3 +284,45 @@ export async function cancelMessage(actor: Actor, messageId: string) {
   await recordActivity(db, actor, { ...on(m.kind as MessageKind, m.recordId, m.jobId ?? ""), jobId: m.jobId, type: "message_cancelled", body: `Scheduled ${m.channel === "email" ? "email" : "text"} to ${m.to} cancelled` });
 }
 
+
+/**
+ * "Email a receipt" when a payment is recorded: the receipt template to the customer's email, now. Never throws: a
+ * receipt that can't go is logged under the payment (status failed, with the reason), which the reason is returned.
+ */
+export async function emailReceipt(actor: Actor, paymentId: string): Promise<string | null> {
+  let to = "";
+  try {
+    const c = await composeMessage(actor, "receipt", paymentId, "email");
+    to = c.to;
+    if (!c.to) throw new ValidationError("This customer has no email address");
+    await sendMessage(actor, "receipt", paymentId, { channel: "email", to: c.to, subject: c.subject, body: c.body });
+    return null;
+  } catch (e) {
+    const reason = e instanceof ValidationError || e instanceof NotFoundError ? e.message : "The receipt didn't go through";
+    if (!(e instanceof ValidationError || e instanceof NotFoundError)) console.error("[receipt]", e);
+    const logged = await db.outboundMessage.findFirst({ where: { kind: "receipt", recordId: paymentId, status: "failed", createdAt: { gte: new Date(Date.now() - 60_000) } } });
+    if (!logged) {
+      const p = await db.invoicePayment.findUnique({ where: { id: paymentId }, select: { invoice: { select: { companyId: true, jobId: true } } } });
+      if (p) await db.outboundMessage.create({ data: { companyId: p.invoice.companyId, kind: "receipt", recordId: paymentId, jobId: p.invoice.jobId, channel: "email", to: to || "(no email)", body: "", status: "failed", error: reason, createdById: actor.kind === "user" ? actor.id : null } });
+    }
+    return reason;
+  }
+}
+
+/**
+ * "Mark as paid" on a sent payment request (DripJobs Payment Requests): records the payment on the invoice for the amount
+ * asked (no more than what's still owed) and ties it to the request.
+ */
+export async function markRequestPaid(actor: Actor, messageId: string, raw: { paidOn: string; method: string; reference?: string }) {
+  const m = await db.outboundMessage.findUnique({ where: { id: messageId } });
+  if (!m || m.kind !== "payment_request" || !canWorkIn(actor, m.companyId)) throw new NotFoundError("Payment request not found");
+  if (m.paidPaymentId) throw new ValidationError("This request is already marked paid");
+  if (m.status !== "sent") throw new ValidationError("Only a request that went out can be marked paid");
+  const { getInvoice, recordInvoicePayment } = await import("./invoices");
+  const inv = await getInvoice(actor, m.recordId);
+  const amountCents = Math.min(m.amountCents ?? 0, inv.balanceCents);
+  if (amountCents <= 0) throw new ValidationError("Nothing is owed on this invoice");
+  const p = await recordInvoicePayment(actor, m.recordId, { amountCents, paidOn: raw.paidOn, method: raw.method as Parameters<typeof recordInvoicePayment>[2]["method"], reference: raw.reference ?? "" });
+  await db.outboundMessage.update({ where: { id: messageId }, data: { paidPaymentId: p.id } });
+  return p;
+}

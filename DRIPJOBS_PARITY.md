@@ -90,7 +90,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | D1 | List | Status filter (pending/sent/accepted/cancelled), proposal, deal, total | List | have |
 | D2 | Builder + customer approve | Yes | Yes | have |
 | D3 | Customer can start a change request | "Create additional change request" from the portal | Request changes on proposal only | partial |
-| D4 | Send by email/text | Templates "Change Order Email/SMS", "Accepted" emails | Email or text the change order from its template, now or later (2026-12-14). Missing: "accepted" emails | partial |
+| D4 | Send by email/text | Templates "Change Order Email/SMS", "Accepted" emails | Email or text the change order from its template, now or later; once accepted, email or text the "Change Order Accepted" confirmation ({change-order-amount}, {invoice-number}) (2026-12-14) | have (2026-12-14) |
 | D5 | Change order PDF | Signed PDF | Change order PDF (customer link and office), signed | have (2026-12-14) |
 ## E. Invoices & payments
 
@@ -102,9 +102,9 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | E4 | Change invoice number / date / due date / address / salesperson | Yes | Dates; number automatic | partial |
 | E5 | Late fee | $ or %, name, note | None | missing |
 | E6 | Invoice discount | Quick %, amount, name, note | None (credit line by hand) | partial |
-| E7 | Payment requests | Request part of the balance by email/text; cancel request | Text the invoice link | partial |
+| E7 | Payment requests | Request part of the balance by email/text; cancel request | Invoice -> Payment requests: email or text a request for any amount up to the balance ({payment-request-amount}, DripJobs wording), now or later; cancel a scheduled one; "Mark as paid" records the payment for the amount asked (2026-12-14) | have (2026-12-14) |
 | E8 | Payment schedule on invoice | Yes | Percent-of-contract lines | partial |
-| E9 | Receive payment | Date, amount, method, ref #, note, deposit flag, **receipt by email/text** | Typed payments; no receipt | partial |
+| E9 | Receive payment | Date, amount, method, ref #, note, deposit flag, **receipt by email/text** | Typed payments; "Email a receipt" when recording (Receipt Email template, BCC to the receipt address), "Email receipt" on each payment later (2026-12-14). DripJobs receipts are email only too. No deposit flag | partial |
 | E10 | Online pay | Card / ACH, convenience fee, waive fee per invoice, alternative payment instructions | Pay instructions only | missing **[account: Stripe]** |
 | E11 | Mark as paid / void / delete / attachments | Yes | Void; payments; no attachments | partial |
 | E12 | QuickBooks sync | Sync invoice | Degree only | not copying (owner, 2026-12-14: no QuickBooks for Bulldog) |
@@ -119,7 +119,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 |---|---|---|---|---|
 | F1 | Send proposal / invoice / change order by email | Yes, with templates | Email (PDF attached, button to the link) or text from templates, for proposals, change orders, invoices and the crew work order; sent log with cancel; test mode per company (2026-12-14). Real emails need Bulldog's sending domain **[account: email sender domain]** | have |
 | F2 | Send by text | Yes | Yes (Quo, by button) | have |
-| F3 | Message templates | ~40 editable email/SMS templates with {keywords}: appointment, booking form, change order, confirmation, financing, invoice, fine print, job scheduled, payment request, proposal, receipt, review request, work order, secret work order… | Settings -> Message templates: the 8 templates for what the app sends (Proposal, Change Order, Invoice, Secret Work Order; email + SMS), DripJobs wording and keywords, restore default (2026-12-14). The rest come with their features (receipt, payment request, appointments, job scheduled, review request, financing...) | partial |
+| F3 | Message templates | ~40 editable email/SMS templates with {keywords}: appointment, booking form, change order, confirmation, financing, invoice, fine print, job scheduled, payment request, proposal, receipt, review request, work order, secret work order… | Settings -> Message templates: the 13 templates for what the app sends (Proposal, Change Order, Change Order Accepted, Invoice, Payment Request, Secret Work Order; email + SMS; Receipt email), DripJobs wording and keywords, restore default (2026-12-14). The rest come with their features (receipt, payment request, appointments, job scheduled, review request, financing...) | partial |
 | F4 | Custom send time | "Tomorrow at" time for proposals and invoices | Send later at any Eastern date and time (default tomorrow 8:00); the tick sends it; cancel before it goes (2026-12-14) | have |
 | F5 | Drips | Sequences of email/text steps with waits, AI writer, test send, preview; trigger on new lead; pause drips per deal/contact | Bulldog: automations (stage → text/email/task with waits) | partial |
 | F6 | Blast | Mass email/text to contacts | None | missing |
@@ -183,7 +183,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 |---|---|---|---|---|
 | K1 | Company info | Name, short name, business type, time zone, license #, phone, tax rate, tax registration # on invoices, addresses, billing address | Name, phone, address, logo (Bulldog) | partial |
 | K2 | Brand | Logo icon + full logo, website, review URL, social profiles, accent colour, hero image | Logo + colour; rest built in code | partial |
-| K3 | Email settings | Reply email, BCC on receipt, custom email domain (verify) | None | missing **[account]** |
+| K3 | Email settings | Reply email, BCC on receipt, custom email domain (verify) | Settings -> Email and texting: sender, reply email, BCC on receipt, test mode (2026-12-14). Verifying Bulldog's domain needs the email account | partial **[account]** |
 | K4 | Calendar settings | Event types, holiday region, banner shows crew / job total | Calendars, holidays | partial |
 | K5 | App settings | Contact tags, payment methods, lead sources, internal lead sources, default job start time, send times, default salesperson / PM / signatory, drips defaults, estimate settings | Lead sources, tags | partial |
 | K6 | Products / services | Type, category, SKU, status, taxable, units of measure, bulk set type/category/tax/status, duplicate, export | Catalog with import/export | partial |
@@ -207,7 +207,7 @@ Rates (paid, not enabled), Google-Translate language picker (needs a paid transl
    builders, about us, social proof, section order, documents, video, countersign), builder gaps (per-line tax column,
    item types and measurements, Add Multiple, save as product, duplicate line, $ deposit, $ schedule payments,
    address per proposal, secret work order), PDF options screen.
-2. **Sending by email + templates** (F1, F3, F4, D4, E7, F11). Part 1 released 2026-12-14 (test mode per company, email/text sending from templates with send-later, message templates, notifications with switches); part 2: receipts, payment requests (E7), change order accepted email, BCC on receipt. Proposal / change order / invoice / receipt / payment
+2. **Sending by email + templates** (F1, F3, F4, D4, E7, F11). Part 1 released 2026-12-14 (test mode per company, email/text sending from templates with send-later, message templates, notifications with switches); part 2 released 2026-12-14 (receipts with BCC, payment requests with Mark as paid, change order accepted email/SMS; 13 templates). Proposal / change order / invoice / receipt / payment
    request emails from Bulldog's own address, editable templates with keywords, send time, staff notifications.
    Settings -> Notifications: an on/off switch for each kind of staff notification (new appointment, proposal
    viewed / accepted / rejected, change order, invoice viewed / paid, message received), per person, by email / text /

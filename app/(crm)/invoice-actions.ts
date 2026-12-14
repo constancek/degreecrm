@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
 import { createInvoice, deleteDraftInvoice, deleteInvoicePayment, markSent, recordInvoicePayment, saveInvoice, saveInvoiceSettings, textInvoice, voidInvoice, type InvoiceInput, type InvoicePaymentInput } from "@/lib/services/invoices";
+import { emailReceipt } from "@/lib/services/outbound";
 import { removeCompanyLogo, saveCompanyLogo } from "@/lib/services/companies";
 import { requireOffice, type StaffActor } from "@/lib/session";
 
@@ -61,7 +62,11 @@ export async function deleteInvoiceAction(id: string): Promise<FormResult> {
 }
 export async function invoicePaymentAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
   const s = (k: string) => String(fd.get(k) ?? "");
-  return run(id, (u) => recordInvoicePayment(u, id, { amountCents: dollars(fd, "amount", "The amount"), paidOn: s("paidOn"), method: s("method") as InvoicePaymentInput["method"], reference: s("reference") }));
+  return run(id, async (u) => {
+    const p = await recordInvoicePayment(u, id, { amountCents: dollars(fd, "amount", "The amount"), paidOn: s("paidOn"), method: s("method") as InvoicePaymentInput["method"], reference: s("reference") });
+    // The payment stands either way; a receipt that can't go is logged under the payment with the reason.
+    if (fd.get("emailReceipt") === "on") await emailReceipt(u, p.id);
+  });
 }
 export async function deleteInvoicePaymentAction(id: string, paymentId: string) {
   return run(id, (u) => deleteInvoicePayment(u, paymentId));
