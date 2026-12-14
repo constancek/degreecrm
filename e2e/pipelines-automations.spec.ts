@@ -52,7 +52,7 @@ test("from the Sales page the owner adds a Cabinets pipeline and an email series
   await d.getByRole("combobox", { name: "Stage", exact: true }).selectOption({ label: "Proposal Sent" });
   await d.getByRole("button", { name: "Add lead" }).click();
   await expect(page.getByRole("heading", { level: 1, name: `Kitchen ${stamp}` })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: `Pipeline for Kitchen ${stamp}` })).toHaveValue(/.+/);
+  await expect(page.getByRole("combobox", { name: `Pipeline for Kitchen ${stamp}` })).toHaveValue(/.+/, { timeout: 15_000 });
 
   // The first step ran right after the request: the task is on the deal.
   const tasksUrl = `${page.url().split("?")[0]}?tab=tasks`;

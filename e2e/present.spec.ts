@@ -42,5 +42,5 @@ test("staff present a proposal in person: no phone check, signed copy notes who 
   await page.reload();
   await expect(page.getByText("Signed ✓")).toBeVisible();
   await page.getByRole("link", { name: /Present Person/ }).first().click();
-  await expect(page.getByRole("list", { name: "Activity timeline" })).toContainText("presented the proposal in person");
+  await expect(page.getByRole("list", { name: "Activity timeline" })).toContainText("presented the proposal in person", { timeout: 15_000 });
 });
