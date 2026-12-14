@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "app/(crm)/schedule/page.tsx"
+        ],
+        "createdAt": "2026-12-14T14:06:50.287Z",
+        "reason": "Claude triage: calendar event chips use the left edge to mark the event type (crew day, inspection, delivery), a calendar convention, not decoration"
+      }
+    ]
+  }
+}

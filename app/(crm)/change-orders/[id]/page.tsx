@@ -44,7 +44,7 @@ export default async function ChangeOrderPage({ params }: PageProps<"/change-ord
         {c.number}
       </nav>
 
-      <section aria-label="Change order header" className="rounded-xl border border-gray-200 border-l-4 border-l-amber-400 bg-white p-5 shadow-sm">
+      <section aria-label="Change order header" className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex gap-4">
             <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand text-lg font-semibold text-white">{initials(cust?.name ?? "?")}</span>
