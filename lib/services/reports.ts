@@ -169,3 +169,23 @@ export async function contractReport(actor: Actor, companyId: string, d: Dates) 
   ]);
   return { jobs: jobs.length, contractCents: sum(jobs, (j) => j.totalCents), invoices: invoices.length, billedCents: sum(invoices, (i) => invoiceSums(i, d.to).totalCents) };
 }
+
+/**
+ * DripJobs-style job costing: every live job (scheduled, in progress, on hold) plus jobs finished in the last 90 days,
+ * with what it has cost so far against its price, worst margin first. Same numbers as each job's cost card (`costSums`).
+ */
+export async function jobCosting(actor: Actor, companyId: string, today: string) {
+  ownerOnly(actor);
+  const since = new Date(Date.parse(`${today}T12:00:00Z`) - 90 * 86_400_000);
+  const jobs = await db.job.findMany({
+    where: { companyId, OR: [{ status: { in: ["scheduled", "in_progress", "on_hold"] } }, { status: "completed", completedAt: { gte: since } }] },
+    include: { ...costInclude, customer: { select: { name: true } }, lead: { include: { customer: true } } },
+    take: 500,
+  });
+  const rows = jobs
+    .map((j) => ({ id: j.id, number: j.number ?? "", name: jobLabel(j), customer: j.lead?.customer.name ?? j.customer?.name ?? "", status: j.status, budgetCents: j.materialsBudgetCents, ...costSums(j) }))
+    .sort((a, b) => (a.marginPercent ?? 101) - (b.marginPercent ?? 101));
+  const priceCents = sum(rows, (r) => r.priceCents);
+  const costCents = sum(rows, (r) => r.costCents);
+  return { rows, priceCents, costCents, profitCents: priceCents - costCents, marginPercent: priceCents > 0 ? Math.round(((priceCents - costCents) / priceCents) * 100) : null };
+}

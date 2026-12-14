@@ -48,3 +48,27 @@ describe("work orders list", () => {
     ]);
   });
 });
+
+describe("job costing", () => {
+  it("lists live and recently finished jobs, worst margin first; owner only", async () => {
+    const { jobCosting } = await import("@/lib/services/reports");
+    const owner = await makeUser("owner", "o@x.test");
+    const customer = await db.customer.create({ data: { name: "Sam Sample" } });
+    const job = (n: string, status: "scheduled" | "completed" | "estimating", totalCents: number, completedAt?: Date) => db.job.create({ data: { companyId: "bulldog", number: n, customerId: customer.id, title: n, status, totalCents, depositCents: 0, completedAt } });
+    const good = await job("BRG-1", "scheduled", 1_000_000);
+    const bad = await job("BRG-2", "scheduled", 100_000);
+    await job("BRG-3", "completed", 50_000, new Date("2025-01-01"));
+    await job("BRG-4", "estimating", 50_000);
+    const cost = (jobId: string, amountCents: number) => db.jobExpense.create({ data: { companyId: "bulldog", jobId, date: "2026-12-01", category: "other", amountCents } });
+    await cost(good.id, 600_000);
+    await cost(bad.id, 150_000);
+    const r = await jobCosting(owner, "bulldog", "2026-12-13");
+    expect(r.rows.map((x) => [x.number, x.profitCents, x.marginPercent])).toEqual([
+      ["BRG-2", -50_000, -50],
+      ["BRG-1", 400_000, 40],
+    ]);
+    expect(r).toMatchObject({ priceCents: 1_100_000, costCents: 750_000, profitCents: 350_000, marginPercent: 32 });
+    const office = await makeUser("office", "b@x.test", ["bulldog"]);
+    await expect(jobCosting(office, "bulldog", "2026-12-13")).rejects.toThrow(/owner/);
+  });
+});

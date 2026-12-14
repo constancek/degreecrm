@@ -52,4 +52,9 @@ test("Bulldog appointments and work orders lists", async ({ page }) => {
   await page.getByRole("link", { name: "Past 60 days" }).click();
   await expect(page).toHaveURL(/show=past/);
   await expect(page.getByRole("link", { name: `Patio ${stamp}` })).toHaveCount(0);
+
+  // Owner: job costing lists the sold job with its price.
+  await page.getByRole("link", { name: "Job costing", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Job costing" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: `Porch ${stamp}` })).toContainText("$2,500");
 });
