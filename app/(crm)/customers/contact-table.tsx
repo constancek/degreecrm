@@ -33,7 +33,7 @@ export function ContactTable({ rows, q, source, tag }: { rows: Row[]; q: string;
       ) : (
         <div className="mt-4 overflow-x-auto rounded-lg border border-gray-200">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left text-[11px] font-semibold tracking-wide text-gray-600 uppercase">
+            <thead className="bg-gray-50 text-left text-[11px] font-semibold text-gray-600">
               <tr>
                 <th className="px-4 py-3">Customer</th>
                 <th className="px-4 py-3">Email</th>
@@ -52,9 +52,9 @@ export function ContactTable({ rows, q, source, tag }: { rows: Row[]; q: string;
                     </Link>
                     {(c.doNotService || c.tags.length > 0) && (
                       <div className="mt-1 flex flex-wrap gap-1">
-                        {c.doNotService && <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-medium text-rose-800 uppercase">Do not service</span>}
+                        {c.doNotService && <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-medium text-rose-800">Do not service</span>}
                         {c.tags.map((t) => (
-                          <Link key={t} href={`/customers?tag=${encodeURIComponent(t)}`} className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800 uppercase">
+                          <Link key={t} href={`/customers?tag=${encodeURIComponent(t)}`} className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
                             {t}
                           </Link>
                         ))}

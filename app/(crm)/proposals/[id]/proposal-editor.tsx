@@ -270,7 +270,7 @@ function OptionEditor(props: {
       className={`card min-w-0 p-4 ${isOver ? "ring-2 ring-brand" : ""} ${props.recommended ? "border-accent" : ""}`}
     >
       <div className="flex items-center gap-2">
-        <span className="text-xs font-semibold tracking-wide text-gray-500 uppercase">{TIER_LABEL[o.tier]}</span>
+        <span className="text-xs font-semibold text-gray-500">{TIER_LABEL[o.tier]}</span>
         {props.recommended && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white">Recommended</span>}
         <span className="ml-auto text-lg font-bold" data-testid={`total-${o.tier}`}>
           {formatCents(totals.totalCents, { cents: true })}

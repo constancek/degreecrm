@@ -45,7 +45,7 @@ export default async function JobCostingPage() {
       ) : (
         <div className="card overflow-x-auto p-0">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500 uppercase">
+            <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500">
               <tr>
                 <th className="px-4 py-2">Job</th>
                 <th className="px-4 py-2">Status</th>

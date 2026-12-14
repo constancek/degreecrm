@@ -71,7 +71,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
 
         <section className="card grid gap-4 p-4 sm:grid-cols-2">
           <div>
-            <h2 className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Customer</h2>
+            <h2 className="text-xs font-semibold text-gray-500">Customer</h2>
             <p className="mt-1 font-medium">
               {user.role === "tech" ? (
                 lead.customer.name
@@ -95,7 +95,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             )}
           </div>
           <div>
-            <h2 className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Property</h2>
+            <h2 className="text-xs font-semibold text-gray-500">Property</h2>
             {lead.property ? (
               <>
                 <a
@@ -264,14 +264,14 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
 
       <aside className="space-y-4">
         <section className="card p-4">
-          <h2 className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Stage</h2>
+          <h2 className="text-xs font-semibold text-gray-500">Stage</h2>
           <p className="mt-1 text-lg font-semibold">{stageInfo(lead.stage).label}</p>
           {lead.lostReason && <p className="text-sm text-gray-600">Reason: {lead.lostReason}</p>}
           <p className="text-xs text-gray-500">since {formatDateTime(lead.stageChangedAt)}</p>
           <StageForm key={lead.stage} leadId={lead.id} stage={lead.stage} />
         </section>
         <section className="card p-4">
-          <h2 className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Assigned to</h2>
+          <h2 className="text-xs font-semibold text-gray-500">Assigned to</h2>
           {runsService(user) ? (
             <AssignForm
               leadId={lead.id}

@@ -299,7 +299,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
                 const cat = (a.data as { category?: string } | null)?.category;
                 return (
                   <li key={a.id} className={`rounded-lg p-3 ${a.type === "note" ? "bg-gray-50" : ""}`}>
-                    {cat && <div className="mb-1 text-xs font-medium tracking-wide text-gray-500 uppercase">{cat}</div>}
+                    {cat && <div className="mb-1 text-xs font-medium text-gray-500">{cat}</div>}
                     <p className="break-words whitespace-pre-line">{a.body ?? a.type.replaceAll("_", " ")}</p>
                     <div className="mt-1 text-xs text-gray-500">
                       {a.user?.name ?? (a.data && (a.data as { source?: string }).source === "dripjobs" ? "From DripJobs" : "System")} · {formatDateTime(a.createdAt)}

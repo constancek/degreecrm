@@ -1,70 +1,165 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Terrazzo (deal 2/3, seed office-crm-cincinnati-hvac-918e·89d30d4c·2026-12-14·r0) · redesign: restyle
+ * nav: the shell, kept · signature: the pipeline board and the job schedule, kept · states: empty, error, full (loading is the server render) · terrazzo: off-white
+ * axes: light/geometric-sans/warm · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P2 H2 E2 S2 R2 V2 · weakest: R, the screens keep their layouts, so the theme reaches them through Tailwind's gray, blue, white, radius and shadow tokens */
+/* Hallmark · waive 47b · Bulldog keeps its own purple and Montserrat heads: they are the brand the project names for that company */
 @import "tailwindcss";
+@import "./tokens.css";
+@import "./base.css" layer(base);
 
-/* Brand colors are real CSS variables (not inlined) so each company can have its own. */
+/*
+ * The theme reaches every screen through Tailwind's own tokens: gray is the warm paper-to-ink ramp,
+ * white is the plate, blue is the rust signal, corners are square and only hard offsets cast.
+ */
 @theme {
-  --color-brand: #2563eb;
-  --color-brand-dark: #1d4ed8;
+  --color-white: var(--color-plate);
+  --color-gray-50: oklch(97.6% 0.007 82);
+  --color-gray-100: var(--color-paper-2);
+  --color-gray-200: oklch(88.5% 0.012 80);
+  --color-gray-300: var(--color-rule);
+  --color-gray-400: oklch(64% 0.012 70);
+  --color-gray-500: oklch(49% 0.011 62);
+  --color-gray-600: var(--color-muted);
+  --color-gray-700: oklch(35% 0.008 60);
+  --color-gray-800: var(--color-ink-2);
+  --color-gray-900: var(--color-ink);
+  --color-gray-950: oklch(11% 0.005 60);
+
+  --color-blue-50: oklch(96.5% 0.018 45);
+  --color-blue-100: var(--color-accent-soft);
+  --color-blue-200: oklch(85% 0.06 42);
+  --color-blue-300: oklch(76% 0.09 40);
+  --color-blue-400: oklch(64% 0.13 38);
+  --color-blue-500: oklch(57% 0.15 38);
+  --color-blue-600: var(--color-accent);
+  --color-blue-700: oklch(47% 0.14 38);
+  --color-blue-800: oklch(41% 0.12 38);
+  --color-blue-900: oklch(34% 0.09 38);
+
+  /* Slate and stone follow the same warm ramp. */
+  --color-slate-50: var(--color-gray-50);
+  --color-slate-100: var(--color-gray-100);
+  --color-slate-200: var(--color-gray-200);
+  --color-slate-300: var(--color-gray-300);
+  --color-slate-400: var(--color-gray-400);
+  --color-slate-500: var(--color-gray-500);
+  --color-slate-600: var(--color-gray-600);
+  --color-slate-700: var(--color-gray-700);
+  --color-slate-800: var(--color-gray-800);
+  --color-slate-900: var(--color-gray-900);
+  --color-stone-50: var(--color-gray-50);
+  --color-stone-100: var(--color-gray-100);
+  --color-stone-200: var(--color-gray-200);
+  --color-stone-300: var(--color-gray-300);
+  --color-stone-400: var(--color-gray-400);
+  --color-stone-500: var(--color-gray-500);
+  --color-stone-600: var(--color-gray-600);
+  --color-stone-700: var(--color-gray-700);
+  --color-stone-800: var(--color-gray-800);
+  --color-stone-900: var(--color-gray-900);
+
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: var(--shadow-card);
+  --shadow-lg: var(--shadow-card);
+  --shadow-xl: var(--shadow-card);
+  --shadow-2xl: var(--shadow-card);
+
+  /* Controls are ink. Each company sets its own (see below). */
+  --color-brand: var(--color-ink);
+  --color-brand-dark: var(--color-ink-2);
 }
-/* Bulldog: a purple accent, set on the app frame when Bulldog is the company in use. */
+/* Bulldog keeps the purple and the Montserrat heads the office chose for it; the signal follows. */
 [data-theme="remodel"] {
-  --color-brand: #685ae8;
-  --color-brand-dark: #5446d4;
+  --color-brand: oklch(55% 0.21 283);
+  --color-brand-dark: oklch(48% 0.21 283);
+  --color-accent: oklch(55% 0.21 283);
+  --color-accent-soft: oklch(93% 0.035 285);
+  --color-focus: oklch(50% 0.22 283);
 }
-/* Bulldog pages: headings in Montserrat, square-ish buttons, as in the remodeling CRM the office used before. */
 [data-theme="remodel"] :is(h1, h2) {
-  font-family: var(--font-montserrat), var(--font-inter), sans-serif;
-}
-[data-theme="remodel"] :is(.btn, .btn-primary, .btn-secondary) {
-  border-radius: 0.5rem;
+  font-family: var(--font-montserrat), var(--font-body);
+  letter-spacing: -0.01em;
 }
 
 @theme inline {
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-outlier);
 }
 
-/* Tailwind v4 defaults borders to currentColor; use a light gray like v3. */
+/* Tailwind v4 defaults borders to currentColor; use the theme's rule. */
 @layer base {
   *,
   ::after,
   ::before,
   ::backdrop {
-    border-color: var(--color-gray-200, #e5e7eb);
+    border-color: var(--color-rule);
   }
-}
-
-body {
-  background: #f7f8fa;
-  color: #111827;
+  /* Small heads (section labels, card titles at text size) are labels: the body face, untracked. */
+  :is(h1, h2, h3, h4):is(.text-xs, .text-sm, .text-base, .text-\[15px\]) {
+    font-family: var(--font-body);
+    letter-spacing: 0;
+  }
+  /* Links set in the brand colour are ink with a hairline underline that turns to the signal on hover. */
+  a:where(.text-brand) {
+    text-decoration-line: underline;
+    text-decoration-color: var(--color-rule);
+    text-decoration-thickness: 1px;
+  }
+  a:where(.text-brand):hover {
+    text-decoration-color: var(--color-accent);
+  }
+  /* App screens: heads are as wide as their column, never a display measure. */
+  h1,
+  h2,
+  h3 {
+    max-width: none;
+  }
 }
 
 /* Shared form controls */
 @utility input {
-  @apply w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none;
+  @apply w-full border border-ink bg-plate px-3 py-2 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus;
 }
 @utility label {
-  @apply mb-1 block text-sm font-medium text-gray-700;
+  @apply mb-1 block text-sm font-medium text-ink-2;
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors duration-[var(--dur-micro)] disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-brand text-white hover:bg-brand-dark;
+  @apply btn bg-brand text-paper hover:bg-brand-dark;
 }
 @utility btn-secondary {
-  @apply btn border border-brand bg-white text-brand hover:bg-brand/5;
+  @apply btn bg-plate text-ink shadow-[inset_0_0_0_1.5px_var(--color-ink)] hover:bg-paper-2;
 }
 /* Icon-only buttons: 32px box, 44px on touch screens (below). Always give them an aria-label. */
 @utility icon-btn {
-  @apply inline-flex size-8 shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-800 disabled:opacity-50;
+  @apply inline-flex size-8 shrink-0 items-center justify-center text-gray-600 transition-colors duration-[var(--dur-micro)] hover:bg-paper-2 hover:text-ink disabled:opacity-50;
 }
 @utility card {
-  @apply rounded-lg border border-gray-200 bg-white shadow-sm;
+  @apply border border-ink bg-plate shadow-[var(--shadow-card)];
+}
+/* Codes and measures: job, invoice and PO numbers. */
+@utility code {
+  @apply font-mono font-medium tabular-nums;
 }
 
 @media print {
   body {
     background: white;
+  }
+  .card {
+    box-shadow: none;
   }
 }
 

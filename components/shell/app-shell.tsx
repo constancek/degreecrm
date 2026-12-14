@@ -134,7 +134,7 @@ export function AppShell({
             (narrow ? (
               gi > 0 && <hr className="mx-2 mb-2 border-gray-200" />
             ) : (
-              <p aria-hidden className={`px-3 pt-1 pb-1.5 text-xs tracking-wider uppercase ${remodel ? "font-medium text-gray-500" : "font-semibold text-gray-400"}`}>
+              <p aria-hidden className={`px-3 pt-1 pb-1.5 text-xs ${remodel ? "font-medium text-gray-500" : "font-semibold text-gray-400"}`}>
                 {group.title}
               </p>
             ))}
@@ -147,12 +147,12 @@ export function AppShell({
                     href={n.href}
                     aria-current={active ? "page" : undefined}
                     title={narrow ? n.label : undefined}
-                    className={`flex items-center gap-3 rounded-md px-3 py-2 text-[15px] transition pointer-coarse:py-3 ${narrow ? "justify-center px-0" : ""} ${active ? (remodel ? "bg-brand/80 text-white" : "bg-brand/10 font-medium text-gray-900") : remodel ? "text-[#2d3748] hover:bg-brand/5" : "text-gray-700 hover:bg-gray-100"}`}
+                    className={`flex items-center gap-3 rounded-md px-3 py-2 text-[15px] transition pointer-coarse:py-3 ${narrow ? "justify-center px-0" : ""} ${active ? (remodel ? "bg-brand/80 text-white" : "bg-brand/10 font-medium text-gray-900") : remodel ? "text-gray-800 hover:bg-brand/5" : "text-gray-700 hover:bg-gray-100"}`}
                   >
                     <span className="relative">
                       <Icon
                         name={n.icon}
-                        className={`size-5 ${active ? (remodel ? "text-white" : "text-brand") : remodel ? "text-[#2d3748]" : "text-gray-500"}`}
+                        className={`size-5 ${active ? (remodel ? "text-white" : "text-brand") : remodel ? "text-gray-800" : "text-gray-500"}`}
                       />
                       {narrow && !!n.badge && (
                         <span className="absolute -top-1 -right-1 size-2 rounded-full bg-red-500" />
@@ -307,7 +307,7 @@ export function AppShell({
       </div>
     );
     return (
-      <div className="flex min-h-full flex-1 flex-col bg-white text-[#2d3748]" data-theme={theme}>
+      <div className="flex min-h-full flex-1 flex-col bg-white text-gray-800" data-theme={theme}>
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-gray-200 bg-white pr-3 sm:pr-5 print:hidden">
           <button type="button" className="icon-btn ml-2 lg:hidden" aria-label="Open the menu" onClick={() => setDrawer(true)}>
             <I.MenuIcon className="size-6" />
@@ -322,7 +322,7 @@ export function AppShell({
                 aria-label="Search records"
                 placeholder="Search customers, jobs, invoices…"
                 key={pathname}
-                className="h-10 w-full rounded-full border border-slate-200 bg-slate-50 pr-4 pl-10 text-sm placeholder:text-gray-400 focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                className="h-10 w-full border border-slate-200 bg-slate-50 pr-4 pl-10 text-sm placeholder:text-gray-400 focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/20 focus:outline-none"
               />
             </form>
           )}
@@ -447,7 +447,7 @@ function CreateMenu({
         aria-haspopup="menu"
         aria-label={narrow ? "Create" : undefined}
         onClick={() => setOpen(!open)}
-        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-brand in-data-[theme=remodel]:rounded-lg text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark pointer-coarse:h-11"
+        className="flex h-10 w-full items-center justify-center gap-1.5 bg-brand text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark pointer-coarse:h-11"
       >
         <I.Plus className="size-4" />
         {!narrow && "Create"}
@@ -493,7 +493,7 @@ function UserMenu({ user, color, logout }: { user: { name: string; role: string 
   }, [open]);
   return (
     <div ref={ref} className="relative ml-auto">
-      <button type="button" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)} className="flex items-center gap-2 rounded-full py-1 pr-2 pl-1 hover:bg-gray-100">
+      <button type="button" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)} className="flex items-center gap-2 py-1 pr-2 pl-1 hover:bg-gray-100">
         <span aria-hidden className="flex size-8 items-center justify-center rounded-full text-xs font-semibold text-white" style={{ backgroundColor: color }}>
           {initials(user.name)}
         </span>

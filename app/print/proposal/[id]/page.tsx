@@ -63,7 +63,7 @@ export default async function PrintProposal({ params, searchParams }: PageProps<
       <ProposalIntro view={view} />
 
       <section className="mt-6 rounded-lg border-2 border-brand p-5 break-inside-avoid">
-        <p className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Selected package · {TIER_LABELS[option.tier]}</p>
+        <p className="text-xs font-semibold text-gray-500">Selected package · {TIER_LABELS[option.tier]}</p>
         <div className="mt-1 flex items-start justify-between gap-6">
           <h2 className="text-xl font-semibold">{option.title}</h2>
           <OptionPrice option={option} taxLabel={view.taxLabel} />

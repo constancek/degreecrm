@@ -292,7 +292,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
             </ul>
             {changeOrders.length > 0 && (
               <>
-                <h3 className="pt-2 text-sm font-semibold tracking-wide text-gray-500 uppercase">Change orders</h3>
+                <h3 className="pt-2 text-sm font-semibold text-gray-500">Change orders</h3>
                 <ul className="divide-y divide-gray-100">
                   {changeOrders.map((x) => (
                     <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">

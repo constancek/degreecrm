@@ -42,7 +42,7 @@ export default async function ChangeOrdersPage({ searchParams }: PageProps<"/cha
       ) : (
         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left text-xs tracking-wide text-gray-500 uppercase">
+            <thead className="bg-gray-50 text-left text-xs text-gray-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Change order</th>

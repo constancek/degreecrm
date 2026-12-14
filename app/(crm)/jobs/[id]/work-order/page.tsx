@@ -75,7 +75,7 @@ export default async function WorkOrderPage({ params }: PageProps<"/jobs/[id]/wo
           <p className="text-sm text-gray-500">No days on the schedule yet.</p>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-gray-300 text-xs text-gray-500 uppercase">
+            <thead className="border-b border-gray-300 text-xs text-gray-500">
               <tr>
                 <th className="py-1 pr-3">When</th>
                 <th className="py-1 pr-3">What</th>

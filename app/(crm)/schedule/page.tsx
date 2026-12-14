@@ -162,7 +162,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
                   {on(d).length === 0 && !holidays.some((h) => h.date === d) && <p className="text-sm text-gray-400">Nothing scheduled</p>}
                   {on(d).map((e) => (
                     <Link key={e.id} href={`/jobs/${e.job.id}?tab=schedule`} className={`block rounded-md border-l-4 p-2 text-sm hover:brightness-95 ${TONE[e.type]}`}>
-                      <span className="block text-xs font-semibold tracking-wide uppercase opacity-70">
+                      <span className="block text-xs font-semibold opacity-70">
                         {JOB_EVENT_LABEL[e.type]}
                         {e.startTime && d === e.startDate ? ` · ${time12(e.startTime)}${e.endTime ? `–${time12(e.endTime)}` : ""}` : ""}
                       </span>

@@ -30,7 +30,7 @@ export function GateForm({ token, kind }: { token: string; kind: "phone" | "emai
       <input
         id="answer"
         name="answer"
-        className="input text-center text-lg tracking-widest"
+        className="input text-center text-lg"
         inputMode={kind === "phone" ? "numeric" : "email"}
         autoComplete={kind === "phone" ? "off" : "email"}
         maxLength={kind === "phone" ? 4 : 200}

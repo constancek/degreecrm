@@ -176,7 +176,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs tracking-wide text-gray-500 uppercase">
+              <thead className="text-left text-xs text-gray-500">
                 <tr className="border-b border-gray-200">
                   <th className="py-2 pr-3 font-medium">Product / service</th>
                   {pkgs.length > 0 && <th className="py-2 pr-3 font-medium">Package</th>}
@@ -353,7 +353,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
           )}
           {declined.length > 0 && (
             <div className="mt-4">
-              <h3 className="text-sm font-semibold tracking-wide text-gray-500 uppercase">Declined options</h3>
+              <h3 className="text-sm font-semibold text-gray-500">Declined options</h3>
               <ul className="mt-2 divide-y divide-gray-100 rounded-lg border border-gray-200">
                 {declined.map((i) => (
                   <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
@@ -441,7 +441,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                 ["Company note (inside only)", q.companyNote],
               ].map(([label, text]) => (
                 <div key={label} className="rounded-lg bg-gray-50 p-3">
-                  <dt className="text-xs font-semibold tracking-wide text-gray-500 uppercase">{label}</dt>
+                  <dt className="text-xs font-semibold text-gray-500">{label}</dt>
                   <dd className="mt-1 text-sm whitespace-pre-line text-gray-800">{text || "—"}</dd>
                 </div>
               ))}
@@ -539,7 +539,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-2">
-      <dt className="font-semibold tracking-wide text-gray-500 uppercase">{label}</dt>
+      <dt className="font-semibold text-gray-500">{label}</dt>
       <dd className="text-gray-900">{value}</dd>
     </div>
   );

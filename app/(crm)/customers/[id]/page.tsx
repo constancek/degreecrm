@@ -126,7 +126,7 @@ export default async function CustomerPage({
           className="grid gap-4 sm:grid-cols-3"
         >
           <div className="rounded-lg border border-brand/30 bg-brand/10 p-4">
-            <div className="text-xs font-medium tracking-wide text-gray-600 uppercase">
+            <div className="text-xs font-medium text-gray-600">
               Open balance
             </div>
             <div className="mt-1 text-2xl font-semibold tabular-nums">
@@ -134,7 +134,7 @@ export default async function CustomerPage({
             </div>
           </div>
           <div className="card p-4">
-            <div className="text-xs font-medium tracking-wide text-gray-600 uppercase">
+            <div className="text-xs font-medium text-gray-600">
               Lifetime revenue
             </div>
             <div className="mt-1 text-2xl font-semibold tabular-nums">
@@ -142,7 +142,7 @@ export default async function CustomerPage({
             </div>
           </div>
           <div className="card p-4">
-            <div className="text-xs font-medium tracking-wide text-gray-600 uppercase">
+            <div className="text-xs font-medium text-gray-600">
               Unpaid invoices
             </div>
             <div className="mt-1 text-2xl font-semibold">
@@ -380,7 +380,7 @@ export default async function CustomerPage({
                   ] as [string, string][]
                 ).map(([k, v]) => (
                   <div key={k}>
-                    <dt className="text-xs font-medium tracking-wide text-gray-500 uppercase">{k}</dt>
+                    <dt className="text-xs font-medium text-gray-500">{k}</dt>
                     <dd className="mt-1 break-all text-gray-900">
                       {k === "Email" && v ? (
                         <a href={`mailto:${v}`} className="text-brand hover:underline">{v}</a>
@@ -395,7 +395,7 @@ export default async function CustomerPage({
               </dl>
               {c.notes && (
                 <div className="mt-4 text-sm">
-                  <div className="text-xs font-medium tracking-wide text-gray-500 uppercase">Notes</div>
+                  <div className="text-xs font-medium text-gray-500">Notes</div>
                   <p className="mt-1 break-words whitespace-pre-line">{c.notes}</p>
                 </div>
               )}

@@ -50,7 +50,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
       <section aria-label="Invoice totals" className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((st) => (
           <div key={st.label} className="rounded-lg border border-gray-200 p-5">
-            <div className="text-xs font-medium tracking-wide text-gray-500 uppercase">{st.label}</div>
+            <div className="text-xs font-medium text-gray-500">{st.label}</div>
             <div className={`mt-2 text-2xl font-bold tabular-nums ${st.tone ?? "text-gray-900"}`}>{st.value}</div>
           </div>
         ))}
@@ -61,7 +61,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
       ) : (
         <div className="mt-4 overflow-x-auto rounded-lg border border-gray-200">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left text-[11px] font-semibold tracking-wide text-gray-600 uppercase">
+            <thead className="bg-gray-50 text-left text-[11px] font-semibold text-gray-600">
               <tr>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Customer</th>

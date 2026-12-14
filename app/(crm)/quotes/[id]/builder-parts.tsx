@@ -178,7 +178,7 @@ export function SettingsForm({ action, initial, disabled }: { action: FormAction
           <p className="mt-2 text-xs text-gray-500">The customer pays the deposit by check, cash or another way you set in Settings → Invoices. Nothing is charged online.</p>
           <div className="mt-4">
             <div className="flex items-center gap-3">
-              <span className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Schedule</span>
+              <span className="text-xs font-semibold text-gray-500">Schedule</span>
               <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => setRows((r) => [...r, { key: Date.now(), label: "", pct: "" }])}>
                 + Add payment
               </button>

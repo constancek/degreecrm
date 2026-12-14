@@ -126,7 +126,7 @@ export default async function ChangeOrderPage({ params }: PageProps<"/change-ord
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs tracking-wide text-gray-500 uppercase">
+              <thead className="text-left text-xs text-gray-500">
                 <tr className="border-b border-gray-200">
                   <th className="py-2 pr-3 font-medium">Product / service</th>
                   <th className="py-2 pr-3 text-right font-medium">Quantity</th>
@@ -244,7 +244,7 @@ export default async function ChangeOrderPage({ params }: PageProps<"/change-ord
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-2">
-      <dt className="font-semibold tracking-wide text-gray-500 uppercase">{label}</dt>
+      <dt className="font-semibold text-gray-500">{label}</dt>
       <dd className="text-gray-900">{value}</dd>
     </div>
   );

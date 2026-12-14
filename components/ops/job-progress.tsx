@@ -48,7 +48,7 @@ export function JobProgress({ steps }: { steps: ProgressStep[] }) {
               <span className={circle}>
                 <Icon className="size-5" />
               </span>
-              <span className={`mt-2 text-xs font-semibold tracking-wide uppercase ${s.done || isNext ? "text-brand" : "text-gray-500"}`}>{s.label}</span>
+              <span className={`mt-2 text-xs font-semibold ${s.done || isNext ? "text-brand" : "text-gray-500"}`}>{s.label}</span>
               {s.at && <span className="mt-0.5 text-[11px] leading-tight text-gray-600">{s.at}</span>}
               {s.note && <span className="mt-0.5 text-[11px] leading-tight text-gray-500 italic">{s.note}</span>}
             </>

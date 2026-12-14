@@ -103,7 +103,7 @@ export function Wizard({ token, initial, brand }: { token: string; initial: Onbo
               </li>
             ))}
           </ol>
-          <p className="mt-3 text-xs font-medium uppercase tracking-wide text-gray-500">Step {i + 1} of {STEPS.length}</p>
+          <p className="mt-3 text-xs font-medium text-gray-500">Step {i + 1} of {STEPS.length}</p>
           <div className="mt-1">
             {step === "about" && <About {...ctx} />}
             {step === "w9" && <W9 {...ctx} />}
@@ -311,7 +311,7 @@ function W9({ s, save, next, back, busy, err }: StepProps) {
           ))}
         </div>
         <div className={`relative ${err?.field === "tin" ? "rounded-lg ring-2 ring-rose-400" : ""}`}>
-          <input aria-label={isSsn ? "Social Security number" : "EIN"} className="input pr-16 font-mono tracking-wider" inputMode="numeric" autoComplete="off"
+          <input aria-label={isSsn ? "Social Security number" : "EIN"} className="input pr-16 font-mono" inputMode="numeric" autoComplete="off"
             type={showTin ? "text" : "password"} placeholder={hasTin ? `On file, ending ${w9?.tinLast4} (type to replace)` : isSsn ? "123-45-6789" : "12-3456789"}
             {...bind("tin")} />
           <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 px-2 text-xs text-gray-500" onClick={() => setShowTin(!showTin)}>{showTin ? "Hide" : "Show"}</button>

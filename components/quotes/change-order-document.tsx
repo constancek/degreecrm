@@ -39,37 +39,37 @@ export function ChangeOrderDocument({ c, base, accept }: { c: ClientChangeOrder;
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="text-xl font-semibold">{c.company.name}</p>
             <div className="text-right">
-              <span className="inline-flex rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold uppercase text-gray-900">{CHANGE_ORDER_STATUS_LABEL[c.status]}</span>
+              <span className="inline-flex rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-gray-900">{CHANGE_ORDER_STATUS_LABEL[c.status]}</span>
               <p className="mt-1 text-3xl font-bold">Change Order</p>
             </div>
           </div>
           <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-white/25 pt-4 text-sm">
             <div>
-              <dt className="text-xs uppercase opacity-75">Number</dt>
+              <dt className="text-xs opacity-75">Number</dt>
               <dd className="font-semibold">{c.number}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase opacity-75">Date</dt>
+              <dt className="text-xs opacity-75">Date</dt>
               <dd className="font-semibold">{formatYmd(c.date, new Date(0))}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase opacity-75">Proposal #</dt>
+              <dt className="text-xs opacity-75">Proposal #</dt>
               <dd className="font-semibold">{c.proposal.number}</dd>
             </div>
           </dl>
         </header>
         <div className="grid gap-4 border-b border-gray-200 bg-gray-50 p-5 text-sm sm:grid-cols-3">
           <div>
-            <p className="text-xs uppercase text-gray-500">Prepared for</p>
+            <p className="text-xs text-gray-500">Prepared for</p>
             <p className="font-semibold text-gray-900">{c.customer.name}</p>
           </div>
           <div>
-            <p className="text-xs uppercase text-gray-500">Project</p>
+            <p className="text-xs text-gray-500">Project</p>
             <p className="font-semibold text-gray-900">{c.proposal.title}</p>
             {c.address && <p className="text-gray-600">{c.address}</p>}
           </div>
           <div>
-            <p className="text-xs uppercase text-gray-500">Company</p>
+            <p className="text-xs text-gray-500">Company</p>
             <p className="font-semibold text-gray-900">{c.company.name}</p>
             {c.company.phone && <p className="text-gray-600">{formatPhone(c.company.phone)}</p>}
           </div>

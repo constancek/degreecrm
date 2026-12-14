@@ -50,3 +50,6 @@ next-env.d.ts
 /playwright-report/
 /e2e/.auth/
 .blobdata/
+
+# Hallmark design skill working files
+.hallmark/

@@ -140,7 +140,7 @@ export function PaymentSchedule({ option }: { option: OptionView }) {
 export function TierBadge({ tier, recommended }: { tier: OptionView["tier"]; recommended: boolean }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-xs font-semibold tracking-wide text-gray-500 uppercase">{TIER_LABELS[tier]}</span>
+      <span className="text-xs font-semibold text-gray-500">{TIER_LABELS[tier]}</span>
       {recommended && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white">Recommended</span>}
     </div>
   );
