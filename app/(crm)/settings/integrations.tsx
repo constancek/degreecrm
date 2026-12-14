@@ -77,7 +77,7 @@ export function IntegrationsPanel(props: {
   );
 }
 
-export function CalendarPanel(props: { connected: boolean; email: string | null; connectedAt: Date | null; notice: string | null }) {
+export function CalendarPanel(props: { connected: boolean; email: string | null; connectedAt: Date | null; notice: string | null; children?: React.ReactNode }) {
   return (
     <section className="card p-4" id="calendar">
       <h2 className="font-semibold">Your Google Calendar</h2>
@@ -100,6 +100,7 @@ export function CalendarPanel(props: { connected: boolean; email: string | null;
           </a>
         )}
       </div>
+      {props.children}
     </section>
   );
 }

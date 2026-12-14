@@ -3,9 +3,8 @@
 // everyone else (the owner looking at a tech's day) sees "Busy".
 
 import { db } from "@/lib/db";
-import { decrypt } from "@/lib/crypto";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
-import { getCalendarClient } from "@/lib/integrations/google-calendar";
+import { personEvents } from "./google-calendars";
 import { runsService, type Actor } from "./actor";
 import { listVisits } from "./visits";
 import { calendarEventsBetween } from "./calendar-events";
@@ -100,11 +99,10 @@ export async function calendarItems(
   const failed: string[] = [];
   if (opts.google) {
     const users = await db.user.findMany({ where: { id: { in: userIds.filter((id) => id !== UNASSIGNED) }, googleRefreshToken: { not: null } } });
-    const cal = getCalendarClient();
     await Promise.all(
       users.map(async (u) => {
         try {
-          const events = await cal.listBetween(decrypt(u.googleRefreshToken!), opts.from, opts.to);
+          const events = await personEvents(u, opts.from, opts.to);
           const mine = u.id === me;
           for (const e of events) {
             if (e.visitId) continue; // CRM visits are drawn from the database
@@ -113,7 +111,7 @@ export async function calendarItems(
             if (!allDay && (!e.start || !e.end)) continue;
             items.push({
               type: "google",
-              id: `${u.id}:${e.id}`,
+              id: `${u.id}:${e.calendarId}:${e.id}`,
               userId: u.id,
               title: mine ? e.summary || "(No title)" : "Busy",
               start: allDay ? null : e.start!.getTime(),

@@ -48,6 +48,10 @@ import { hiddenStages } from "@/lib/services/pipeline-columns";
 import { listLeadSources } from "@/lib/services/lead-sources";
 import { listJobLabels } from "@/lib/services/job-extras";
 import { sectionsFor, type SettingsSection } from "./sections";
+import { listCompanyCalendars } from "@/lib/services/company-calendars";
+import { myGoogleCalendars } from "@/lib/services/google-calendars";
+import { CompanyCalendarSettings } from "./company-calendars";
+import { GoogleCalendarPicker } from "./google-calendar-picker";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const user = await requireUser();
@@ -168,6 +172,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     );
   }
 
+  if (section === "calendars") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const lists = await Promise.all(companies.map((c) => listCompanyCalendars(user, c.id, { includeArchived: true })));
+    return (
+      <div className="space-y-4">
+        {companies.map((c, i) => (
+          <CompanyCalendarSettings key={c.id} companyId={c.id} name={c.name} calendars={lists[i]!} />
+        ))}
+      </div>
+    );
+  }
+
   if (section === "discounts") {
     const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
     const lists = await Promise.all(companies.map((c) => listDiscounts(user, c.id, { includeInactive: true })));
@@ -242,6 +258,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       orderBy: { createdAt: "desc" },
     }),
   ]);
+  const google = me.googleRefreshToken ? await myGoogleCalendars(user) : null;
   const qbo = isOwner ? await connectionStatus() : null;
   const incomeAccount = isOwner ? await getIncomeAccountSetting() : null;
   const incomeAccounts =
@@ -260,7 +277,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         email={me.googleCalendarEmail}
         connectedAt={me.googleCalendarConnectedAt}
         notice={typeof sp.calendar === "string" ? (NOTICES[sp.calendar] ?? null) : null}
-      />
+      >
+        {google?.needsReconnect && (
+          <p className="mt-3 text-sm text-gray-600">
+            To show more of your Google calendars, <a href="/api/google/connect" className="underline">connect again</a> and allow the CRM to see your calendar list.
+          </p>
+        )}
+        {google && !google.needsReconnect && <GoogleCalendarPicker calendars={google.calendars} chosen={google.chosen} />}
+      </CalendarPanel>
 
       {qbo && (
         <IntegrationsPanel

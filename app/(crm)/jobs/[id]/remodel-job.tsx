@@ -25,6 +25,7 @@ import { tasksFor } from "@/lib/services/tasks";
 import { saveTaskAction } from "../../task-actions";
 import { TaskFields, TaskList } from "../../tasks/task-list";
 import { deleteJobFileAction, jobFileAction, jobFileWorkOrderAction, setJobLabelAction } from "../../job-extras-actions";
+import { listCompanyCalendars } from "@/lib/services/company-calendars";
 import { EventFields } from "../../schedule/event-fields";
 import { deleteJobEventAction, saveJobEventAction } from "../../schedule-actions";
 import { newJobQuoteAction } from "../../quote-actions";
@@ -92,12 +93,13 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
     listChecklistTemplates(user, job.companyId),
     listInvoices(user, { companyId: job.companyId, jobId: id, filter: "all" }),
   ]);
-  const [quotes, changeOrders, events, schedCrew, schedUsers] = await Promise.all([
+  const [quotes, changeOrders, events, schedCrew, schedUsers, schedCalendars] = await Promise.all([
     quotesForJob(user, job.companyId, id),
     changeOrdersForJob(user, id),
     jobEvents(user, id),
     scheduleCrew(user, job.companyId),
     scheduleUsers(user, job.companyId),
+    listCompanyCalendars(user, job.companyId),
   ]);
   const [allLabels, onJob, files, todos] = await Promise.all([listJobLabels(user, job.companyId), db.jobLabel.findMany({ where: { jobs: { some: { id } } }, select: { id: true } }), jobFiles(user, id), tasksFor(user, { jobId: id })]);
   const hasLabel = new Set(onJob.map((l) => l.id));
@@ -327,7 +329,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                   Job schedule
                 </Link>
                 <FormDialog button="+ Add to schedule" className="btn-primary" title="Add to the schedule" wide action={saveJobEventAction.bind(null, job.id, null)}>
-                  <EventFields crew={schedCrew} users={schedUsers} day={job.startDate ?? today} />
+                  <EventFields crew={schedCrew} users={schedUsers} calendars={schedCalendars} day={job.startDate ?? today} />
                 </FormDialog>
               </div>
             </div>
@@ -348,12 +350,18 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                         {e.seriesId && <span className="text-xs text-gray-500"> (repeats)</span>}
                       </p>
                       {e.crew.length > 0 && <p className="text-gray-600">Crew: {e.crew.join(", ")}</p>}
-                      {e.user && <p className="text-gray-600">In charge: {e.user.name}</p>}
+                      {e.user && (
+                        <p className="text-gray-600">
+                          In charge: {e.user.name}
+                          {e.syncState === "synced" ? ", in their Google Calendar" : e.syncState === "error" ? ", Google Calendar copy failed (retrying)" : ""}
+                        </p>
+                      )}
+                      {e.calendar && <p className="text-gray-600">Calendar: {e.calendar.name}</p>}
                       {e.notes && <p className="whitespace-pre-line text-gray-600">{e.notes}</p>}
                     </div>
                     <div className="flex gap-2">
                       <FormDialog button="Edit" className="btn-secondary px-2 py-1 text-xs" title="Change this day" wide action={saveJobEventAction.bind(null, job.id, e.id)}>
-                        <EventFields v={{ type: e.type, title: e.title, startDate: e.startDate, endDate: e.endDate, startTime: e.startTime, endTime: e.endTime, crewIds: e.crewIds, userId: e.userId, notes: e.notes }} crew={schedCrew} users={schedUsers} />
+                        <EventFields v={{ type: e.type, title: e.title, startDate: e.startDate, endDate: e.endDate, startTime: e.startTime, endTime: e.endTime, crewIds: e.crewIds, userId: e.userId, notes: e.notes, calendarId: e.calendarId }} crew={schedCrew} users={schedUsers} calendars={schedCalendars} />
                       </FormDialog>
                       <ActionButton className="btn-secondary px-2 py-1 text-xs text-red-700" label={`Remove ${JOB_EVENT_LABEL[e.type]} on ${e.startDate}`} ask="Take this off the schedule?" action={deleteJobEventAction.bind(null, job.id, e.id)}>
                         Remove

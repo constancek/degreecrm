@@ -22,6 +22,7 @@ function input(fd: FormData): S.JobEventInput {
     crewIds: fd.getAll("crewIds").map(String).filter(Boolean),
     userId: s(fd, "userId") || null,
     notes: s(fd, "notes"),
+    calendarId: s(fd, "calendarId") || null,
   };
 }
 
@@ -47,6 +48,15 @@ export async function saveJobEventAction(jobId: string | null, eventId: string |
   const user = await requireOffice();
   const id = jobId ?? s(fd, "jobId");
   if (!id) return { error: "Pick a job" };
+  // Double-booking check first (same person in charge or crew, Degree visits, Google busy time); "Save anyway" skips it.
+  if (fd.get("force") !== "1") {
+    try {
+      const conflicts = await S.jobEventConflicts(eventId, input(fd), eventId ? null : repeatOf(fd));
+      if (conflicts.length) return { conflicts };
+    } catch (err) {
+      return { error: message(err) };
+    }
+  }
   return run(id, () => S.saveJobEvent(user, id, eventId, input(fd), eventId ? null : repeatOf(fd)), "On the schedule");
 }
 

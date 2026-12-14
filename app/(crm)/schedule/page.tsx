@@ -4,12 +4,15 @@ import { redirect } from "next/navigation";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { companyScope } from "@/lib/company-scope";
 import { holidaysBetween } from "@/lib/holidays";
-import { addDaysYmd, easternYmd } from "@/lib/services/dispatch";
+import { addDaysYmd, easternMidnight, easternYmd } from "@/lib/services/dispatch";
 import { JOB_EVENT_LABEL, JOB_EVENT_TYPES, jobsToSchedule, schedulableJobs, scheduleCrew, scheduleEvents, scheduleUsers, type ScheduleEvent } from "@/lib/services/job-schedule";
 import type { JobEventType } from "@/generated/prisma/client";
 import { saveJobEventAction } from "../schedule-actions";
 import { EventFields } from "./event-fields";
 import { FilterSelect } from "./filters";
+import { listCompanyCalendars } from "@/lib/services/company-calendars";
+import { appointmentsBetween } from "@/lib/services/deals";
+import { labelClass } from "@/lib/job-label-colors";
 
 export const metadata: Metadata = { title: "Job Schedule" };
 
@@ -50,13 +53,22 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
   const showHolidays = one("holidays") !== "0";
   const type = JOB_EVENT_TYPES.includes(one("type") as JobEventType) ? (one("type") as JobEventType) : undefined;
   const dates = view === "month" ? monthDates(date) : [date, addDaysYmd(date, 1), addDaysYmd(date, 2)];
-  const [crew, users, events, toSchedule, jobs] = await Promise.all([
+  const calendars = await listCompanyCalendars(user, current.id);
+  // Calendars shown: all unless some are switched off (?off=id,id; "none" = items on no calendar).
+  const off = one("off").split(",").filter(Boolean);
+  const shownCalendars = off.length ? [...calendars.map((c) => c.id), "none"].filter((id) => !off.includes(id)) : undefined;
+  const showAppts = one("appts") !== "0";
+  const [crew, users, events, toSchedule, jobs, appts] = await Promise.all([
     scheduleCrew(user, current.id),
     scheduleUsers(user, current.id),
-    scheduleEvents(user, current.id, { from: dates[0]!, to: dates.at(-1)!, crewId: one("crew") || undefined, userId: one("user") || undefined, type }),
+    scheduleEvents(user, current.id, { from: dates[0]!, to: dates.at(-1)!, crewId: one("crew") || undefined, userId: one("user") || undefined, type, calendarIds: shownCalendars }),
     jobsToSchedule(user, current.id),
     schedulableJobs(user, current.id),
+    showAppts && !one("crew") && !type ? appointmentsBetween(user, current.id, easternMidnight(dates[0]!), easternMidnight(addDaysYmd(dates.at(-1)!, 1)), shownCalendars) : Promise.resolve([]),
   ]);
+  const userName = one("user") ? users.find((u) => u.id === one("user"))?.name : undefined;
+  const apptsOn = (d: string) => appts.filter((a) => easternYmd(a.appointmentAt!) === d && (!userName || a.appointmentWith === userName));
+  const toggleOff = (id: string) => (off.includes(id) ? off.filter((x) => x !== id) : [...off, id]).join(",");
   const holidays = showHolidays ? holidaysBetween(dates[0]!, addDaysYmd(dates.at(-1)!, 1)) : [];
   const on = (d: string) => events.filter((e) => e.startDate <= d && e.endDate >= d);
   const href = (patch: Record<string, string>) => {
@@ -75,7 +87,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">Job Schedule</h1>
         <FormDialog button="+ Add to schedule" className="btn-primary" title="Add to the schedule" wide action={saveJobEventAction.bind(null, null, null)}>
-          <EventFields jobs={jobOptions} crew={crew} users={users} day={view === "3day" ? date : today} />
+          <EventFields jobs={jobOptions} crew={crew} users={users} calendars={calendars} day={view === "3day" ? date : today} />
         </FormDialog>
       </div>
 
@@ -113,6 +125,26 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
         </Link>
       </div>
 
+      <nav aria-label="Calendars" className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-gray-600">Calendars:</span>
+        {[...calendars.map((c) => ({ id: c.id, name: c.name, color: c.color })), { id: "none", name: "No calendar", color: "gray" }].map((c) => {
+          const shown = !off.includes(c.id);
+          return (
+            <Link key={c.id} href={href({ off: toggleOff(c.id) })} role="switch" aria-checked={shown} className={`inline-flex items-center gap-1.5 px-2 py-1 ring-1 ring-inset ${shown ? labelClass(c.color) : "text-gray-400 ring-gray-200 line-through"}`}>
+              {c.name}
+            </Link>
+          );
+        })}
+        <Link href={href({ appts: showAppts ? "0" : "" })} role="switch" aria-checked={showAppts} className={`inline-flex items-center px-2 py-1 ring-1 ring-inset ${showAppts ? "ring-gray-400" : "text-gray-400 ring-gray-200 line-through"}`}>
+          Sales appointments
+        </Link>
+        {calendars.length === 0 && (
+          <Link href="/settings?section=calendars" className="text-brand">
+            Add calendars in Settings
+          </Link>
+        )}
+      </nav>
+
       <div className="grid gap-5 xl:grid-cols-[1fr_280px]">
         {view === "month" ? (
           <section aria-label={`Schedule for ${monthName(date)}`} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
@@ -137,6 +169,9 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
                             {h.name}
                           </div>
                         ))}
+                      {apptsOn(d).map((a) => (
+                        <ApptChip key={a.id} a={a} />
+                      ))}
                       {on(d).map((e) => (
                         <Chip key={e.id} e={e} d={d} />
                       ))}
@@ -159,9 +194,12 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
                         {h.name}
                       </p>
                     ))}
-                  {on(d).length === 0 && !holidays.some((h) => h.date === d) && <p className="text-sm text-gray-400">Nothing scheduled</p>}
+                  {on(d).length === 0 && apptsOn(d).length === 0 && !holidays.some((h) => h.date === d) && <p className="text-sm text-gray-400">Nothing scheduled</p>}
+                  {apptsOn(d).map((a) => (
+                    <ApptChip key={a.id} a={a} full />
+                  ))}
                   {on(d).map((e) => (
-                    <Link key={e.id} href={`/jobs/${e.job.id}?tab=schedule`} className={`block rounded-md border-l-4 p-2 text-sm hover:brightness-95 ${TONE[e.type]}`}>
+                    <Link key={e.id} href={`/jobs/${e.job.id}?tab=schedule`} className={`block rounded-md p-2 text-sm hover:brightness-95 ${tone(e)}`}>
                       <span className="block text-xs font-semibold opacity-70">
                         {JOB_EVENT_LABEL[e.type]}
                         {e.startTime && d === e.startDate ? `, ${time12(e.startTime)}${e.endTime ? `–${time12(e.endTime)}` : ""}` : ""}
@@ -173,6 +211,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
                       </span>
                       {e.crew.length > 0 && <span className="block text-xs">Crew: {e.crew.join(", ")}</span>}
                       {e.user && <span className="block text-xs">In charge: {e.user.name}</span>}
+                      {e.calendar && <span className="block text-xs">Calendar: {e.calendar.name}</span>}
                     </Link>
                   ))}
                 </div>
@@ -214,11 +253,41 @@ function Chip({ e, d }: { e: ScheduleEvent; d: string }) {
   return (
     <Link
       href={`/jobs/${e.job.id}?tab=schedule`}
-      title={`${JOB_EVENT_LABEL[e.type]}: ${e.title || e.job.title} (${e.job.customer?.name ?? ""})${e.crew.length ? `, Crew: ${e.crew.join(", ")}` : ""}`}
-      className={`block truncate rounded border-l-4 px-1.5 py-0.5 font-medium hover:brightness-95 ${TONE[e.type]} ${starts ? "" : "opacity-80"}`}
+      title={`${JOB_EVENT_LABEL[e.type]}: ${e.title || e.job.title} (${e.job.customer?.name ?? ""})${e.crew.length ? `, Crew: ${e.crew.join(", ")}` : ""}${e.calendar ? `, ${e.calendar.name}` : ""}`}
+      className={`block truncate rounded px-1.5 py-0.5 font-medium hover:brightness-95 ${tone(e)} ${starts ? "" : "opacity-80"}`}
     >
       {starts && e.startTime ? `${time12(e.startTime)} ` : ""}
       {starts ? label : `↳ ${label}`}
+    </Link>
+  );
+}
+
+/** On a calendar: that calendar's colour. Otherwise the event type's. */
+function tone(e: ScheduleEvent) {
+  return e.calendar ? `ring-1 ring-inset ${labelClass(e.calendar.color)}` : `border-l-4 ${TONE[e.type]}`;
+}
+
+type Appt = Awaited<ReturnType<typeof appointmentsBetween>>[number];
+const APPT_TIME = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+
+function ApptChip({ a, full }: { a: Appt; full?: boolean }) {
+  const cls = a.appointmentCalendar ? labelClass(a.appointmentCalendar.color) : "bg-white text-gray-900 ring-gray-400";
+  const time = `${APPT_TIME.format(a.appointmentAt!)}${a.appointmentEnd ? `–${APPT_TIME.format(a.appointmentEnd)}` : ""}`;
+  if (!full)
+    return (
+      <Link href={`/sales/${a.id}`} title={`${a.appointmentType || "Appointment"}: ${a.customer.name}, ${time}${a.appointmentWith ? `, with ${a.appointmentWith}` : ""}`} className={`block truncate px-1.5 py-0.5 font-medium ring-1 ring-inset ${cls}`}>
+        {APPT_TIME.format(a.appointmentAt!)} {a.customer.name}
+      </Link>
+    );
+  return (
+    <Link href={`/sales/${a.id}`} className={`block p-2 text-sm ring-1 ring-inset hover:brightness-95 ${cls}`}>
+      <span className="block text-xs font-semibold opacity-70">
+        {a.appointmentType || "Appointment"}, {time}
+      </span>
+      <span className="block font-semibold">{a.customer.name}</span>
+      <span className="block text-xs">{a.title}</span>
+      {a.appointmentWith && <span className="block text-xs">With {a.appointmentWith}</span>}
+      {a.appointmentCalendar && <span className="block text-xs">Calendar: {a.appointmentCalendar.name}</span>}
     </Link>
   );
 }

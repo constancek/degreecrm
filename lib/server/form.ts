@@ -3,7 +3,8 @@ import { z } from "zod";
 import { parseDollars } from "@/lib/money";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/services/actor";
 
-export type FormResult = { error?: string; ok?: string } | undefined;
+/** `conflicts`: clashes to show with a "Save anyway" (see FormDialog); the form then sends force=1. */
+export type FormResult = { error?: string; ok?: string; conflicts?: string[] } | undefined;
 
 /** What to show for a failed action. Only our own messages reach the browser. */
 export function message(err: unknown): string {

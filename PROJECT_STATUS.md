@@ -158,6 +158,14 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   row keeps its DripJobs id in `importRef` (unique) so a second run adds nothing. Matches existing customers by phone/email.
   Real file trial (2026-12-13, test DB): 53 customers, 117 notes, 15 jobs, 12 invoices, 14 payments, $61,244.14 received,
   $97,818.21 owed, matching DripJobs. The owner runs it in the live app.
+- Bulldog calendars (2026-12-14, owner: named calendars + Google + several Google calendars; warn but allow; check sales
+  appointments, crew, Degree visits and Google busy time). Settings -> Calendars (Bulldog) names calendars with colours;
+  schedule items and sales appointments go on one; the Job Schedule switches each on/off and now shows appointments.
+  Appointments have a length and a salesperson. Saving checks for double booking (same salesperson / person in charge / crew
+  member against appointments, schedule items, Degree visits and meetings, and Google busy time) and offers "Save anyway".
+  The person in charge / salesperson gets a one-way copy in their main Google Calendar. Settings -> Connections lets each
+  person tick extra Google calendars to count as busy. Needs the calendar.calendarlist.readonly scope on the Google
+  consent screen; people connected before must connect again to pick calendars.
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).

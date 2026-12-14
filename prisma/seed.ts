@@ -16,6 +16,7 @@ async function main() {
     db.company.updateMany({ where: { kind: "remodel" }, data: { costingIncludesTax: true } }),
     db.company.updateMany({ where: { kind: "service" }, data: { costingIncludesTax: false } }),
     db.pipelineStage.deleteMany(),
+    db.companyCalendar.deleteMany(),
     db.estimateTemplate.deleteMany(),
     db.discount.deleteMany(),
     db.customField.deleteMany(),

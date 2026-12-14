@@ -10,7 +10,8 @@ import { stageIndex, tradeLabel } from "@/lib/stages";
 import { arrivalOf, arrivalPhrase } from "@/lib/booking";
 import { formatPhone } from "@/lib/phone";
 import { formatAddress, leadStageEmbed } from "@/lib/notifications/discord-embeds";
-import { CALENDAR_SCOPE, CalendarError, getCalendarClient } from "@/lib/integrations/google-calendar";
+import { personEvents } from "./google-calendars";
+import { CALENDAR_LIST_SCOPE, CALENDAR_SCOPE, CalendarError, getCalendarClient } from "@/lib/integrations/google-calendar";
 import type { Prisma } from "@/generated/prisma/client";
 import type { LeadStage, VisitStatus } from "@/generated/prisma/enums";
 import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, runsService, type Actor } from "./actor";
@@ -684,12 +685,11 @@ export async function pollCalendars(now = new Date()) {
 /** The tech's other appointments (grey blocks on the dispatch board). */
 export async function busyBlocks(techIds: string[], from: Date, to: Date) {
   const users = await db.user.findMany({ where: { id: { in: techIds }, googleRefreshToken: { not: null } } });
-  const cal = getCalendarClient();
   const out: { techId: string; start: Date; end: Date; title: string }[] = [];
   await Promise.all(
     users.map(async (u) => {
       try {
-        const events = await cal.listBetween(decrypt(u.googleRefreshToken!), from, to);
+        const events = await personEvents(u, from, to);
         for (const e of events) {
           if (e.visitId || e.transparent || e.allDay || !e.start || !e.end) continue; // our own visits are drawn separately
           out.push({ techId: u.id, start: e.start, end: e.end, title: "Busy" });
@@ -714,7 +714,7 @@ export function calendarConnectUrl(user: { id: string; email: string }) {
     client_id: process.env.AUTH_GOOGLE_ID ?? "",
     redirect_uri: `${appUrl()}/api/google/callback`,
     response_type: "code",
-    scope: `openid email ${CALENDAR_SCOPE}`,
+    scope: `openid email ${CALENDAR_SCOPE} ${CALENDAR_LIST_SCOPE}`,
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: "true",
@@ -756,7 +756,8 @@ export async function completeCalendarConnect(userId: string, code: string) {
     where: { id: userId },
     data: { googleRefreshToken: encrypt(data.refresh_token), googleCalendarEmail: email, googleCalendarConnectedAt: new Date(), googleCalendarPolledAt: new Date() },
   });
-  // Push their upcoming visits.
+  // Push their upcoming visits and Bulldog items.
+  await (await import("./bulldog-gcal")).queueUpcomingFor(userId);
   await db.visit.updateMany({ where: { techId: userId, start: { gt: new Date() }, status: { notIn: ["done", "cancelled"] } }, data: { syncState: "pending" } });
 }
 

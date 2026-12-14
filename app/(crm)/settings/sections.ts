@@ -8,6 +8,7 @@ export const SETTINGS_SECTIONS = [
   { key: "costing", label: "Job costing", owner: true },
   { key: "discounts", label: "Discounts (Bulldog)", owner: true },
   { key: "pipeline", label: "Pipeline columns", owner: true },
+  { key: "calendars", label: "Calendars (Bulldog)", owner: true },
   { key: "labels", label: "Card labels", owner: true },
   { key: "sources", label: "Lead sources", owner: true },
   { key: "fields", label: "Custom fields", owner: true },

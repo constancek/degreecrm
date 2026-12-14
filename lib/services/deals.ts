@@ -11,6 +11,10 @@ import { recordActivity } from "./activity";
 import { nextNumber, requireCompany } from "./companies";
 import { checkServiceable, getCustomer } from "./customers";
 import { easternMidnight } from "./dispatch";
+import { calendarIdFor } from "./company-calendars";
+import { findConflicts } from "./conflicts";
+import { removeGoogleCopies, syncDealAppointment } from "./bulldog-gcal";
+import { scheduleUsers } from "./job-schedule";
 import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
 
 const cents = z.number().int().min(0, "Amounts can't be negative").max(2_000_000_000, "That amount is too large");
@@ -37,9 +41,29 @@ export type DealEdit = z.input<typeof dealEdit>;
 const appointmentInput = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date"),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pick a time"),
+  /** Minutes; older forms send none (one hour). */
+  minutes: z.number().int().min(15, "At least 15 minutes").max(12 * 60, "Up to 12 hours").optional(),
   type: z.string().trim().max(100),
   with: z.string().trim().max(200),
+  /** The salesperson (a staff member in this company). Their name fills "with". */
+  userId: z.string().nullable().optional(),
+  calendarId: z.string().nullable().optional(),
 });
+
+/** Start and end of an appointment from the form, in Eastern time. */
+export function appointmentTimes(raw: AppointmentInput) {
+  const input = appointmentInput.parse(raw);
+  const [h, m] = input.time.split(":").map(Number) as [number, number];
+  const start = new Date(easternMidnight(input.date).getTime() + (h * 60 + m) * 60_000);
+  return { input, start, end: new Date(start.getTime() + (input.minutes ?? 60) * 60_000) };
+}
+
+/** Clashes for an appointment about to be saved: the same salesperson anywhere (both companies, Google). */
+export async function appointmentConflicts(dealId: string | null, raw: AppointmentInput) {
+  const { input, start, end } = appointmentTimes(raw);
+  if (!input.userId) return [];
+  return findConflicts({ intervals: [{ start, end }], userIds: [input.userId], crewIds: [], ignore: dealId ? { dealId } : undefined });
+}
 export type AppointmentInput = z.input<typeof appointmentInput>;
 
 const include = {
@@ -159,15 +183,24 @@ export async function moveDealToCustomStage(actor: Actor, id: string, customStag
 
 /** The estimate visit. Moves an early deal to Estimate Scheduled. Nothing is texted. */
 export async function scheduleDeal(actor: Actor, id: string, raw: AppointmentInput) {
-  const input = appointmentInput.parse(raw);
+  const { input, start: at, end } = appointmentTimes(raw);
   const deal = await load(actor, id);
-  const [h, m] = input.time.split(":").map(Number) as [number, number];
-  const at = new Date(easternMidnight(input.date).getTime() + (h * 60 + m) * 60_000);
+  let withName = input.with;
+  if (input.userId) {
+    const person = (await scheduleUsers(actor, deal.companyId)).find((u) => u.id === input.userId);
+    if (!person) throw new ValidationError("Pick someone who works in this company");
+    withName = person.name;
+  }
+  const calendarId = await calendarIdFor(deal.companyId, input.calendarId);
   await db.$transaction(async (tx) => {
-    await tx.deal.update({ where: { id }, data: { appointmentAt: at, appointmentType: input.type, appointmentWith: input.with } });
-    await recordActivity(tx, actor, { type: "deal_appointment", dealId: id, customerId: deal.customerId, body: `${input.type || "Appointment"} set for ${new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }).format(at)}${input.with ? ` with ${input.with}` : ""}` });
+    await tx.deal.update({
+      where: { id },
+      data: { appointmentAt: at, appointmentEnd: end, appointmentType: input.type, appointmentWith: withName, appointmentUserId: input.userId ?? null, appointmentCalendarId: calendarId, syncState: "pending" },
+    });
+    await recordActivity(tx, actor, { type: "deal_appointment", dealId: id, customerId: deal.customerId, body: `${input.type || "Appointment"} set for ${new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }).format(at)}${withName ? ` with ${withName}` : ""}` });
     if (dealStageIndex(deal.stage) < dealStageIndex("estimate_scheduled")) await setStage(tx, actor, deal, "estimate_scheduled");
   });
+  await syncDealAppointment(id);
 }
 
 async function newJob(tx: Tx, actor: Actor, deal: Awaited<ReturnType<typeof load>>, status: "estimating" | "scheduled") {
@@ -233,8 +266,9 @@ export async function addDealNote(actor: Actor, id: string, text: string) {
 /** Owner only. The deal's estimate or job stays. */
 export async function deleteDeal(actor: Actor, id: string) {
   if (!isOwner(actor)) throw new ForbiddenError("Only the owner can delete a deal");
-  await load(actor, id);
+  const deal = await load(actor, id);
   await db.deal.delete({ where: { id } });
+  await removeGoogleCopies([deal]);
 }
 
 /** Estimates on open deals: they belong on the sales board, not the jobs board, until the deal is won. */
@@ -244,6 +278,21 @@ export async function jobsOnOpenDeals(companyId: string) {
 }
 
 /** DripJobs "Appointments": deals with an appointment, coming up (from the start of today, Eastern) or in the last 60 days. */
+/** Appointments that start in [from, to) for the Job Schedule, optionally only on some calendars ("none" = no calendar). */
+export async function appointmentsBetween(actor: Actor, companyId: string, from: Date, to: Date, calendarIds?: string[]) {
+  requireCompany(actor, companyId);
+  return db.deal.findMany({
+    where: {
+      companyId,
+      appointmentAt: { gte: from, lt: to },
+      ...(calendarIds ? { OR: [{ appointmentCalendarId: { in: calendarIds.filter((c) => c !== "none") } }, ...(calendarIds.includes("none") ? [{ appointmentCalendarId: null }] : [])] } : {}),
+    },
+    select: { id: true, title: true, appointmentAt: true, appointmentEnd: true, appointmentType: true, appointmentWith: true, customer: { select: { name: true } }, appointmentCalendar: { select: { id: true, name: true, color: true } } },
+    orderBy: { appointmentAt: "asc" },
+    take: 500,
+  });
+}
+
 export async function dealAppointments(actor: Actor, companyId: string, when: "upcoming" | "past", todayStart: Date) {
   requireCompany(actor, companyId);
   const since = new Date(todayStart.getTime() - 60 * 86_400_000);

@@ -22,6 +22,7 @@ import { easternYmd } from "@/lib/services/dispatch";
 import { requireOffice } from "@/lib/session";
 import { dealNoteAction, deleteDealAction, scheduleDealAction, updateDealAction, winDealAction } from "../../deal-actions";
 import { dealMoveChoices } from "@/lib/services/pipeline-stages";
+import { listCompanyCalendars } from "@/lib/services/company-calendars";
 import { MoveDeal } from "../deal-parts";
 import { dealQuoteAction } from "../../quote-actions";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
@@ -55,13 +56,15 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
   const address = p ? formatAddress(p) : "";
   const won = d.stage === "won";
   const quotes = d.job ? await quotesForJob(user, d.companyId, d.job.id) : [];
-  const [tasks, taskUsers, allLabels, onDeal, sources] = await Promise.all([
+  const [tasks, taskUsers, allLabels, onDeal, sources, calendars] = await Promise.all([
     tasksFor(user, { dealId: d.id }),
     scheduleUsers(user, d.companyId),
     listJobLabels(user, d.companyId),
     db.jobLabel.findMany({ where: { deals: { some: { id: d.id } } }, select: { id: true } }),
     listLeadSources(user, d.companyId),
+    listCompanyCalendars(user, d.companyId),
   ]);
+  const apptMinutes = d.appointmentAt && d.appointmentEnd ? Math.round((d.appointmentEnd.getTime() - d.appointmentAt.getTime()) / 60_000) : 60;
   const openTasks = tasks.filter((t) => !t.doneAt).length;
   const moreFields = await recordFields(user, "deal", d.id).catch(() => []);
 
@@ -123,10 +126,47 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
                     </select>
                   </label>
                   <label>
-                    <span className="label">With</span>
-                    <input name="with" className="input" maxLength={200} defaultValue={d.appointmentWith || user.name || ""} />
+                    <span className="label">How long</span>
+                    <select name="minutes" className="input" defaultValue={String(apptMinutes)}>
+                      {[...new Set([30, 60, 90, 120, 180, 240, apptMinutes])].sort((a, b) => a - b).map((m) => (
+                        <option key={m} value={m}>
+                          {m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? "" : "s"}`}
+                        </option>
+                      ))}
+                    </select>
                   </label>
-                  <p className="text-xs text-gray-500 sm:col-span-2">Saved here only. Nothing is texted or emailed to the customer.</p>
+                  <label>
+                    <span className="label">With</span>
+                    <select name="userId" className="input" defaultValue={d.appointmentUserId ?? (taskUsers.some((u) => u.id === user.id) && !d.appointmentAt ? user.id : "")}>
+                      <option value="">Someone else (type below)</option>
+                      {taskUsers.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span className="label">Someone else&apos;s name</span>
+                    <input name="with" className="input" maxLength={200} defaultValue={d.appointmentUserId ? "" : d.appointmentWith} />
+                  </label>
+                  {calendars.length > 0 && (
+                    <label>
+                      <span className="label">Calendar</span>
+                      <select name="calendarId" className="input" defaultValue={d.appointmentCalendarId ?? ""}>
+                        <option value="">No calendar</option>
+                        {calendars.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <p className="text-xs text-gray-500 sm:col-span-2">
+                    Nothing is texted or emailed to the customer. The salesperson gets it in their Google Calendar if they&apos;ve connected it. Saving checks
+                    for double booking first.
+                  </p>
                 </div>
               </FormDialog>
             )}
@@ -180,9 +220,12 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
               <dt className="text-gray-600">Appointment</dt>
               <dd className="text-right font-medium">
                 {d.appointmentAt ? fmt(d.appointmentAt) : "Not scheduled"}
+                {d.appointmentAt && d.appointmentEnd && <span className="font-normal text-gray-600"> to {new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(d.appointmentEnd)}</span>}
                 {d.appointmentAt && (d.appointmentType || d.appointmentWith) && (
                   <div className="text-xs font-normal text-gray-500">{[d.appointmentType, d.appointmentWith && `with ${d.appointmentWith}`].filter(Boolean).join(" ")}</div>
                 )}
+                {d.appointmentAt && d.syncState === "synced" && <div className="text-xs font-normal text-gray-500">In their Google Calendar</div>}
+                {d.appointmentAt && d.syncState === "error" && <div className="text-xs font-normal text-amber-700">Google Calendar copy failed; retrying</div>}
               </dd>
             </div>
             {d.wonAt && (

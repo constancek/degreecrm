@@ -10,6 +10,9 @@ import type { JobEventType } from "@/generated/prisma/client";
 import { NotFoundError, ValidationError, canWorkIn, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { requireCompany } from "./companies";
+import { calendarIdFor } from "./company-calendars";
+import { findConflicts, jobEventIntervals } from "./conflicts";
+import { removeGoogleCopies, syncJobEvent } from "./bulldog-gcal";
 
 const nameOf = (a: Actor) => (a.kind === "user" ? a.name : a.label);
 
@@ -33,6 +36,8 @@ const eventInput = z
     crewIds: z.array(z.string().min(1)).max(50),
     userId: z.string().nullable(),
     notes: z.string().trim().max(5_000),
+    /** One of the company's calendars (Settings -> Calendars); empty = none. */
+    calendarId: z.string().nullable().optional(),
   })
   .refine((e) => e.endDate >= e.startDate, { message: "The last day can't be before the first", path: ["endDate"] })
   .refine((e) => !(e.startTime && e.endTime && e.startDate === e.endDate && e.endTime <= e.startTime), { message: "The end time should be after the start time", path: ["endTime"] });
@@ -87,12 +92,14 @@ export async function saveJobEvent(actor: Actor, jobId: string, eventId: string 
     if (ok !== crewIds.length) throw new ValidationError("Pick crew who work for this company");
   }
   if (input.userId && !(await scheduleUsers(actor, job.companyId)).some((u) => u.id === input.userId)) throw new ValidationError("Pick someone who works in this company");
-  return db.$transaction(async (tx) => {
+  const calendarId = await calendarIdFor(job.companyId, input.calendarId);
+  const saved = await db.$transaction(async (tx) => {
     if (eventId) {
       const old = await tx.jobEvent.findUnique({ where: { id: eventId } });
       if (!old || old.jobId !== jobId) throw new NotFoundError("Schedule item not found");
     }
-    const data = { ...input, crewIds };
+    // The person in charge gets a copy in Google Calendar (or it's taken out of the last person's).
+    const data = { ...input, crewIds, calendarId, syncState: input.userId || eventId ? "pending" : "none" };
     let ev;
     if (eventId) ev = await tx.jobEvent.update({ where: { id: eventId }, data });
     else {
@@ -114,12 +121,31 @@ export async function saveJobEvent(actor: Actor, jobId: string, eventId: string 
     await recordActivity(tx, actor, { type: "job_scheduled", jobId, body });
     return ev;
   });
+  // Copy to Google now for the first few; the tick does the rest and retries failures.
+  const pending = await db.jobEvent.findMany({ where: eventId ? { id: eventId } : { jobId, syncState: "pending" }, select: { id: true }, take: 10 });
+  for (const p of pending) await syncJobEvent(p.id);
+  return saved;
+}
+
+/** Clashes for a schedule item about to be saved (every repeat included): same person in charge or crew. */
+export async function jobEventConflicts(eventId: string | null, raw: JobEventInput, rawRepeat?: RepeatInput) {
+  const input = eventInput.parse(raw);
+  const repeat = eventId ? null : repeatInput.safeParse(rawRepeat).data ?? null;
+  const span = daysBetween(input.startDate, input.endDate);
+  const starts = repeat && repeat.until > input.startDate ? repeatDates(input.startDate, repeat.rule, repeat.until, MAX_REPEATS) : [input.startDate];
+  const intervals = starts.flatMap((d) => jobEventIntervals({ ...input, startDate: d, endDate: addDays(d, span) })).slice(0, 400);
+  const ignore = eventId ? [eventId] : [];
+  return findConflicts({ intervals, userIds: input.userId ? [input.userId] : [], crewIds: input.crewIds, ignore: { jobEventIds: ignore } });
 }
 
 /** Removes one item, or with `andLater` this one and the later items of its repeat. */
 export async function deleteJobEvent(actor: Actor, eventId: string, opts: { andLater?: boolean } = {}) {
   const ev = await db.jobEvent.findUnique({ where: { id: eventId } });
   if (!ev || !canWorkIn(actor, ev.companyId)) throw new NotFoundError("Schedule item not found");
+  const gone = await db.jobEvent.findMany({
+    where: opts.andLater && ev.seriesId ? { seriesId: ev.seriesId, startDate: { gte: ev.startDate } } : { id: eventId },
+    select: { googleEventId: true, googleEventOwnerId: true },
+  });
   await db.$transaction(async (tx) => {
     if (opts.andLater && ev.seriesId) {
       const { count } = await tx.jobEvent.deleteMany({ where: { seriesId: ev.seriesId, startDate: { gte: ev.startDate } } });
@@ -129,13 +155,14 @@ export async function deleteJobEvent(actor: Actor, eventId: string, opts: { andL
     await tx.jobEvent.delete({ where: { id: eventId } });
     await recordActivity(tx, actor, { type: "job_scheduled", jobId: ev.jobId, body: `Taken off the schedule: ${ev.title || JOB_EVENT_LABEL[ev.type]}, ${range(ev)}` });
   });
+  await removeGoogleCopies(gone.filter((g) => g.googleEventId));
   return { jobId: ev.jobId };
 }
 
-const eventInclude = { job: { select: { id: true, number: true, title: true, status: true, customer: { select: { name: true } }, property: { select: { street: true, city: true } } } }, user: { select: { id: true, name: true } } } as const;
+const eventInclude = { job: { select: { id: true, number: true, title: true, status: true, customer: { select: { name: true } }, property: { select: { street: true, city: true } } } }, user: { select: { id: true, name: true } }, calendar: { select: { id: true, name: true, color: true } } } as const;
 
 /** Schedule items that touch [from, to] (YYYY-MM-DD, inclusive), with the filters the page offers. */
-export async function scheduleEvents(actor: Actor, companyId: string, opts: { from: string; to: string; crewId?: string; userId?: string; type?: JobEventType }) {
+export async function scheduleEvents(actor: Actor, companyId: string, opts: { from: string; to: string; crewId?: string; userId?: string; type?: JobEventType; calendarIds?: string[] }) {
   requireCompany(actor, companyId);
   const [rows, crew] = await Promise.all([
     db.jobEvent.findMany({
@@ -146,6 +173,8 @@ export async function scheduleEvents(actor: Actor, companyId: string, opts: { fr
         ...(opts.crewId ? { crewIds: { has: opts.crewId } } : {}),
         ...(opts.userId ? { userId: opts.userId } : {}),
         ...(opts.type ? { type: opts.type } : {}),
+        // Calendars to show; "none" stands for items on no calendar.
+        ...(opts.calendarIds ? { OR: [{ calendarId: { in: opts.calendarIds.filter((c) => c !== "none") } }, ...(opts.calendarIds.includes("none") ? [{ calendarId: null }] : [])] } : {}),
       },
       include: eventInclude,
       orderBy: [{ startDate: "asc" }, { startTime: "asc" }, { createdAt: "asc" }],

@@ -42,6 +42,9 @@ const calendars: Record<string, CalendarEvent[]> = {
   ],
 };
 const stub: CalendarClient = {
+  async listCalendars() {
+    return [{ id: "primary", name: "Main", primary: true }];
+  },
   async upsertEvent() {
     return "evt";
   },

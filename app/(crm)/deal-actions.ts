@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
-import { addDealNote, createDeal, createDealEstimate, deleteDeal, moveDeal, moveDealToCustomStage, scheduleDeal, updateDeal, winDeal, type DealInput } from "@/lib/services/deals";
+import { appointmentConflicts, addDealNote, createDeal, createDealEstimate, deleteDeal, moveDeal, moveDealToCustomStage, scheduleDeal, updateDeal, winDeal, type DealInput } from "@/lib/services/deals";
 import type { DealStage } from "@/generated/prisma/enums";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
@@ -75,7 +75,13 @@ export async function moveDealAction(id: string, target: string): Promise<{ erro
 export async function scheduleDealAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
   const user = await requireOffice();
   try {
-    await scheduleDeal(user, id, { date: s(fd, "date"), time: s(fd, "time"), type: s(fd, "type"), with: s(fd, "with") });
+    const minutes = Number(s(fd, "minutes")) || 60;
+    const raw = { date: s(fd, "date"), time: s(fd, "time"), minutes, type: s(fd, "type"), with: s(fd, "with"), userId: s(fd, "userId") || null, calendarId: s(fd, "calendarId") || null };
+    if (fd.get("force") !== "1") {
+      const conflicts = await appointmentConflicts(id, raw);
+      if (conflicts.length) return { conflicts };
+    }
+    await scheduleDeal(user, id, raw);
   } catch (err) {
     return { error: message(err) };
   }

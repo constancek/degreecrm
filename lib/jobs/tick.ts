@@ -5,6 +5,7 @@ import { changeStage } from "@/lib/services/leads";
 import { processOutbox } from "@/lib/services/outbox";
 import { ensureDefaultSequences, processDueEnrollments } from "@/lib/services/sequences";
 import { pollCalendars, syncPendingVisits } from "@/lib/services/visits";
+import { syncPendingBulldog } from "@/lib/services/bulldog-gcal";
 import { pollInvoices, requestReviews } from "@/lib/services/jobs";
 import { refreshTokens } from "@/lib/services/quickbooks-auth";
 import { pollDepositInvoices, pollServiceFeeInvoices } from "@/lib/services/payments";
@@ -72,6 +73,7 @@ export async function runTick(now = new Date()) {
     lost: await step("lost", () => autoLost(now)),
     texts: await step("texts", () => processDueEnrollments(now)),
     calendarPush: await step("calendarPush", () => syncPendingVisits()),
+    bulldogCalendarPush: await step("bulldogCalendarPush", () => syncPendingBulldog()),
     calendarPoll: await step("calendarPoll", () => pollCalendars(now)),
     invoices: await step("invoices", () => (now.getUTCMinutes() % 10 === 0 ? pollInvoices() : Promise.resolve(0))),
     serviceFees: await step("serviceFees", () => (now.getUTCMinutes() % 10 === 5 ? pollServiceFeeInvoices() : Promise.resolve(0))),

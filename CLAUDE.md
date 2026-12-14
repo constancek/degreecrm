@@ -212,6 +212,12 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`
   subtracts `jobTaxCents` (signed Degree package, or approved proposal + accepted change orders) when false.
 - Hosts: `CLIENT_HOST_OLD` (comma list) keeps earlier client hosts serving sent links; new links use `CLIENT_HOST`.
+- Bulldog calendars: services/company-calendars.ts (`CompanyCalendar`, owner, archived not deleted; `calendarIdFor`),
+  google-calendars.ts (`User.googleCalendarIds` = extra Google calendars read as busy; `personEvents` reads main + those; the
+  CRM writes only to the main one), conflicts.ts (`findConflicts`, warn only: actions return `{ conflicts }` unless force=1 and
+  FormDialog offers "Save anyway"), bulldog-gcal.ts (one-way copy of `JobEvent` / deal appointments to the person's main
+  calendar, `crmItem` = "jobEvent:<id>" / "deal:<id>", retried by the tick; CRM copies are skipped when reading busy time).
+  Seed and test reset clear the table.
 - services/discounts.ts: saved `Discount` per company (owner). `Quote.discountBps` (percent of the subtotal picked) wins over
   `discountCents` in `quoteTotals`; `setQuoteDiscount({ discountId })` copies a saved one. Seed and test reset clear the table.
 - services/estimate-templates.ts (Degree): `EstimateTemplate.data` = `toEditInput` shape without tax; `startFromTemplate` =

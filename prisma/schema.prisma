@@ -25,42 +25,43 @@ enum CompanyKind {
 
 /// The businesses run from this CRM. Each has its own jobs, crew and screens; customers are shared.
 model Company {
+  calendars          CompanyCalendar[]
   pipelineStages     PipelineStage[]
   /// Short stable id: "degree", "bulldog".
-  id                 String          @id
+  id                 String            @id
   name               String
   shortName          String
   kind               CompanyKind
   /// Job numbers look like BRG-1001.
   jobPrefix          String
   /// Header color.
-  color              String          @default("#1e3a5f")
+  color              String            @default("#1e3a5f")
   /// Name on contractor agreements, e.g. "Bulldog Remodel Group LLC". Blank = name.
-  legalName          String          @default("")
-  phone              String          @default("")
+  legalName          String            @default("")
+  phone              String            @default("")
   /// Quo number (E.164) crew texts come from. Blank: Degree uses QUO_INBOX_ID, others don't text.
-  textFrom           String          @default("")
+  textFrom           String            @default("")
   /// Contractor agreement wording; blank = DEFAULT_AGREEMENT. Each change is a new version to sign.
-  agreementText      String          @default("")
-  agreementVersion   Int             @default(1)
+  agreementText      String            @default("")
+  agreementVersion   Int               @default(1)
   /// How customers can pay, shown on every invoice, e.g. "Checks to Bulldog Remodel Group".
-  payInstructions    String          @default("")
+  payInstructions    String            @default("")
   /// Days until a new invoice is due.
-  invoiceDueDays     Int             @default(7)
+  invoiceDueDays     Int               @default(7)
   /// Bulldog proposals: terms printed on every proposal (markdown), default sales tax and deposit, days until a proposal expires (0 = never).
-  quoteTerms         String          @default("")
-  quoteTaxBps        Int             @default(0)
-  quoteDepositBps    Int             @default(5000)
-  quoteExpiresDays   Int             @default(30)
+  quoteTerms         String            @default("")
+  quoteTaxBps        Int               @default(0)
+  quoteDepositBps    Int               @default(5000)
+  quoteExpiresDays   Int               @default(30)
   /// Job costing (cost cards, reports): true = a job's price includes the sales tax the customer pays; false = measured before tax.
-  costingIncludesTax Boolean         @default(false)
+  costingIncludesTax Boolean           @default(false)
   /// Monthly goals the owner sets (Home): money collected and work sold. Null = no goal.
   goalCollectedCents Int?
   goalSoldCents      Int?
   /// Pipeline columns the owner hid on the board (Degree lead stages). Leads in them still exist; the board can show them.
-  hiddenStages       String[]        @default([])
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
+  hiddenStages       String[]          @default([])
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 
   jobs             Job[]
   leadSourceNames  LeadSourceName[]
@@ -147,6 +148,9 @@ model User {
   /// Encrypted with DATA_ENCRYPTION_KEY. Set when a tech connects Google Calendar.
   googleRefreshToken        String?
   googleCalendarEmail       String?
+  /// Google calendars (ids) this person picked to show and check for busy time; empty = their main calendar only.
+  googleCalendarIds         String[]
+  dealAppointments          Deal[]    @relation("DealAppointmentUser")
   googleCalendarConnectedAt DateTime?
   /// Last time the inbound calendar poll ran for this user.
   googleCalendarPolledAt    DateTime?
@@ -1677,30 +1681,41 @@ enum DealStage {
 /// texts, stage moves or QuickBooks steps can fire for it.
 model Deal {
   /// Custom field values by CustomField id (text; see services/custom-fields.ts).
-  customFields    Json           @default("{}")
+  customFields          Json             @default("{}")
   /// The owner's own board column (services/pipeline-stages.ts); any stage change clears it.
-  customStageId   String?
-  customStage     PipelineStage? @relation(fields: [customStageId], references: [id], onDelete: SetNull)
-  id              String         @id @default(cuid())
-  companyId       String
-  customerId      String
-  propertyId      String?
-  title           String
-  stage           DealStage      @default(cold)
+  customStageId         String?
+  customStage           PipelineStage?   @relation(fields: [customStageId], references: [id], onDelete: SetNull)
+  id                    String           @id @default(cuid())
+  companyId             String
+  customerId            String
+  propertyId            String?
+  title                 String
+  stage                 DealStage        @default(cold)
   /// Where it came from, e.g. "Thumbtack".
-  source          String         @default("")
+  source                String           @default("")
   /// Expected value. Once an estimate job is linked, its contract price is shown instead.
-  valueCents      Int            @default(0)
+  valueCents            Int              @default(0)
   /// The estimate visit.
-  appointmentAt   DateTime?
-  appointmentType String         @default("")
-  appointmentWith String         @default("")
+  appointmentAt         DateTime?
+  /// When the appointment ends (older ones have none: one hour is assumed).
+  appointmentEnd        DateTime?
+  /// The salesperson it's with (conflict checks, their Google Calendar). appointmentWith keeps the name shown.
+  appointmentUserId     String?
+  appointmentUser       User?            @relation("DealAppointmentUser", fields: [appointmentUserId], references: [id], onDelete: SetNull)
+  appointmentCalendarId String?
+  appointmentCalendar   CompanyCalendar? @relation(fields: [appointmentCalendarId], references: [id], onDelete: SetNull)
+  googleEventId         String?
+  googleEventOwnerId    String?
+  syncState             String           @default("none")
+  syncError             String?
+  appointmentType       String           @default("")
+  appointmentWith       String           @default("")
   /// The estimate (a Bulldog job) made for this deal; it becomes the job when the deal is won.
-  jobId           String?        @unique
-  notes           String         @default("")
-  wonAt           DateTime?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  jobId                 String?          @unique
+  notes                 String           @default("")
+  wonAt                 DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
 
   company    Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
   customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Restrict)
@@ -2020,27 +2035,35 @@ enum JobEventType {
 /// A day (or days) on a remodel job's schedule: crew work, an inspection, a delivery… Shown on /schedule.
 /// All-day unless it has times. Nothing is sent to the crew from here.
 model JobEvent {
-  id            String       @id @default(cuid())
-  companyId     String
-  jobId         String
-  type          JobEventType @default(work)
-  title         String       @default("")
+  id                 String           @id @default(cuid())
+  companyId          String
+  jobId              String
+  type               JobEventType     @default(work)
+  title              String           @default("")
   /// YYYY-MM-DD, Eastern.
-  startDate     String
-  endDate       String
+  startDate          String
+  endDate            String
   /// "HH:MM" (24h), or empty for all day.
-  startTime     String       @default("")
-  endTime       String       @default("")
+  startTime          String           @default("")
+  endTime            String           @default("")
   /// Crew (Worker ids) on it.
-  crewIds       String[]
+  crewIds            String[]
   /// Office person in charge (User id).
-  userId        String?
-  notes         String       @default("")
+  userId             String?
+  notes              String           @default("")
   /// Set on every item made by one "Repeat"; lets the office remove the rest of the series at once.
-  seriesId      String?
-  createdByName String       @default("")
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  seriesId           String?
+  /// Which of the company's calendars it's on (services/company-calendars.ts).
+  calendarId         String?
+  calendar           CompanyCalendar? @relation(fields: [calendarId], references: [id], onDelete: SetNull)
+  /// Copy in the person-in-charge's Google Calendar (services/bulldog-gcal.ts). syncState: none | pending | synced | skipped | error.
+  googleEventId      String?
+  googleEventOwnerId String?
+  syncState          String           @default("none")
+  syncError          String?
+  createdByName      String           @default("")
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
   job     Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
@@ -2223,4 +2246,21 @@ model PipelineStage {
 
   @@unique([companyId, board, name])
   @@index([companyId, board])
+}
+
+/// A company's named calendars (Settings -> Calendars), e.g. "Sales appointments", "Crew A". Schedule items and deal
+/// appointments go on one; the Job Schedule shows or hides each.
+model CompanyCalendar {
+  id        String     @id @default(cuid())
+  companyId String
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name      String
+  color     String     @default("blue")
+  active    Boolean    @default(true)
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now())
+  jobEvents JobEvent[]
+  deals     Deal[]
+
+  @@unique([companyId, name])
 }

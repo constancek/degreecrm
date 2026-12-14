@@ -1,7 +1,10 @@
-// Google Calendar (per tech, scope calendar.events) — events are written to the tech's primary calendar.
+// Google Calendar (per person, scope calendar.events + calendar.calendarlist.readonly). CRM items are written to the
+// person's primary calendar; reading can cover other calendars they picked (User.googleCalendarIds).
 // The same Google OAuth client as staff sign-in is used for the separate "Connect Google Calendar" grant.
 
 export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+/** Lets the CRM list a person's calendars so they can pick which to show. Older connections don't have it. */
+export const CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 
 export type CalendarEventInput = {
   eventId: string | null;
@@ -10,8 +13,15 @@ export type CalendarEventInput = {
   description: string;
   start: Date;
   end: Date;
-  visitId: string;
+  /** Degree visits (crmVisitId, synced back from Google). Other CRM items use crmItem. */
+  visitId?: string;
+  /** Bulldog schedule items and appointments: "jobEvent:<id>" / "deal:<id>". Never synced back. */
+  crmItem?: string;
+  /** All-day items: Eastern dates, end exclusive. */
+  allDay?: { startDate: string; endDate: string };
 };
+
+export type GoogleCalendarInfo = { id: string; name: string; primary: boolean };
 
 export type CalendarEvent = {
   id: string;
@@ -19,6 +29,8 @@ export type CalendarEvent = {
   start: Date | null;
   end: Date | null;
   visitId: string | null;
+  /** Set on Bulldog items the CRM wrote (drawn from the database instead). */
+  crmItem?: string | null;
   summary: string;
   allDay: boolean;
   transparent: boolean;
@@ -35,8 +47,10 @@ export interface CalendarClient {
   deleteEvent(refreshToken: string, eventId: string): Promise<void>;
   /** Events changed since `updatedMin` (includes cancelled ones). */
   listChanged(refreshToken: string, updatedMin: Date): Promise<CalendarEvent[]>;
-  /** Events in a window (dispatch board busy blocks, the calendar page). */
-  listBetween(refreshToken: string, timeMin: Date, timeMax: Date): Promise<CalendarEvent[]>;
+  /** Events in a window (dispatch board busy blocks, the calendar page). `calendarId` defaults to "primary". */
+  listBetween(refreshToken: string, timeMin: Date, timeMax: Date, calendarId?: string): Promise<CalendarEvent[]>;
+  /** The person's calendars (needs CALENDAR_LIST_SCOPE; a 403 means they connected before it was asked for). */
+  listCalendars(refreshToken: string): Promise<GoogleCalendarInfo[]>;
 }
 
 export class CalendarError extends Error {
@@ -88,6 +102,7 @@ function toEvent(e: GEvent): CalendarEvent {
     start: e.start?.dateTime ? new Date(e.start.dateTime) : e.start?.date ? new Date(`${e.start.date}T00:00:00`) : null,
     end: e.end?.dateTime ? new Date(e.end.dateTime) : e.end?.date ? new Date(`${e.end.date}T00:00:00`) : null,
     visitId: e.extendedProperties?.private?.crmVisitId ?? null,
+    crmItem: e.extendedProperties?.private?.crmItem ?? null,
     allDay,
     transparent: e.transparency === "transparent",
     startDate: e.start?.date,
@@ -98,6 +113,7 @@ function toEvent(e: GEvent): CalendarEvent {
 
 export function createGoogleCalendarClient(): CalendarClient {
   const base = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+  const eventsOf = (calendarId: string) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`;
   async function g<T>(refreshToken: string, url: string, init: RequestInit = {}): Promise<T> {
     const res = await fetch(url, {
       ...init,
@@ -111,10 +127,10 @@ export function createGoogleCalendarClient(): CalendarClient {
       summary: e.summary,
       location: e.location,
       description: e.description,
-      start: { dateTime: e.start.toISOString(), timeZone: "America/New_York" },
-      end: { dateTime: e.end.toISOString(), timeZone: "America/New_York" },
+      start: e.allDay ? { date: e.allDay.startDate } : { dateTime: e.start.toISOString(), timeZone: "America/New_York" },
+      end: e.allDay ? { date: e.allDay.endDate } : { dateTime: e.end.toISOString(), timeZone: "America/New_York" },
       reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 60 }] },
-      extendedProperties: { private: { crmVisitId: e.visitId } },
+      extendedProperties: { private: e.visitId ? { crmVisitId: e.visitId } : { crmItem: e.crmItem ?? "" } },
     });
   }
   return {
@@ -155,7 +171,11 @@ export function createGoogleCalendarClient(): CalendarClient {
       } while (pageToken);
       return out;
     },
-    async listBetween(rt, timeMin, timeMax) {
+    async listCalendars(rt) {
+      const page = await g<{ items?: { id: string; summary?: string; summaryOverride?: string; primary?: boolean; accessRole?: string }[] }>(rt, "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250");
+      return (page.items ?? []).map((c) => ({ id: c.id, name: c.summaryOverride || c.summary || c.id, primary: Boolean(c.primary) }));
+    },
+    async listBetween(rt, timeMin, timeMax, calendarId = "primary") {
       const out: CalendarEvent[] = [];
       let pageToken: string | undefined;
       do {
@@ -167,7 +187,7 @@ export function createGoogleCalendarClient(): CalendarClient {
           maxResults: "250",
           ...(pageToken ? { pageToken } : {}),
         });
-        const page = await g<{ items?: GEvent[]; nextPageToken?: string }>(rt, `${base}?${qs}`);
+        const page = await g<{ items?: GEvent[]; nextPageToken?: string }>(rt, `${calendarId === "primary" ? base : eventsOf(calendarId)}?${qs}`);
         out.push(...(page.items ?? []).map(toEvent).filter((e) => e.status !== "cancelled"));
         pageToken = page.nextPageToken;
       } while (pageToken && out.length < 2000);
@@ -178,12 +198,19 @@ export function createGoogleCalendarClient(): CalendarClient {
 
 // ---- Mock -------------------------------------------------------------------------
 
-type MockEvent = CalendarEventInput & { id: string; status: string; owner: string; updated: number };
+type MockEvent = CalendarEventInput & { id: string; status: string; owner: string; updated: number; calendarId?: string; transparent?: boolean };
 const mockEvents: Map<string, MockEvent> = ((globalThis as Record<string, unknown>).__mockGcal ??= new Map()) as Map<string, MockEvent>;
 
-export function createMockCalendarClient(): CalendarClient & { events: Map<string, MockEvent>; move(id: string, start: Date, end: Date): void } {
+const mockCalendars: Map<string, GoogleCalendarInfo[]> = ((globalThis as Record<string, unknown>).__mockGcalLists ??= new Map()) as Map<string, GoogleCalendarInfo[]>;
+
+export function createMockCalendarClient(): CalendarClient & { events: Map<string, MockEvent>; calendars: Map<string, GoogleCalendarInfo[]>; move(id: string, start: Date, end: Date): void } {
+  const view = (e: MockEvent): CalendarEvent => ({ id: e.id, status: e.status, start: e.start, end: e.end, visitId: e.visitId ?? null, crmItem: e.crmItem ?? null, summary: e.summary, allDay: Boolean(e.allDay), transparent: Boolean(e.transparent), startDate: e.allDay?.startDate, endDate: e.allDay?.endDate });
   return {
     events: mockEvents,
+    calendars: mockCalendars,
+    async listCalendars(rt) {
+      return mockCalendars.get(rt) ?? [{ id: "primary", name: "Main calendar", primary: true }];
+    },
     async upsertEvent(rt, e) {
       const id = e.eventId && mockEvents.has(e.eventId) ? e.eventId : `evt_${mockEvents.size + 1}_${Date.now()}`;
       mockEvents.set(id, { ...e, eventId: id, id, status: "confirmed", owner: rt, updated: Date.now() });
@@ -195,13 +222,13 @@ export function createMockCalendarClient(): CalendarClient & { events: Map<strin
     },
     async listChanged(rt, since) {
       return [...mockEvents.values()]
-        .filter((e) => e.owner === rt && e.updated >= since.getTime())
-        .map((e) => ({ id: e.id, status: e.status, start: e.start, end: e.end, visitId: e.visitId, summary: e.summary, allDay: false, transparent: false }));
+        .filter((e) => e.owner === rt && e.updated >= since.getTime() && e.visitId)
+        .map(view);
     },
-    async listBetween(rt, a, b) {
+    async listBetween(rt, a, b, calendarId = "primary") {
       return [...mockEvents.values()]
-        .filter((e) => e.owner === rt && e.status !== "cancelled" && e.end > a && e.start < b)
-        .map((e) => ({ id: e.id, status: e.status, start: e.start, end: e.end, visitId: e.visitId, summary: e.summary, allDay: false, transparent: false }));
+        .filter((e) => e.owner === rt && (e.calendarId ?? "primary") === calendarId && e.status !== "cancelled" && e.end > a && e.start < b)
+        .map(view);
     },
     move(id, start, end) {
       const e = mockEvents.get(id);

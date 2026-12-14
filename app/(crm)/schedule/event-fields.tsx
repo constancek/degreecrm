@@ -2,10 +2,10 @@ import { REPEAT_LABEL, REPEAT_RULES } from "@/lib/repeat";
 import { JOB_EVENT_LABEL, JOB_EVENT_TYPES } from "@/lib/services/job-schedule";
 
 type Option = { id: string; name: string };
-export type EventValue = { type: string; title: string; startDate: string; endDate: string; startTime: string; endTime: string; crewIds: string[]; userId: string | null; notes: string };
+export type EventValue = { type: string; title: string; startDate: string; endDate: string; startTime: string; endTime: string; crewIds: string[]; userId: string | null; notes: string; calendarId?: string | null };
 
 /** The fields for a day on the schedule. Plain inputs, so it works inside a FormDialog. */
-export function EventFields({ v, crew, users, jobs, day }: { v?: EventValue; crew: Option[]; users: Option[]; jobs?: { id: string; label: string }[]; day?: string }) {
+export function EventFields({ v, crew, users, jobs, day, calendars = [] }: { v?: EventValue; crew: Option[]; users: Option[]; jobs?: { id: string; label: string }[]; day?: string; calendars?: Option[] }) {
   return (
     <div className="space-y-4">
       {jobs && (
@@ -88,6 +88,19 @@ export function EventFields({ v, crew, users, jobs, day }: { v?: EventValue; cre
           </div>
         )}
       </fieldset>
+      {calendars.length > 0 && (
+        <label className="block">
+          <span className="label">Calendar</span>
+          <select name="calendarId" className="input" defaultValue={v?.calendarId ?? ""}>
+            <option value="">No calendar</option>
+            {calendars.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="block">
         <span className="label">Office person in charge</span>
         <select name="userId" className="input" defaultValue={v?.userId ?? ""}>
@@ -103,7 +116,10 @@ export function EventFields({ v, crew, users, jobs, day }: { v?: EventValue; cre
         <span className="label">Notes</span>
         <textarea name="notes" className="input" rows={3} maxLength={5000} defaultValue={v?.notes} />
       </label>
-      <p className="text-xs text-gray-500">This only puts it on the schedule. Nothing is texted to the crew or the customer.</p>
+      <p className="text-xs text-gray-500">
+        Nothing is texted to the crew or the customer. The person in charge gets a copy in their Google Calendar if they&apos;ve connected it. Saving checks for
+        double booking first.
+      </p>
     </div>
   );
 }
