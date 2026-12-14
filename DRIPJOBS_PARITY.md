@@ -109,7 +109,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | E9 | Receive payment | Date, amount, method, ref #, note, deposit flag, **receipt by email/text** | Typed payments; no receipt | partial |
 | E10 | Online pay | Card / ACH, convenience fee, waive fee per invoice, alternative payment instructions | Pay instructions only | missing **[account: Stripe]** |
 | E11 | Mark as paid / void / delete / attachments | Yes | Void; payments; no attachments | partial |
-| E12 | QuickBooks sync | Sync invoice | Degree only | missing **[decision]** |
+| E12 | QuickBooks sync | Sync invoice | Degree only | not copying (owner, 2026-12-14: no QuickBooks for Bulldog) |
 | E13 | Customer invoice page | Items, payments, pay buttons, language | Items, payments, PDF | partial |
 | E14 | Statements | Customer statement by email / text / PDF | None | missing |
 | E15 | Customer credit balance, late-fee exempt, auto-email invoices | On the contact | None | missing |
@@ -209,30 +209,34 @@ Rates (paid, not enabled), Google-Translate language picker (needs a paid transl
    address per proposal, secret work order), PDF options screen.
 2. **Sending by email + templates** (F1, F3, F4, D4, E7, F11). Proposal / change order / invoice / receipt / payment
    request emails from Bulldog's own address, editable templates with keywords, send time, staff notifications.
-   **[account: Bulldog email sender — DNS records on Bulldog's domain]**
-3. **Online payments** (A14, B9, E10, K11). Stripe in test mode: Approve & Pay deposit, pay invoice by card / ACH,
-   convenience fees, receipts, refunds. **[account: Stripe]**
+   Settings -> Notifications: an on/off switch for each kind of staff notification (new appointment, proposal
+   viewed / accepted / rejected, change order, invoice viewed / paid, message received), per person, by email / text /
+   in app. **[account: Bulldog email sender — DNS records on Bulldog's domain]**
+3. **Online payments + Acorn** (A14, A15, B9, B14, E10, K11). Stripe in test mode: Approve & Pay deposit, pay invoice
+   by card / ACH, convenience fees, receipts, refunds. Acorn financing on proposals ("From $X/month", Check my rate)
+   and a Financing list. **[account: Stripe live keys later; Acorn partner link]**
 4. **Invoices complete** (E). Late fee, invoice discount, custom number, payment requests, statements, credit
    balance, invoice PDF options, open invoices on PDF.
 5. **Contacts, businesses, sales list** (G). Businesses, multi email/phone/address, contact tabs, opt-outs, sales list
    table with saved views, pipeline filters + saved presets, appointment form with event types and confirmations.
 6. **Follow-up: drips, inbox, texts, reviews** (F5–F10, F12). Drip sequences with your 8-step new-lead drip,
    two-way texting for Bulldog, email inbox with reply routing, appointment reminders, review requests, blasts,
-   unsubscribe page. **[account: reply-routing domain; Bulldog Quo number]**
+   unsubscribe page. Every reminder and automatic message gets its own on/off switch in Settings (appointment
+   reminders, invoice reminders, proposal follow-ups, review requests, drips). **[account: reply-routing domain; Bulldog Quo number now, Twilio later]**
 7. **Jobs** (H). Job pipeline stages (materials pending…), project manager, reassign, jobs list columns + views,
    send work order / secret work order, recurring jobs, crew colours.
 8. **Booking form and portal** (I). Bulldog booking forms, appointment request page with photos, portal menu.
 9. **Reports and settings** (J, K). DripJobs-style report set (closing ratios etc.), company info fields, user
    invites/status, product categories/SKU/UOM/bulk edit, calendar settings, profile notifications.
-10. **Optional, your call**: Acorn financing **[account]**, translation **[decision: cost]**, QuickBooks for Bulldog
-    **[decision]**, Routemize / Angi leads **[decision]**.
+10. **Optional, your call**: translation **[decision: cost]**, Routemize / Angi leads **[decision]**.
+    Not building: QuickBooks for Bulldog (owner, 2026-12-14).
 
 ## Decisions / accounts needed from you
 - **Stripe**: an account for Bulldog (I start with test keys; live keys only when you say).
 - **Email sender**: send from an address on Bulldog's domain; needs DNS records added at the domain host (Resend).
 - **Texting**: Bulldog's Quo number in Settings, and its A2P registration (DripJobs shows Twilio A2P not registered).
-- **Acorn**: is Bulldog an Acorn partner? (DripJobs shows a widget and applications.)
+- **Acorn**: yes (owner, 2026-12-14). Needs Bulldog's Acorn partner link/ID when we reach phase 3.
 - **Translation**: worth paying for a translation service? (Default: skip.)
-- **QuickBooks**: should Bulldog invoices sync to QuickBooks too?
-- **Automatic invoice reminders**: you said no automatic overdue reminders earlier; DripJobs has reminders (off in
-  your account). Keep them off?
+- **QuickBooks**: no for Bulldog (owner, 2026-12-14).
+- **Reminders and notifications**: each one gets an on/off switch in Settings (owner, 2026-12-14). Built in
+  phases 2 and 6; invoice reminders start off.
