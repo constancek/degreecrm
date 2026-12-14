@@ -46,7 +46,7 @@ test("Bulldog tasks: add one from the Tasks page about a job, see it on the job,
   // On the job's Tasks tab; tick it off there.
   await todayList.getByRole("link", { name: new RegExp(`Deck ${stamp}`) }).click();
   await page.getByRole("link", { name: "Tasks (1)" }).click();
-  const onJob = page.getByRole("region", { name: "Tasks" });
+  const onJob = page.getByRole("region", { name: "Tasks", exact: true });
   await onJob.getByRole("button", { name: `Mark done: Order boards ${stamp}` }).click();
   await expect(onJob.getByRole("button", { name: `Mark not done: Order boards ${stamp}` })).toBeVisible();
   await expect(page.getByRole("link", { name: "Tasks (0)" })).toBeVisible();

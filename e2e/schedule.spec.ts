@@ -34,18 +34,18 @@ test("Bulldog job schedule: a sold job waits under Needs scheduling, gets crew d
   await waiting.getByRole("link", { name: new RegExp(`Bath ${stamp}`) }).click();
 
   // The job's Schedule tab: add two crew days.
-  await expect(page.getByRole("region", { name: "Schedule" })).toBeVisible();
+  await expect(page).toHaveURL(/\/jobs\/[^/?]+\?tab=schedule/);
+  await expect(page.getByRole("region", { name: "Schedule", exact: true })).toBeVisible();
   const add = page.getByRole("dialog");
   await expect(async () => {
-    await page.getByRole("button", { name: "+ Add to schedule" }).click();
-    await expect(add).toBeVisible({ timeout: 1000 });
+    if (!(await add.isVisible())) await page.getByRole("button", { name: "+ Add to schedule" }).click();
+    await add.getByLabel("Title (optional)").fill(`Demo ${stamp}`, { timeout: 1000 });
   }).toPass();
-  await add.getByLabel("Title (optional)").fill(`Demo ${stamp}`);
   await add.getByLabel("First day").fill(today);
   await add.getByLabel("Last day").fill(today);
   await add.getByLabel("Start time (blank = all day)").fill("08:00");
   await add.getByRole("button", { name: "Save" }).click();
-  const sched = page.getByRole("region", { name: "Schedule" });
+  const sched = page.getByRole("region", { name: "Schedule", exact: true });
   await expect(sched.getByText(`Demo ${stamp}`)).toBeVisible();
   await expect(page.getByRole("link", { name: "Schedule (1)" })).toBeVisible();
 
