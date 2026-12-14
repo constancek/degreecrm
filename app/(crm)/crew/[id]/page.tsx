@@ -45,7 +45,7 @@ export default async function CrewMemberPage({ params }: PageProps<"/crew/[id]">
           </div>
         </div>
         <p className="text-sm text-gray-600">
-          {[WORKER_KIND_LABEL[w.kind], w.trade, w.businessName, payLine(w)].filter(Boolean).join(" · ")}
+          {[WORKER_KIND_LABEL[w.kind], w.trade, w.businessName, payLine(w)].filter(Boolean).join(", ")}
           {" · "}
           <a href={`tel:${w.phone}`} className="underline">
             {formatPhone(w.phone)}
@@ -147,7 +147,7 @@ export default async function CrewMemberPage({ params }: PageProps<"/crew/[id]">
                           {DOC_LABEL[d.kind]}
                         </a>
                         <span className="block text-xs text-gray-500">
-                          {[info.carrier, info.policyNumber && `Policy ${info.policyNumber}`, info.licenseNumber && `License ${info.licenseNumber}`, info.licenseState, info.note, !d.fromWorker && `added by ${d.addedByName}`].filter(Boolean).join(" · ")}
+                          {[info.carrier, info.policyNumber && `Policy ${info.policyNumber}`, info.licenseNumber && `License ${info.licenseNumber}`, info.licenseState, info.note, !d.fromWorker && `added by ${d.addedByName}`].filter(Boolean).join(", ")}
                         </span>
                       </span>
                       <span className="flex items-center gap-3">

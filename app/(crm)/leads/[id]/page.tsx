@@ -59,7 +59,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           </Link>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{lead.title}</h1>
           <p className="text-sm text-gray-500">
-            {tradeLabel(lead.trade)} · {SOURCES.find((s) => s.id === lead.source)?.label} · created{" "}
+            {tradeLabel(lead.trade)}, {SOURCES.find((s) => s.id === lead.source)?.label?.toLowerCase()}, created{" "}
             {formatDateTime(lead.createdAt)}
           </p>
           {degreeLabels ? (

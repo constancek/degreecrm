@@ -75,7 +75,7 @@ export function ImportCustomers() {
                   {found.sample.map((c, i) => (
                     <li key={i} className="py-2">
                       <span className="font-medium">{c.name}</span>
-                      <span className="block text-gray-600">{[formatPhone(c.phone), c.email, c.address].filter(Boolean).join(" · ") || "No phone, email or address found"}</span>
+                      <span className="block text-gray-600">{[formatPhone(c.phone), c.email, c.address].filter(Boolean).join(", ") || "No phone, email or address found"}</span>
                     </li>
                   ))}
                 </ul>

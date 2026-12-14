@@ -47,7 +47,7 @@ export default async function WorkOrdersPage() {
                     <Link href={`/jobs/${j.id}`} className="font-medium text-brand hover:underline">
                       {j.title}
                     </Link>
-                    <div className="text-xs text-gray-500">{[j.number, j.customer?.name, j.property && `${j.property.street}, ${j.property.city}`].filter(Boolean).join(" · ")}</div>
+                    <div className="text-xs text-gray-500">{[j.number, j.customer?.name, j.property && `${j.property.street}, ${j.property.city}`].filter(Boolean).join(", ")}</div>
                   </td>
                   <td className="px-4 py-3">
                     <Badge label={JOB_STATUS_LABEL[j.status]} tone={JOB_STATUS_TONE[j.status]} />

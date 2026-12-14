@@ -58,7 +58,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
                       {d.title}
                     </Link>
                     <p className="text-gray-600">
-                      {[d.appointmentType || "Appointment", d.customer.name, d.customer.phone && formatPhone(d.customer.phone), d.property && `${d.property.street}, ${d.property.city}`].filter(Boolean).join(" · ")}
+                      {[d.appointmentType || "Appointment", d.customer.name, d.customer.phone && formatPhone(d.customer.phone), d.property && `${d.property.street}, ${d.property.city}`].filter(Boolean).join(", ")}
                     </p>
                     {d.appointmentWith && <p className="text-xs text-gray-500">With {d.appointmentWith}</p>}
                   </div>

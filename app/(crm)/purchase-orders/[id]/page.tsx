@@ -22,7 +22,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchase
         ← {jobLabel(po.job)}
       </Link>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">{po.number}</h1>
-      <p className="text-sm text-gray-600">{[po.job.number, po.job.property?.street, po.createdByName && `started by ${po.createdByName}`].filter(Boolean).join(" · ")}</p>
+      <p className="text-sm text-gray-600">{[po.job.number, po.job.property?.street, po.createdByName && `started by ${po.createdByName}`].filter(Boolean).join(", ")}</p>
       <PoEditor
         vendors={vendors}
         po={{

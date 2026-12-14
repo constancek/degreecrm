@@ -134,7 +134,7 @@ function detail(p: Placed, users: Map<string, string>, showWho: boolean) {
   if (!item) return "";
   const who = showWho ? initials(users.get(item.userId) ?? "") : "";
   const kind = item.type === "visit" ? (item.kind === "estimate" ? "Estimate" : "Job") : item.type === "event" ? "Event" : "";
-  return [kind, who].filter(Boolean).join(" · ");
+  return [kind, who].filter(Boolean).join(", ");
 }
 
 function colorOf(p: Placed) {

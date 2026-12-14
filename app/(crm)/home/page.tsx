@@ -26,7 +26,7 @@ export default async function HomePage() {
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
       <h1 className="text-3xl font-semibold tracking-tight">{first ? `Hi ${first}` : "Home"}</h1>
       <p className="mt-1 text-gray-600">
-        {dateLabel} · {current.name}
+        {dateLabel}, {current.name}
       </p>
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -54,7 +54,7 @@ export default async function HomePage() {
               <Empty text="Nothing on the schedule today." />
             ) : (
               h.visits.map((v) => (
-                <Row key={v.id} href={`/leads/${v.leadId}`} title={`${clock(v.start)} · ${v.lead.customer.name}`} sub={[v.kind === "estimate" ? "Estimate" : "Job visit", v.tech?.name ?? "Needs tech", formatAddress(v.lead.property)].filter(Boolean).join(" · ")} right={VISIT_STATUS[v.status] ?? v.status} />
+                <Row key={v.id} href={`/leads/${v.leadId}`} title={`${clock(v.start)} · ${v.lead.customer.name}`} sub={[v.kind === "estimate" ? "Estimate" : "Job visit", v.tech?.name ?? "Needs tech", formatAddress(v.lead.property)].filter(Boolean).join(", ")} right={VISIT_STATUS[v.status] ?? v.status} />
               ))
             )}
           </Panel>
@@ -79,10 +79,10 @@ export default async function HomePage() {
             ) : (
               <>
                 {h.appointments.map((d) => (
-                  <Row key={d.id} href={`/sales/${d.id}`} title={`${clock(d.appointmentAt!)} · ${d.customer.name}`} sub={[d.appointmentType || "Appointment", d.title, d.appointmentWith && `with ${d.appointmentWith}`].filter(Boolean).join(" · ")} />
+                  <Row key={d.id} href={`/sales/${d.id}`} title={`${clock(d.appointmentAt!)} · ${d.customer.name}`} sub={[d.appointmentType || "Appointment", d.title, d.appointmentWith && `with ${d.appointmentWith}`].filter(Boolean).join(", ")} />
                 ))}
                 {h.scheduleToday.map((e) => (
-                  <Row key={e.id} href={`/jobs/${e.job.id}?tab=schedule`} title={`${e.startTime ? `${e.startTime} · ` : ""}${e.title || e.job.title}`} sub={[JOB_EVENT_LABEL[e.type], e.job.number, e.job.customer?.name].filter(Boolean).join(" · ")} />
+                  <Row key={e.id} href={`/jobs/${e.job.id}?tab=schedule`} title={`${e.startTime ? `${e.startTime} · ` : ""}${e.title || e.job.title}`} sub={[JOB_EVENT_LABEL[e.type], e.job.number, e.job.customer?.name].filter(Boolean).join(", ")} />
                 ))}
               </>
             )}
@@ -92,7 +92,7 @@ export default async function HomePage() {
               <Empty text="Nothing due. Nice." />
             ) : (
               h.tasksDue.map((t) => (
-                <Row key={t.id} href={t.deal ? `/sales/${t.deal.id}?tab=tasks` : t.job ? `/jobs/${t.job.id}?tab=tasks` : "/tasks"} title={t.title} sub={[t.dueOn! < today ? `Overdue (${formatYmd(t.dueOn!)})` : "Today", t.deal?.title, t.job?.number].filter(Boolean).join(" · ")} />
+                <Row key={t.id} href={t.deal ? `/sales/${t.deal.id}?tab=tasks` : t.job ? `/jobs/${t.job.id}?tab=tasks` : "/tasks"} title={t.title} sub={[t.dueOn! < today ? `Overdue (${formatYmd(t.dueOn!)})` : "Today", t.deal?.title, t.job?.number].filter(Boolean).join(", ")} />
               ))
             )}
           </Panel>
@@ -101,7 +101,7 @@ export default async function HomePage() {
               <Empty text="No open jobs." />
             ) : (
               h.openJobs.map((j) => (
-                <Row key={j.id} href={`/jobs/${j.id}`} title={`${j.number ?? ""} · ${j.title}`} sub={[j.customer?.name, j.startDate ? `Starts ${formatYmd(j.startDate)}` : ""].filter(Boolean).join(" · ")} right={<Badge label={JOB_STATUS_LABEL[j.status]} tone={JOB_STATUS_TONE[j.status]} />} />
+                <Row key={j.id} href={`/jobs/${j.id}`} title={`${j.number ?? ""} · ${j.title}`} sub={[j.customer?.name, j.startDate ? `Starts ${formatYmd(j.startDate)}` : ""].filter(Boolean).join(", ")} right={<Badge label={JOB_STATUS_LABEL[j.status]} tone={JOB_STATUS_TONE[j.status]} />} />
               ))
             )}
           </Panel>

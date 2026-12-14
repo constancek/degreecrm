@@ -40,21 +40,21 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       {customers.length > 0 && (
         <Section title="Customers" count={customers.length} more={customers.length > LIMIT ? `/customers?q=${encodeURIComponent(q)}` : undefined}>
           {customers.slice(0, LIMIT).map((c) => (
-            <Row key={c.id} href={`/customers/${c.id}`} title={c.name} sub={[formatAddress(c.properties[0] ?? null), c.phone ? formatPhone(c.phone) : "", c.email].filter(Boolean).join(" · ")} />
+            <Row key={c.id} href={`/customers/${c.id}`} title={c.name} sub={[formatAddress(c.properties[0] ?? null), c.phone ? formatPhone(c.phone) : "", c.email].filter(Boolean).join(", ")} />
           ))}
         </Section>
       )}
       {leads.length > 0 && (
         <Section title="Leads and jobs" count={leads.length}>
           {leads.map((l) => (
-            <Row key={l.id} href={`/leads/${l.id}`} title={l.title || l.customer.name} sub={[l.customer.name, formatAddress(l.property), l.stage.replaceAll("_", " ")].filter(Boolean).join(" · ")} />
+            <Row key={l.id} href={`/leads/${l.id}`} title={l.title || l.customer.name} sub={[l.customer.name, formatAddress(l.property), l.stage.replaceAll("_", " ")].filter(Boolean).join(", ")} />
           ))}
         </Section>
       )}
       {jobs.length > 0 && (
         <Section title="Jobs" count={jobs.length} more={jobs.length > LIMIT ? `/jobs?show=all&q=${encodeURIComponent(q)}` : undefined}>
           {jobs.slice(0, LIMIT).map((j) => (
-            <Row key={j.id} href={`/jobs/${j.id}`} title={`${j.number} · ${j.title}`} sub={[j.customer?.name, formatAddress(j.property), j.status.replaceAll("_", " ")].filter(Boolean).join(" · ")} />
+            <Row key={j.id} href={`/jobs/${j.id}`} title={`${j.number} · ${j.title}`} sub={[j.customer?.name, formatAddress(j.property), j.status.replaceAll("_", " ")].filter(Boolean).join(", ")} />
           ))}
         </Section>
       )}

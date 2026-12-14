@@ -70,7 +70,7 @@ export default async function JobsBoardPage() {
                       {j.title}
                     </Link>
                     <p className="flex justify-between gap-2 text-xs text-gray-500">
-                      <span>{[j.source, j.number].filter(Boolean).join(" · ")}</span>
+                      <span>{[j.source, j.number].filter(Boolean).join(", ")}</span>
                       <span className="shrink-0">Updated {timeAgo(j.updatedAt)}</span>
                     </p>
                     {j.labels.length > 0 && (

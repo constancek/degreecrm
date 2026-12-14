@@ -138,7 +138,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
             <Badge label={JOB_STATUS_LABEL[job.status]} tone={JOB_STATUS_TONE[job.status]} />
           </div>
           <p className="mt-0.5 text-sm text-gray-500">
-            {job.number} · Updated {timeAgo(job.updatedAt)}
+            <span className="code">{job.number}</span>, updated {timeAgo(job.updatedAt)}
           </p>
           {deal && (
             <p className="mt-1 text-sm">

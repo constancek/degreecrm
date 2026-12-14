@@ -53,7 +53,7 @@ export default async function QuotesPage({ searchParams }: PageProps<"/quotes">)
           <NewQuote
             action={newQuoteAction.bind(null, current.id)}
             defaultOpen={sp.new === "1"}
-            customers={customers.map((c) => ({ id: c.id, name: c.name, detail: [c.properties[0]?.street, c.phone && formatPhone(c.phone), c.email].filter(Boolean).join(" · ") }))}
+            customers={customers.map((c) => ({ id: c.id, name: c.name, detail: [c.properties[0]?.street, c.phone && formatPhone(c.phone), c.email].filter(Boolean).join(", ") }))}
             templates={templates.filter((t) => t.active).map((t) => ({ id: t.id, name: t.name, isDefault: t.isDefault }))}
           />
         </div>

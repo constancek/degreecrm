@@ -67,7 +67,7 @@ export function WorkCard({ jobId, work, crew, today }: { jobId: string; work: Jo
                 <Link href={`/crew/${w.workerId}`} className="font-medium text-brand hover:underline">
                   {w.who}
                 </Link>
-                <span className="block text-xs text-gray-500">{[w.line, w.note].filter(Boolean).join(" · ")}</span>
+                <span className="block text-xs text-gray-500">{[w.line, w.note].filter(Boolean).join(", ")}</span>
               </span>
               <span className="ml-auto tabular-nums">{money(w.amountCents)}</span>
               <span className="w-14 text-right">{w.paid ? <span className="text-green-800">Paid</span> : <DeleteLink ask="Delete this entry?" label={`Delete work by ${w.who}`} action={() => deleteWorkAction(jobId, w.id)} />}</span>
@@ -166,7 +166,7 @@ export function ExpenseCard({ jobId, expenses, today }: { jobId: string; expense
               <span className="w-16 text-gray-600">{formatYmd(e.date)}</span>
               <span>
                 {e.label}
-                {(e.vendor || e.note) && <span className="block text-xs text-gray-500">{[e.vendor, e.note].filter(Boolean).join(" · ")}</span>}
+                {(e.vendor || e.note) && <span className="block text-xs text-gray-500">{[e.vendor, e.note].filter(Boolean).join(", ")}</span>}
               </span>
               <span className="ml-auto tabular-nums">{money(e.amountCents)}</span>
               <span className="w-14 text-right">

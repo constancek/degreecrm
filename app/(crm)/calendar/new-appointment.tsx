@@ -137,7 +137,7 @@ export function NewAppointmentDialog({
                   <div>
                     <p className="font-semibold">{lead.customer}</p>
                     <p className="text-gray-700">{lead.title}</p>
-                    <p className="text-gray-500">{[lead.address, lead.phone].filter(Boolean).join(" · ")}</p>
+                    <p className="text-gray-500">{[lead.address, lead.phone].filter(Boolean).join(", ")}</p>
                   </div>
                   <button type="button" className="text-sm text-brand underline" onClick={() => setLead(null)}>
                     Change
@@ -163,7 +163,7 @@ export function NewAppointmentDialog({
                           >
                             <span className="font-semibold">{r.customer}</span> – {r.title}
                             <span className="block text-gray-500">
-                              {[r.address, r.phone].filter(Boolean).join(" · ")}
+                              {[r.address, r.phone].filter(Boolean).join(", ")}
                               {disabled ? " · no job yet (the deposit creates it)" : ""}
                             </span>
                           </button>

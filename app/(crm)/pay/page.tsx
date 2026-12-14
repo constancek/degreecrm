@@ -112,7 +112,7 @@ export default async function PayPage({ searchParams }: PageProps<"/pay">) {
                 <span>
                   {p.worker.firstName} {p.worker.lastName}
                   <span className="block text-xs text-gray-500">
-                    {[PAYOUT_LABEL[p.method], p.reference, p._count.entries ? `${p._count.entries} work ${p._count.entries === 1 ? "entry" : "entries"}` : "not tied to logged work", p.note].filter(Boolean).join(" · ")}
+                    {[PAYOUT_LABEL[p.method], p.reference, p._count.entries ? `${p._count.entries} work ${p._count.entries === 1 ? "entry" : "entries"}` : "not tied to logged work", p.note].filter(Boolean).join(", ")}
                   </span>
                 </span>
                 <span className="ml-auto tabular-nums">{money(p.amountCents)}</span>

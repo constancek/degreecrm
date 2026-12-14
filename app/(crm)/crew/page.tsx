@@ -56,7 +56,7 @@ export default async function CrewPage({ searchParams }: PageProps<"/crew">) {
                       <Link href={`/crew/${w.id}`} className="font-medium text-brand hover:underline">
                         {w.firstName} {w.lastName}
                       </Link>
-                      <div className="text-xs text-gray-500">{[WORKER_KIND_LABEL[w.kind], w.trade, w.businessName].filter(Boolean).join(" · ")}</div>
+                      <div className="text-xs text-gray-500">{[WORKER_KIND_LABEL[w.kind], w.trade, w.businessName].filter(Boolean).join(", ")}</div>
                     </td>
                     <td className="px-4 py-3">
                       <Badge label={WORKER_STATUS_LABEL[w.status]} tone={WORKER_STATUS_TONE[w.status]} />

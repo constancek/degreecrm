@@ -39,7 +39,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
           PDF
         </a>
       </div>
-      <p className="text-sm text-gray-600">{[c?.name, inv.job.number].filter(Boolean).join(" · ")}</p>
+      <p className="text-sm text-gray-600">{[c?.name, inv.job.number].filter(Boolean).join(", ")}</p>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0">
@@ -67,7 +67,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                     <li key={p.id} className="flex items-start justify-between gap-2 py-2">
                       <span>
                         <span className="font-medium tabular-nums">{formatCents(p.amountCents, { cents: true })}</span> {PAY_METHOD_LABEL[p.method]}
-                        <span className="block text-gray-500">{[formatYmd(p.paidOn), p.reference, p.addedByName && `added by ${p.addedByName}`].filter(Boolean).join(" · ")}</span>
+                        <span className="block text-gray-500">{[formatYmd(p.paidOn), p.reference, p.addedByName && `added by ${p.addedByName}`].filter(Boolean).join(", ")}</span>
                       </span>
                       {user.role === "owner" && <RemovePayment id={id} paymentId={p.id} amount={formatCents(p.amountCents)} />}
                     </li>

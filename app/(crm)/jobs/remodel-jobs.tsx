@@ -52,7 +52,7 @@ export async function RemodelJobs({ user, companyId, show, q }: { user: StaffAct
                       <Link href={`/jobs/${j.id}`} className="font-medium text-brand hover:underline">
                         {j.title}
                       </Link>
-                      <div className="text-xs text-gray-500">{[j.number, j.customer?.name !== j.title && j.customer?.name, j.property?.street].filter(Boolean).join(" · ")}</div>
+                      <div className="text-xs text-gray-500">{[j.number, j.customer?.name !== j.title && j.customer?.name, j.property?.street].filter(Boolean).join(", ")}</div>
                       {j.labels.length > 0 && (
                       <span className="mt-1 flex flex-wrap gap-1">
                         {j.labels.map((l) => (

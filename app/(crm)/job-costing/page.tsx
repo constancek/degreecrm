@@ -66,7 +66,7 @@ export default async function JobCostingPage() {
                       <Link href={`/jobs/${j.id}`} className="font-medium text-brand hover:underline">
                         {j.name}
                       </Link>
-                      <div className="text-xs text-gray-500">{[j.number, j.customer].filter(Boolean).join(" · ")}</div>
+                      <div className="text-xs text-gray-500">{[j.number, j.customer].filter(Boolean).join(", ")}</div>
                     </td>
                     <td className="px-4 py-3">
                       <Badge label={JOB_STATUS_LABEL[j.status]} tone={JOB_STATUS_TONE[j.status]} />

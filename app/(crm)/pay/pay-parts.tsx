@@ -65,7 +65,7 @@ export function PayPerson({ companyId, person, today, canPay }: { companyId: str
               <span className="w-16 text-gray-600">{formatYmd(e.date)}</span>
               <span className="min-w-0">
                 {e.job}
-                <span className="block text-xs text-gray-500">{[e.line, e.note].filter(Boolean).join(" · ")}</span>
+                <span className="block text-xs text-gray-500">{[e.line, e.note].filter(Boolean).join(", ")}</span>
               </span>
               <span className="ml-auto tabular-nums">{money(e.amountCents)}</span>
             </label>

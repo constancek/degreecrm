@@ -53,8 +53,8 @@ export default async function TodayPage({ searchParams }: PageProps<"/my-day">) 
         <div className="min-w-0 flex-1 text-center">
           <h1 className="text-xl font-semibold tracking-tight">{ymd === today ? "Today" : dateLabel}</h1>
           <p className="text-sm text-gray-600">
-            {ymd === today && <>{dateLabel} · </>}
-            {visits.length === 0 ? "No stops" : `${visits.length} stop${visits.length === 1 ? "" : "s"}${closed.length ? ` · ${closed.length} done` : ""}`}
+            {ymd === today && <>{dateLabel}, </>}
+            {visits.length === 0 ? "No stops" : `${visits.length} stop${visits.length === 1 ? "" : "s"}${closed.length ? `, ${closed.length} done` : ""}`}
           </p>
         </div>
         <Link href={`/my-day?day=${addDaysYmd(ymd, 1)}`} className="icon-btn text-brand" aria-label="Next day">
