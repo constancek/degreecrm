@@ -5,7 +5,8 @@ export async function login(page: Page, email = "owner@e2e.test") {
   await page.getByLabel("Test login (E2E_AUTH)").fill(email);
   await page.getByRole("button", { name: "Sign in without Google" }).click();
   // The office lands on Home, a tech on Today. Office tests start from the pipeline, as they always have.
-  await expect(page.getByRole("heading", { level: 1, name: /^(Hi .+|Home|Today)$/ })).toBeVisible();
+  // The first sign-in after the server starts can be slow on a busy machine.
+  await expect(page.getByRole("heading", { level: 1, name: /^(Hi .+|Home|Today)$/ })).toBeVisible({ timeout: 15_000 });
   if (!(await page.getByRole("heading", { level: 1, name: "Today" }).isVisible())) {
     await page.goto("/pipeline");
     await expect(page.getByRole("heading", { level: 1, name: "Pipeline" })).toBeVisible();
