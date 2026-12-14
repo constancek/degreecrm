@@ -44,7 +44,8 @@ const TRADE_COLORS: Record<Trade, string> = {
   electrical: "bg-amber-100 text-amber-800",
 };
 
-export function PipelineBoard({ leads, showLost }: { leads: BoardLead[]; showLost: boolean }) {
+/** `columns`: the stage ids to show, in board order (the page works out views, lost and hidden columns). */
+export function PipelineBoard({ leads, columns: shown }: { leads: BoardLead[]; columns: LeadStage[] }) {
   const [optimistic, moveOptimistic] = useOptimistic(leads, (state, move: { id: string; stage: LeadStage }) =>
     state.map((l) => (l.id === move.id ? { ...l, stage: move.stage, stageChangedAt: new Date().toISOString() } : l)),
   );
@@ -54,7 +55,7 @@ export function PipelineBoard({ leads, showLost }: { leads: BoardLead[]; showLos
 
   // A stable id keeps dnd-kit's aria ids identical on server and client (no hydration mismatch).
   const dndId = useId();
-  const columns = STAGES.filter((s) => s.id !== "lost" || showLost);
+  const columns = STAGES.filter((s) => shown.includes(s.id));
 
   // Collapsed columns are remembered on this device.
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());

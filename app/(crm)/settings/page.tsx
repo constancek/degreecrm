@@ -38,6 +38,8 @@ import { CustomFieldSettings } from "./custom-field-settings";
 import { listCustomFields, recordsFor } from "@/lib/services/custom-fields";
 import { listDiscounts } from "@/lib/services/discounts";
 import { DiscountSettings } from "./discount-settings";
+import { PipelineColumnSettings } from "./pipeline-columns";
+import { hiddenStages } from "@/lib/services/pipeline-columns";
 import { listLeadSources } from "@/lib/services/lead-sources";
 import { listJobLabels } from "@/lib/services/job-extras";
 import { sectionsFor, type SettingsSection } from "./sections";
@@ -140,6 +142,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       </div>
     );
   }
+
+  if (section === "pipeline") return <PipelineColumnSettings hidden={await hiddenStages()} />;
 
   if (section === "discounts") {
     const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");

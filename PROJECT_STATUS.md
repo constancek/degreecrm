@@ -145,6 +145,9 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Estimate templates (EST-04, Degree): "Save as template" on any estimate (name + category) keeps its three packages, prices,
   add-ons, assumptions/exclusions and payment schedule (not tax). The lead's New proposal page has "Start from a template"
   (this trade first); Price book -> Estimate templates lists them by category to rename or delete.
+- Pipeline columns (PIP-01, Degree): the board has All / Requests / Estimates / Jobs views (?view=), and the owner hides
+  unused columns in Settings -> Pipeline columns ("New request" always shows). Hiding never moves a lead; the board offers
+  "Show hidden columns (N leads)" when leads sit in one. Custom stages are not built: each stage drives texts and moves.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
   keeps its purple + Montserrat heads. Layouts and wiring unchanged. Middle-dot meta lines are now commas (six that tests
   check are kept); red/green/amber are remapped to the theme's error/success/ochre.
@@ -158,7 +161,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).
-4. Configurable pipeline columns, then the rest of gap-analysis.md.
+4. The rest of gap-analysis.md (custom stages need an owner decision: stages drive texts and automatic moves).
 
 ## Open
 - npm audit still lists 7 high (transitive: prisma tooling, @vercel/blob -> zod); fixing needs breaking changes.

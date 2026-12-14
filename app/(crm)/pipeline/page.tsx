@@ -6,6 +6,9 @@ import { PipelineBoard, type BoardLead } from "./pipeline-board";
 import { arrivalLabel, arrivalOf, clock, dateLabel, windowLabel } from "@/lib/booking";
 import { boardVisitInfo } from "@/lib/services/visits";
 import { formatCents } from "@/lib/money";
+import { BOARD_VIEWS, STAGES, type BoardView } from "@/lib/stages";
+import { hiddenStages } from "@/lib/services/pipeline-columns";
+import type { LeadStage } from "@/generated/prisma/enums";
 
 const ymdEt = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
 const FEE: Record<string, string> = { collected: "Fee collected", invoiced: "Fee invoiced", paid: "Fee paid" };
@@ -25,9 +28,23 @@ function badges(i: Awaited<ReturnType<typeof boardVisitInfo>> extends Map<string
 
 export default async function PipelinePage({ searchParams }: PageProps<"/pipeline">) {
   const user = await requireServiceOffice();
-  const { lost } = await searchParams;
+  const { lost, view: rawView, hidden: rawHidden } = await searchParams;
   const includeLost = lost === "1";
-  const leads = await listBoardLeads(user, { includeLost });
+  const view = (BOARD_VIEWS.find((v) => v.id === rawView) ?? BOARD_VIEWS[0]).id as BoardView;
+  const showHidden = rawHidden === "1";
+  const [leads, hidden] = await Promise.all([listBoardLeads(user, { includeLost }), hiddenStages()]);
+  const inView = BOARD_VIEWS.find((v) => v.id === view)!.stages as readonly LeadStage[] | null;
+  const hiddenWithLeads = hidden.filter((s) => (!inView || inView.includes(s)) && leads.some((l) => l.stage === s));
+  const columns = STAGES.map((s) => s.id).filter((s) => (s !== "lost" || includeLost) && (!inView || inView.includes(s) || (s === "lost" && view === "all")) && (showHidden || !hidden.includes(s)));
+  const href = (over: { view?: string; lost?: boolean; hidden?: boolean }) => {
+    const q = new URLSearchParams();
+    const v = over.view ?? view;
+    if (v !== "all") q.set("view", v);
+    if (over.lost ?? includeLost) q.set("lost", "1");
+    if (over.hidden ?? showHidden) q.set("hidden", "1");
+    const str = q.toString();
+    return str ? `/pipeline?${str}` : "/pipeline";
+  };
   const info = await boardVisitInfo(leads.map((l) => l.id));
 
   const board: BoardLead[] = leads.map((l) => ({
@@ -52,14 +69,26 @@ export default async function PipelinePage({ searchParams }: PageProps<"/pipelin
           {leads.length} lead{leads.length === 1 ? "" : "s"}
           {user.role === "tech" ? " assigned to you" : ""}
         </span>
-        <Link href={includeLost ? "/pipeline" : "/pipeline?lost=1"} className="text-sm text-brand underline">
+        <Link href={href({ lost: !includeLost })} className="text-sm text-brand underline">
           {includeLost ? "Hide lost" : "Show lost"}
         </Link>
+        {(showHidden || hiddenWithLeads.length > 0) && (
+          <Link href={href({ hidden: !showHidden })} className="text-sm text-brand underline">
+            {showHidden ? "Hide hidden columns" : `Show hidden columns (${leads.filter((l) => hiddenWithLeads.includes(l.stage)).length} leads)`}
+          </Link>
+        )}
         <Link href="/leads/new" className="btn-primary ml-auto">
           New lead
         </Link>
       </div>
-      <PipelineBoard leads={board} showLost={includeLost} />
+      <nav aria-label="Board views" className="flex gap-1 px-4 pb-2">
+        {BOARD_VIEWS.map((v) => (
+          <Link key={v.id} href={href({ view: v.id })} aria-current={v.id === view ? "page" : undefined} className={`px-3 py-1 text-sm ${v.id === view ? "bg-gray-900 text-white" : "text-gray-700 hover:bg-gray-100"}`}>
+            {v.label}
+          </Link>
+        ))}
+      </nav>
+      <PipelineBoard leads={board} columns={columns} />
     </div>
   );
 }

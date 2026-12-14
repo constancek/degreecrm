@@ -210,6 +210,8 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   `discountCents` in `quoteTotals`; `setQuoteDiscount({ discountId })` copies a saved one. Seed and test reset clear the table.
 - services/estimate-templates.ts (Degree): `EstimateTemplate.data` = `toEditInput` shape without tax; `startFromTemplate` =
   `createProposalDraft` + `saveProposal` (keeps add-on prices and schedule). Saving/renaming/deleting: runsService; any user starts.
+- Degree board: `BOARD_VIEWS` (lib/stages.ts) split the columns; `Company.hiddenStages` (services/pipeline-columns.ts, owner)
+  hides columns. The page works out the column list and passes it to `PipelineBoard`. Test reset and seed clear it.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

@@ -5,7 +5,7 @@ export async function resetDb() {
   await db.$executeRawUnsafe(
     `TRUNCATE "EstimateTemplate", "Discount", "RecurringVisit", "RecurringWork", "CustomField", "LeadSourceName", "TimeEntry", "CalendarEvent", "CustomerPortal", "Task", "JobLabel", "JobFile", "JobEvent", "ChangeOrder", "Quote", "QuoteTemplate", "QuoteSectionTemplate", "CatalogItem", "PlanTemplate", "CustomerPlan", "CustomerContact", "Equipment", "Invoice", "InvoicePayment", "Worker", "WorkEntry", "CrewPayment", "JobExpense", "JobTask", "ChecklistTemplate", "BookingRequest", "Message", "Enrollment", "Payment", "Signature", "Visit", "Deal", "Job", "LineItem", "ProposalOption", "Proposal", "LeadPhoto", "Setting", "Activity", "OutboxEvent", "OAuthToken", "OAuthCode", "OAuthClient", "Lead", "Property", "Customer", "User", "Counter" CASCADE`,
   );
-  await db.company.updateMany({ data: { goalCollectedCents: null, goalSoldCents: null } });
+  await db.company.updateMany({ data: { goalCollectedCents: null, goalSoldCents: null, hiddenStages: [] } });
 }
 
 export async function makeUser(role: "owner" | "tech" | "office", email: string, companyIds?: string[]): Promise<StaffActor> {

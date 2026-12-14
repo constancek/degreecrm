@@ -54,6 +54,8 @@ model Company {
   /// Monthly goals the owner sets (Home): money collected and work sold. Null = no goal.
   goalCollectedCents Int?
   goalSoldCents      Int?
+  /// Pipeline columns the owner hid on the board (Degree lead stages). Leads in them still exist; the board can show them.
+  hiddenStages       String[]    @default([])
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
 

@@ -39,6 +39,15 @@ export function stageInfo(stage: LeadStage): StageInfo {
 /** Stages a lead can sit in before an estimate is signed; idle leads here go to `lost` after 60 days. */
 export const PRE_SALE_STAGES: LeadStage[] = ["new", "follow_up", "needs_tech", "estimate_scheduled", "needs_reschedule", "estimate_sent", "estimate_declined"];
 
+/** The Degree board in parts, like separate request / estimate / job boards. "all" shows every column. */
+export const BOARD_VIEWS = [
+  { id: "all", label: "All", stages: null },
+  { id: "requests", label: "Requests", stages: ["new", "follow_up", "needs_tech", "estimate_scheduled", "needs_reschedule", "on_the_way", "on_site"] },
+  { id: "estimates", label: "Estimates", stages: ["estimate_sent", "estimate_approved", "estimate_declined"] },
+  { id: "jobs", label: "Jobs", stages: ["job_scheduled", "job_in_progress", "job_completed", "invoiced", "payment_complete", "review_requested"] },
+] as const satisfies readonly { id: string; label: string; stages: readonly LeadStage[] | null }[];
+export type BoardView = (typeof BOARD_VIEWS)[number]["id"];
+
 /** Board position of a stage (for "only move forward" rules). */
 export function stageIndex(stage: LeadStage): number {
   return STAGES.findIndex((s) => s.id === stage);
