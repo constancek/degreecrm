@@ -9,6 +9,7 @@ import { addAddress, addContact, createCustomer, deleteContact, deleteCustomer, 
 import { importCustomers, previewCustomerImport, type ImportSummary } from "@/lib/services/customer-import";
 import { createLead } from "@/lib/services/leads";
 import { bookPlanVisit, cancelPlan, recordPlanPayment, renewPlan, savePlanTemplate, setPlanVisitDone, startPlan, undoPlanPayment, type TemplateInput } from "@/lib/services/plans";
+import { bookRecurringVisit, setRecurringVisit, startRecurringWork, stopRecurringWork, type RecurringWorkInput } from "@/lib/services/recurring-work";
 import { requireOffice, requireUser, type StaffActor } from "@/lib/session";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
@@ -149,4 +150,28 @@ export async function importCustomersAction(text: string): Promise<ImportSummary
   } catch (e) {
     return { error: message(e) };
   }
+}
+
+// Recurring work (Degree).
+export async function startRecurringAction(customerId: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  return run((u) =>
+    startRecurringWork(u, customerId, {
+      title: s(fd, "title"),
+      trade: s(fd, "trade") as RecurringWorkInput["trade"],
+      propertyId: s(fd, "propertyId"),
+      rule: s(fd, "rule") as RecurringWorkInput["rule"],
+      startsOn: s(fd, "startsOn"),
+      endsOn: s(fd, "endsOn"),
+      notes: s(fd, "notes"),
+    }),
+  );
+}
+export async function stopRecurringAction(id: string) {
+  return run((u) => stopRecurringWork(u, id));
+}
+export async function bookRecurringVisitAction(id: string) {
+  return go(async (u) => `/leads/${await bookRecurringVisit(u, id)}`);
+}
+export async function recurringVisitAction(id: string, change: "done" | "not_done" | "skip" | "unskip") {
+  return run((u) => setRecurringVisit(u, id, change));
 }

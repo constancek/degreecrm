@@ -25,6 +25,12 @@ function input(fd: FormData): S.JobEventInput {
   };
 }
 
+function repeatOf(fd: FormData): S.RepeatInput {
+  const rule = s(fd, "repeat");
+  if (!rule || rule === "none") return null;
+  return { rule: rule as NonNullable<S.RepeatInput>["rule"], until: s(fd, "repeatUntil") };
+}
+
 async function run(jobId: string, fn: () => Promise<unknown>, ok = "Saved"): Promise<FormResult> {
   try {
     await fn();
@@ -41,10 +47,10 @@ export async function saveJobEventAction(jobId: string | null, eventId: string |
   const user = await requireOffice();
   const id = jobId ?? s(fd, "jobId");
   if (!id) return { error: "Pick a job" };
-  return run(id, () => S.saveJobEvent(user, id, eventId, input(fd)), "On the schedule");
+  return run(id, () => S.saveJobEvent(user, id, eventId, input(fd), eventId ? null : repeatOf(fd)), "On the schedule");
 }
 
-export async function deleteJobEventAction(jobId: string, eventId: string) {
+export async function deleteJobEventAction(jobId: string, eventId: string, andLater = false) {
   const user = await requireOffice();
-  return run(jobId, () => S.deleteJobEvent(user, eventId), "Removed");
+  return run(jobId, () => S.deleteJobEvent(user, eventId, { andLater }), "Removed");
 }

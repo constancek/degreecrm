@@ -345,6 +345,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                       </p>
                       <p>
                         <Badge tone="bg-gray-100 text-gray-700" label={JOB_EVENT_LABEL[e.type]} /> {e.title}
+                        {e.seriesId && <span className="text-xs text-gray-500"> (repeats)</span>}
                       </p>
                       {e.crew.length > 0 && <p className="text-gray-600">Crew: {e.crew.join(", ")}</p>}
                       {e.user && <p className="text-gray-600">In charge: {e.user.name}</p>}
@@ -357,6 +358,11 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                       <ActionButton className="btn-secondary px-2 py-1 text-xs text-red-700" label={`Remove ${JOB_EVENT_LABEL[e.type]} on ${e.startDate}`} ask="Take this off the schedule?" action={deleteJobEventAction.bind(null, job.id, e.id)}>
                         Remove
                       </ActionButton>
+                      {e.seriesId && (
+                        <ActionButton className="btn-secondary px-2 py-1 text-xs text-red-700" label={`Remove ${JOB_EVENT_LABEL[e.type]} on ${e.startDate} and later repeats`} ask="Take this and every later repeat off the schedule?" action={deleteJobEventAction.bind(null, job.id, e.id, true)}>
+                          Remove this and later
+                        </ActionButton>
+                      )}
                     </div>
                   </li>
                 ))}

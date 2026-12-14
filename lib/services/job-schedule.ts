@@ -2,7 +2,9 @@
 // a month / 3-day calendar with crew, user and event-type filters. A record of the plan only: nothing is texted to the
 // crew and no one is dispatched from here. The job's planned start/finish widen to cover its events (never shrink).
 
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { REPEAT_LABEL, REPEAT_RULES, addDays, addMonths, daysBetween, repeatDates } from "@/lib/repeat";
 import { db } from "@/lib/db";
 import type { JobEventType } from "@/generated/prisma/client";
 import { NotFoundError, ValidationError, canWorkIn, type Actor } from "./actor";
@@ -36,6 +38,14 @@ const eventInput = z
   .refine((e) => !(e.startTime && e.endTime && e.startDate === e.endDate && e.endTime <= e.startTime), { message: "The end time should be after the start time", path: ["endTime"] });
 export type JobEventInput = z.input<typeof eventInput>;
 
+const repeatInput = z
+  .object({ rule: z.enum(REPEAT_RULES), until: ymd })
+  .nullable()
+  .optional();
+export type RepeatInput = z.input<typeof repeatInput>;
+/** A repeat can run up to a year past its first day, 100 items at most. */
+const MAX_REPEATS = 100;
+
 async function remodelJob(actor: Actor, jobId: string) {
   const job = await db.job.findUnique({ where: { id: jobId }, include: { company: { select: { kind: true } } } });
   if (!job || !canWorkIn(actor, job.companyId)) throw new NotFoundError("Job not found");
@@ -58,8 +68,18 @@ export async function scheduleCrew(actor: Actor, companyId: string) {
 
 const range = (e: { startDate: string; endDate: string }) => (e.startDate === e.endDate ? e.startDate : `${e.startDate} to ${e.endDate}`);
 
-export async function saveJobEvent(actor: Actor, jobId: string, eventId: string | null, raw: JobEventInput) {
+export async function saveJobEvent(actor: Actor, jobId: string, eventId: string | null, raw: JobEventInput, rawRepeat?: RepeatInput) {
   const input = eventInput.parse(raw);
+  if (!eventId && rawRepeat && !rawRepeat.until) throw new ValidationError("Pick the day the repeat ends");
+  const repeat = eventId ? null : repeatInput.parse(rawRepeat);
+  let starts = [input.startDate];
+  if (repeat) {
+    if (repeat.until <= input.startDate) throw new ValidationError("Repeat until a day after the first day");
+    if (repeat.until > addMonths(input.startDate, 12)) throw new ValidationError("A repeat can run for up to a year");
+    starts = repeatDates(input.startDate, repeat.rule, repeat.until, MAX_REPEATS + 1);
+    if (starts.length > MAX_REPEATS) throw new ValidationError(`That makes more than ${MAX_REPEATS} items; pick an earlier end`);
+  }
+  const span = daysBetween(input.startDate, input.endDate);
   const job = await remodelJob(actor, jobId);
   const crewIds = [...new Set(input.crewIds)];
   if (crewIds.length) {
@@ -73,7 +93,15 @@ export async function saveJobEvent(actor: Actor, jobId: string, eventId: string 
       if (!old || old.jobId !== jobId) throw new NotFoundError("Schedule item not found");
     }
     const data = { ...input, crewIds };
-    const ev = eventId ? await tx.jobEvent.update({ where: { id: eventId }, data }) : await tx.jobEvent.create({ data: { ...data, jobId, companyId: job.companyId, createdByName: nameOf(actor) } });
+    let ev;
+    if (eventId) ev = await tx.jobEvent.update({ where: { id: eventId }, data });
+    else {
+      const seriesId = starts.length > 1 ? randomUUID() : null;
+      const made = await tx.jobEvent.createManyAndReturn({
+        data: starts.map((d) => ({ ...data, startDate: d, endDate: addDays(d, span), seriesId, jobId, companyId: job.companyId, createdByName: nameOf(actor) })),
+      });
+      ev = made[0]!;
+    }
     // The job's planned dates widen to cover the schedule.
     const all = await tx.jobEvent.findMany({ where: { jobId }, select: { startDate: true, endDate: true } });
     const first = all.reduce((m, e) => (e.startDate < m ? e.startDate : m), all[0]!.startDate);
@@ -81,15 +109,23 @@ export async function saveJobEvent(actor: Actor, jobId: string, eventId: string 
     const startDate = !job.startDate || first < job.startDate ? first : job.startDate;
     const endDate = !job.endDate || last > job.endDate ? last : job.endDate;
     if (startDate !== job.startDate || endDate !== job.endDate) await tx.job.update({ where: { id: jobId }, data: { startDate, endDate } });
-    await recordActivity(tx, actor, { type: "job_scheduled", jobId, body: `${eventId ? "Schedule changed" : "Scheduled"}: ${input.title || JOB_EVENT_LABEL[input.type]}, ${range(input)}` });
+    const what = `${input.title || JOB_EVENT_LABEL[input.type]}, ${range(input)}`;
+    const body = eventId ? `Schedule changed: ${what}` : repeat && starts.length > 1 ? `Scheduled: ${what}, ${REPEAT_LABEL[repeat.rule].toLowerCase()} until ${repeat.until} (${starts.length} times)` : `Scheduled: ${what}`;
+    await recordActivity(tx, actor, { type: "job_scheduled", jobId, body });
     return ev;
   });
 }
 
-export async function deleteJobEvent(actor: Actor, eventId: string) {
+/** Removes one item, or with `andLater` this one and the later items of its repeat. */
+export async function deleteJobEvent(actor: Actor, eventId: string, opts: { andLater?: boolean } = {}) {
   const ev = await db.jobEvent.findUnique({ where: { id: eventId } });
   if (!ev || !canWorkIn(actor, ev.companyId)) throw new NotFoundError("Schedule item not found");
   await db.$transaction(async (tx) => {
+    if (opts.andLater && ev.seriesId) {
+      const { count } = await tx.jobEvent.deleteMany({ where: { seriesId: ev.seriesId, startDate: { gte: ev.startDate } } });
+      await recordActivity(tx, actor, { type: "job_scheduled", jobId: ev.jobId, body: `Taken off the schedule: ${ev.title || JOB_EVENT_LABEL[ev.type]}, ${count} repeat${count === 1 ? "" : "s"} from ${ev.startDate}` });
+      return;
+    }
     await tx.jobEvent.delete({ where: { id: eventId } });
     await recordActivity(tx, actor, { type: "job_scheduled", jobId: ev.jobId, body: `Taken off the schedule: ${ev.title || JOB_EVENT_LABEL[ev.type]}, ${range(ev)}` });
   });

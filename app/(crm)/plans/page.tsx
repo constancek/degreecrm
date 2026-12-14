@@ -5,7 +5,9 @@ import { formatYmd } from "@/lib/format";
 import { perBilling } from "@/lib/invoice-labels";
 import { formatCents } from "@/lib/money";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
+import { RecurringVisitButtons } from "@/components/ops/recurring-parts";
 import { listPlanTemplates, plansDue } from "@/lib/services/plans";
+import { recurringDue } from "@/lib/services/recurring-work";
 import { requireServiceOffice } from "@/lib/session";
 import { addMonths } from "@/lib/ymd";
 
@@ -13,7 +15,7 @@ export const metadata: Metadata = { title: "Service plans" };
 
 export default async function PlansPage() {
   const user = await requireServiceOffice();
-  const [due, templates] = await Promise.all([plansDue(user), listPlanTemplates(user)]);
+  const [due, templates, recurring] = await Promise.all([plansDue(user), listPlanTemplates(user), recurringDue(user)]);
   const { today } = due;
   const who = (c: { id: string; name: string }) => (
     <Link href={`/customers/${c.id}`} className="font-medium text-brand hover:underline">
@@ -40,6 +42,21 @@ export default async function PlansPage() {
               </div>
             </div>
             <PlanVisitButtons id={v.id} leadId={v.leadId} />
+          </li>
+        ))}
+      </Section>
+
+      <Section title="Recurring work due through next month" empty="No recurring work due." count={recurring.length}>
+        {recurring.map((v) => (
+          <li key={v.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+            <div>
+              {who(v.work.customer)}
+              <div className="text-gray-600">
+                {v.work.title}, <span className={v.dueOn < today ? "text-red-700" : ""}>due {formatYmd(v.dueOn)}</span>
+                {v.work.property && `, ${formatAddress(v.work.property)}`}
+              </div>
+            </div>
+            <RecurringVisitButtons id={v.id} leadId={v.leadId} />
           </li>
         ))}
       </Section>

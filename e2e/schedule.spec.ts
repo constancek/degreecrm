@@ -70,4 +70,21 @@ test("Bulldog job schedule: a sold job waits under Needs scheduling, gets crew d
   page.once("dialog", (dlg) => dlg.accept());
   await page.getByRole("button", { name: /^Remove Crew work on/ }).click();
   await expect(page.getByText("Nothing on the schedule yet.")).toBeVisible();
+
+  // A weekly site meeting for three weeks, then the whole repeat comes off at once.
+  const until = new Date(`${today}T12:00:00Z`);
+  until.setUTCDate(until.getUTCDate() + 14);
+  await page.getByRole("button", { name: "+ Add to schedule" }).click();
+  await add.getByLabel("What").selectOption("meeting");
+  await add.getByLabel("Title (optional)").fill(`Walkthrough ${stamp}`);
+  await add.getByLabel("First day").fill(today);
+  await add.getByLabel("Last day").fill(today);
+  await add.getByRole("combobox", { name: "Repeat", exact: true }).selectOption("weekly");
+  await add.getByLabel("Repeat until").fill(until.toISOString().slice(0, 10));
+  await add.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("link", { name: "Schedule (3)" })).toBeVisible();
+  await expect(sched.getByText("(repeats)")).toHaveCount(3);
+  page.once("dialog", (dlg) => dlg.accept());
+  await page.getByRole("button", { name: `Remove Meeting on ${today} and later repeats` }).click();
+  await expect(page.getByText("Nothing on the schedule yet.")).toBeVisible();
 });

@@ -134,6 +134,10 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Custom fields (JOB-07, owner): Settings -> Custom fields adds fields per company (text, number, date, yes/no, pick from a
   list) to customers, jobs and Degree leads or Bulldog deals. The office fills them in under "More details" on the record.
   Fields can be renamed or turned off (values are kept); type and record can't change.
+- Recurring jobs (JOB-03): Bulldog schedule items can repeat (every day, weekday, week, 2 weeks, month, 3/6 months, year,
+  up to a year and 100 items); edits change one, "Remove this and later" drops the rest. Degree customers get Recurring work
+  (Service plans tab): the same job every week to every year, with or without an end; due visits list on Service plans,
+  "Book it" starts a lead, Skip / Mark done / Stop. Nothing is texted or charged until a visit is booked from the lead.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
   keeps its purple + Montserrat heads. Layouts and wiring unchanged. Middle-dot meta lines are now commas (six that tests
   check are kept); red/green/amber are remapped to the theme's error/success/ochre.
@@ -147,7 +151,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).
-4. Recurring jobs, overdue reminders, then the rest of gap-analysis.md.
+4. Discounts, estimate templates, configurable pipeline columns, then the rest of gap-analysis.md.
 
 ## Open
 - npm audit still lists 7 high (transitive: prisma tooling, @vercel/blob -> zod); fixing needs breaking changes.

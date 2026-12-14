@@ -1,3 +1,4 @@
+import { REPEAT_LABEL, REPEAT_RULES } from "@/lib/repeat";
 import { JOB_EVENT_LABEL, JOB_EVENT_TYPES } from "@/lib/services/job-schedule";
 
 type Option = { id: string; name: string };
@@ -54,6 +55,25 @@ export function EventFields({ v, crew, users, jobs, day }: { v?: EventValue; cre
           <input name="endTime" type="time" className="input" defaultValue={v?.endTime} />
         </label>
       </div>
+      {!v && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>
+            <span className="label">Repeat</span>
+            <select name="repeat" className="input" defaultValue="none">
+              <option value="none">Doesn&apos;t repeat</option>
+              {REPEAT_RULES.map((r) => (
+                <option key={r} value={r}>
+                  {REPEAT_LABEL[r]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="label">Repeat until</span>
+            <input name="repeatUntil" type="date" className="input" />
+          </label>
+        </div>
+      )}
       <fieldset>
         <legend className="label">Crew</legend>
         {crew.length === 0 ? (

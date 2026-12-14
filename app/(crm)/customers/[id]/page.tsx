@@ -12,6 +12,7 @@ import {
   UndoVisitDone,
 } from "@/components/ops/plan-parts";
 import { CustomFieldsCard } from "@/components/records/custom-fields-card";
+import { RecurringVisitButtons, StartRecurringButton, StopRecurringButton, UndoRecurringVisit } from "@/components/ops/recurring-parts";
 import { ActionButton } from "@/components/ui/action-button";
 import { Badge } from "@/components/ui/badge";
 import { Field, FormDialog } from "@/components/ui/form-dialog";
@@ -24,6 +25,8 @@ import { formatPhone } from "@/lib/phone";
 import { NotFoundError, runsService } from "@/lib/services/actor";
 import { listCompanies } from "@/lib/services/companies";
 import { recordFields } from "@/lib/services/custom-fields";
+import { customerRecurringWork } from "@/lib/services/recurring-work";
+import { REPEAT_LABEL, type RepeatRule } from "@/lib/repeat";
 import {
   customerHistory,
   customerMoney,
@@ -76,9 +79,10 @@ export default async function CustomerPage({
       listCompanies(user),
     ]);
   const today = easternYmd(new Date());
-  const [money, moreFields] = await Promise.all([
+  const [money, moreFields, recurring] = await Promise.all([
     customerMoney(user, id, today),
     recordFields(user, "customer", id).catch(() => []),
+    customerRecurringWork(user, id),
   ]);
   const remodel = companies.find((x) => x.kind === "remodel");
   const sellable = templates.filter((t) => t.active);
@@ -650,6 +654,52 @@ export default async function CustomerPage({
                 )}
               </div>
             ))}
+          </section>
+        )}
+        {service && tab === "plans" && (
+          <section aria-label="Recurring work" className="card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Recurring work</h2>
+              {c.properties.length > 0 && !c.doNotService && (
+                <StartRecurringButton customerId={id} today={today} properties={c.properties.map(({ id, street }) => ({ id, street }))} />
+              )}
+            </div>
+            {recurring.length === 0 && (
+              <p className="mt-2 text-sm text-gray-600">
+                {c.properties.length === 0 ? "Add an address first." : "None. Use this for the same job on a schedule, like a filter change every 3 months."}
+              </p>
+            )}
+            {recurring.map((w) => {
+              const upcoming = w.visits.filter((v) => !v.doneOn && !v.skipped);
+              const past = w.visits.filter((v) => v.doneOn || v.skipped);
+              const shown = [...past.slice(-3), ...upcoming.slice(0, 4)];
+              return (
+                <div key={w.id} className="mt-3 border-t pt-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-medium">{w.title}</span>
+                    <Badge label={w.active ? "Active" : "Stopped"} tone={w.active ? "bg-emerald-50 text-emerald-800" : "bg-gray-100 text-gray-600"} />
+                    <span className="text-gray-600">
+                      {REPEAT_LABEL[w.rule as RepeatRule] ?? w.rule}
+                      {w.property && `, ${w.property.street}`}, from {formatYmd(w.startsOn)}
+                      {w.endsOn ? ` until ${formatYmd(w.endsOn)}` : ""}
+                    </span>
+                    {w.active && <StopRecurringButton id={w.id} title={w.title} />}
+                  </div>
+                  {w.notes && <p className="text-gray-600">{w.notes}</p>}
+                  <ul className="mt-2 divide-y">
+                    {shown.map((v) => (
+                      <li key={v.id} className="flex flex-wrap justify-between gap-2 py-1.5">
+                        <span className={!v.doneOn && !v.skipped && v.dueOn < today ? "text-red-700" : v.skipped ? "text-gray-500 line-through" : ""}>
+                          {v.doneOn ? `Done ${formatYmd(v.doneOn)}` : `${v.skipped ? "Skipped" : "Due"} ${formatYmd(v.dueOn)}`}
+                        </span>
+                        {v.doneOn || v.skipped ? <UndoRecurringVisit id={v.id} skipped={v.skipped && !v.doneOn} /> : w.active || v.leadId ? <RecurringVisitButtons id={v.id} leadId={v.leadId} /> : null}
+                      </li>
+                    ))}
+                  </ul>
+                  {upcoming.length > 4 && <p className="text-xs text-gray-500">{upcoming.length - 4} more listed after these.</p>}
+                </div>
+              );
+            })}
           </section>
         )}
         {tab === "activity" && (

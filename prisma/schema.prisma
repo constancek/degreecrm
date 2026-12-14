@@ -196,6 +196,7 @@ model Customer {
   deals      Deal[]
   contacts   CustomerContact[]
   plans      CustomerPlan[]
+  recurring  RecurringWork[]
 
   /// Where this record came from when copied in from another system, e.g. dj-contact:<id>. Stops double imports.
   importRef String? @unique
@@ -229,12 +230,13 @@ model Property {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  customer  Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customer  Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
   leads     Lead[]
   jobs      Job[]
   deals     Deal[]
   equipment Equipment[]
   plans     CustomerPlan[]
+  recurring RecurringWork[]
 
   @@index([customerId])
 }
@@ -260,18 +262,19 @@ model Lead {
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
-  customer    Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  property    Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  assignedTo  User?            @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  activities  Activity[]
-  proposals   Proposal[]
-  photos      LeadPhoto[]
-  jobs        Job[]
-  visits      Visit[]
-  enrollments Enrollment[]
-  messages    Message[]
-  bookings    BookingRequest[]
-  planVisits  PlanVisit[]
+  customer        Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  property        Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  assignedTo      User?            @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  activities      Activity[]
+  proposals       Proposal[]
+  photos          LeadPhoto[]
+  jobs            Job[]
+  visits          Visit[]
+  enrollments     Enrollment[]
+  messages        Message[]
+  bookings        BookingRequest[]
+  planVisits      PlanVisit[]
+  recurringVisits RecurringVisit[]
 
   labels JobLabel[]
 
@@ -1554,6 +1557,48 @@ model PlanVisit {
   @@index([doneOn, dueOn])
 }
 
+/// Degree recurring work (no plan, no billing): the same job on a repeating schedule, e.g. a quarterly filter change.
+/// Visits are listed as due; booking one starts an ordinary lead. Nothing is texted or charged from here.
+model RecurringWork {
+  id            String   @id @default(cuid())
+  customerId    String
+  propertyId    String?
+  title         String
+  trade         Trade
+  /// lib/repeat.ts REPEAT_RULES
+  rule          String
+  startsOn      String
+  /// Last day it can fall on; null = keeps going (visits are kept 12 months ahead).
+  endsOn        String?
+  notes         String   @default("")
+  active        Boolean  @default(true)
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  customer Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  property Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  visits   RecurringVisit[]
+
+  @@index([customerId])
+  @@index([active, endsOn])
+}
+
+model RecurringVisit {
+  id      String  @id @default(cuid())
+  workId  String
+  dueOn   String
+  leadId  String?
+  doneOn  String?
+  skipped Boolean @default(false)
+
+  work RecurringWork @relation(fields: [workId], references: [id], onDelete: Cascade)
+  lead Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@unique([workId, dueOn])
+  @@index([doneOn, dueOn])
+}
+
 /// What's owed for a plan. Paying is recorded by hand; nothing is charged.
 model PlanBill {
   id          String            @id @default(cuid())
@@ -1939,6 +1984,8 @@ model JobEvent {
   /// Office person in charge (User id).
   userId        String?
   notes         String       @default("")
+  /// Set on every item made by one "Repeat"; lets the office remove the rest of the series at once.
+  seriesId      String?
   createdByName String       @default("")
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
@@ -1948,6 +1995,7 @@ model JobEvent {
   user    User?   @relation("JobEventUser", fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([companyId, startDate])
+  @@index([seriesId])
   @@index([jobId])
 }
 
