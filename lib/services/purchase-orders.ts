@@ -227,3 +227,41 @@ export async function deletePurchaseOrder(actor: Actor, id: string) {
   });
   return { jobId: po.jobId };
 }
+
+export type VendorRow = { name: string; orders: number; openOrders: number; materialsCents: number; unpaidCents: number; otherCostsCents: number; lastOn: string };
+
+/**
+ * Money by vendor for one company: purchase orders (cancelled ones skipped) and other job costs that name a vendor.
+ * Vendors are the names typed on those records, matched ignoring case and spaces at the ends; most spent first.
+ */
+export async function vendorSummary(actor: Actor, companyId: string): Promise<VendorRow[]> {
+  requireCompany(actor, companyId);
+  const [pos, costs] = await Promise.all([
+    db.purchaseOrder.findMany({ where: { companyId, vendor: { not: "" }, status: { not: "cancelled" } }, include: { items: true }, orderBy: { createdAt: "asc" } }),
+    db.jobExpense.findMany({ where: { companyId, vendor: { not: "" } }, orderBy: { createdAt: "asc" } }),
+  ]);
+  const map = new Map<string, VendorRow>();
+  const row = (name: string) => {
+    const key = name.trim().toLowerCase();
+    let r = map.get(key);
+    if (!r) map.set(key, (r = { name: name.trim(), orders: 0, openOrders: 0, materialsCents: 0, unpaidCents: 0, otherCostsCents: 0, lastOn: "" }));
+    else r.name = name.trim(); // latest spelling wins
+    return r;
+  };
+  for (const po of pos) {
+    const r = row(po.vendor);
+    const total = poTotalCents(po);
+    r.orders++;
+    if (po.status === "draft" || po.status === "ordered" || po.status === "partial") r.openOrders++;
+    r.materialsCents += total;
+    if (!po.paid) r.unpaidCents += total;
+    const on = po.orderedOn ?? easternYmd(po.createdAt);
+    if (on > r.lastOn) r.lastOn = on;
+  }
+  for (const c of costs) {
+    const r = row(c.vendor);
+    r.otherCostsCents += c.amountCents;
+    if (c.date > r.lastOn) r.lastOn = c.date;
+  }
+  return [...map.values()].sort((a, b) => b.materialsCents + b.otherCostsCents - (a.materialsCents + a.otherCostsCents) || a.name.localeCompare(b.name));
+}

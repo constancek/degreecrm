@@ -38,7 +38,12 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/p
           <h1 className="text-2xl font-semibold tracking-tight">Purchase orders</h1>
           <p className="text-sm text-gray-600">Materials for each {current.shortName} job. Internal only: nothing is sent to vendors.</p>
         </div>
-        <NewPoPicker jobs={jobs} />
+        <div className="flex items-center gap-2">
+          <Link href="/vendors" className="btn-secondary">
+            By vendor
+          </Link>
+          <NewPoPicker jobs={jobs} />
+        </div>
       </div>
       <FilterBar path="/purchase-orders" filters={FILTERS} filter={filter} q={q} placeholder="Search PO, vendor, job, item" />
       {pos.length === 0 ? (

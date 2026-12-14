@@ -108,6 +108,8 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Degree calendar: "+ New event" for non-job events (meetings, training, time off): name, date, start/end, who, location,
   note. Shown in light blue on each person's calendar ("Other events" filter); click to edit or delete. Nothing is texted
   or sent to Google. services/calendar-events.ts.
+- Vendors (/vendors, "By vendor" on Purchase orders, per company): spend per vendor from purchase orders (not cancelled)
+  and other job costs, open orders, unpaid, last date; names matched ignoring case. No separate vendor records (PUR-02 partial).
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

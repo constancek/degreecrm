@@ -58,3 +58,11 @@ test("Bulldog appointments and work orders lists", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Job costing" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: `Porch ${stamp}` })).toContainText("$2,500");
 });
+
+test("Purchase orders -> By vendor opens the vendor totals", async ({ page }) => {
+  await login(page);
+  await page.goto("/purchase-orders");
+  await page.getByRole("link", { name: "By vendor" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Vendors" })).toBeVisible();
+  await expect(page.getByText(/What .+ has spent with each vendor/)).toBeVisible();
+});
