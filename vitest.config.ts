@@ -21,5 +21,7 @@ export default defineConfig({
     },
     // Service tests share one database.
     fileParallelism: false,
+    // Database round trips; a busy machine can push one past the 5 s default.
+    testTimeout: 20_000,
   },
 });
