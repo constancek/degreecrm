@@ -2,12 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { DEAL_STAGE_LABEL, OPEN_DEAL_STAGES } from "@/lib/deal-stages";
-import type { DealStage } from "@/generated/prisma/enums";
 import { moveDealAction } from "../deal-actions";
 
-/** "Move" on a deal: changes its column. Won asks first, then opens the job it became. */
-export function MoveDeal({ dealId, title, stage }: { dealId: string; title: string; stage: DealStage }) {
+/** "Move" on a deal: changes its column (built-in stages and the owner's own columns, `c:<id>`). Won asks first, then
+ * opens the job it became. */
+export function MoveDeal({ dealId, title, column, choices }: { dealId: string; title: string; column: string; choices: { key: string; label: string }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -15,12 +14,12 @@ export function MoveDeal({ dealId, title, stage }: { dealId: string; title: stri
     <div>
       <select
         aria-label={`Move ${title}`}
-        value={stage}
+        value={column}
         disabled={pending}
         onChange={(e) => {
-          const next = e.target.value as DealStage;
+          const next = e.target.value;
           if (next === "won" && !confirm(`Mark "${title}" as won? It becomes a scheduled job.`)) {
-            e.target.value = stage;
+            e.target.value = column;
             return;
           }
           setError(null);
@@ -33,9 +32,9 @@ export function MoveDeal({ dealId, title, stage }: { dealId: string; title: stri
         }}
         className="max-w-40 rounded-full border border-gray-300 bg-white py-1 pr-7 pl-3 text-xs text-gray-700 focus:border-brand focus:outline-none"
       >
-        {[...OPEN_DEAL_STAGES, "won" as const].map((s) => (
-          <option key={s} value={s}>
-            {s === stage ? DEAL_STAGE_LABEL[s] : s === "won" ? "Won: make it a job" : `Move to ${DEAL_STAGE_LABEL[s]}`}
+        {[...choices, { key: "won", label: "Won" }].map((c) => (
+          <option key={c.key} value={c.key}>
+            {c.key === column ? c.label : c.key === "won" ? "Won: make it a job" : `Move to ${c.label}`}
           </option>
         ))}
       </select>

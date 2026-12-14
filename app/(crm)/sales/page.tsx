@@ -13,6 +13,7 @@ import { createDealAction } from "../deal-actions";
 import { MoveDeal } from "./deal-parts";
 import { NewDealFields } from "./deal-fields";
 import { listLeadSources } from "@/lib/services/lead-sources";
+import { customColumns } from "@/lib/services/pipeline-stages";
 
 export const metadata: Metadata = { title: "Sales pipeline" };
 
@@ -23,7 +24,14 @@ export default async function SalesPipelinePage({ searchParams }: PageProps<"/sa
   const { user, current } = await companyScope();
   if (current.kind !== "remodel") redirect("/pipeline");
   const sp = await searchParams;
-  const [deals, sources] = await Promise.all([dealBoard(user, current.id), listLeadSources(user, current.id)]);
+  const [deals, sources, custom] = await Promise.all([dealBoard(user, current.id), listLeadSources(user, current.id), customColumns(current.id, "deal")]);
+  // Built-in stages with the owner's own columns slotted in after theirs.
+  const columns = OPEN_DEAL_STAGES.flatMap((stage) => [
+    { key: stage as string, label: DEAL_STAGE_LABEL[stage], head: DEAL_STAGE_HEAD[stage] },
+    ...custom.filter((c) => c.after === stage).map((c) => ({ key: `c:${c.id}`, label: c.name, head: "bg-white border-gray-300" })),
+  ]);
+  const columnOf = (d: { stage: string; customStageId: string | null }) => (d.customStageId ? `c:${d.customStageId}` : d.stage);
+  const moveChoices = columns.map((c) => ({ key: c.key, label: c.label }));
   const total = deals.reduce((s, d) => s + dealValue(d), 0);
   return (
     <div className="flex min-h-0 flex-1 flex-col px-4 py-5 sm:px-6">
@@ -42,12 +50,12 @@ export default async function SalesPipelinePage({ searchParams }: PageProps<"/sa
       </div>
 
       <div className="mt-4 flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
-        {OPEN_DEAL_STAGES.map((stage) => {
-          const cards = deals.filter((d) => d.stage === stage);
+        {columns.map((col) => {
+          const cards = deals.filter((d) => columnOf(d) === col.key);
           return (
-            <section key={stage} aria-label={DEAL_STAGE_LABEL[stage]} className="flex w-80 shrink-0 flex-col">
-              <h2 className={`flex items-center gap-2 rounded-lg border px-4 py-3 font-semibold text-gray-900 ${DEAL_STAGE_HEAD[stage]}`}>
-                {DEAL_STAGE_LABEL[stage]}
+            <section key={col.key} aria-label={col.label} className="flex w-80 shrink-0 flex-col">
+              <h2 className={`flex items-center gap-2 rounded-lg border px-4 py-3 font-semibold text-gray-900 ${col.head}`}>
+                {col.label}
                 <span className="rounded-md border border-gray-200 bg-white px-2 text-sm">{cards.length}</span>
               </h2>
               <div className="mt-3 flex flex-1 flex-col gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
@@ -92,7 +100,7 @@ export default async function SalesPipelinePage({ searchParams }: PageProps<"/sa
                       <span className="shrink-0 text-xs text-gray-500">Updated {timeAgo(d.updatedAt)}</span>
                     </div>
                     <div className="mt-2 flex justify-end">
-                      <MoveDeal dealId={d.id} title={d.title} stage={d.stage} />
+                      <MoveDeal dealId={d.id} title={d.title} column={columnOf(d)} choices={moveChoices} />
                     </div>
                   </article>
                 ))}

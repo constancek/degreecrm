@@ -147,7 +147,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   (this trade first); Price book -> Estimate templates lists them by category to rename or delete.
 - Pipeline columns (PIP-01, Degree): the board has All / Requests / Estimates / Jobs views (?view=), and the owner hides
   unused columns in Settings -> Pipeline columns ("New request" always shows). Hiding never moves a lead; the board offers
-  "Show hidden columns (N leads)" when leads sit in one. Custom stages are not built: each stage drives texts and moves.
+  "Show hidden columns (N leads)" when leads sit in one. Columns of your own (2026-12-14): the owner adds columns after any built-in stage on both boards; a card in one keeps its stage, so texts and moves are unchanged.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
   is red (was purple) + Montserrat heads. Layouts and wiring unchanged. Middle-dot meta lines are now commas (six that tests
   check are kept); red/green/amber are remapped to the theme's error/success/ochre.
@@ -161,7 +161,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).
-4. The rest of gap-analysis.md (custom stages need an owner decision: stages drive texts and automatic moves).
+4. The rest of gap-analysis.md. Owner answers 2026-12-14: customer pages on customer.<domain> (Vercel domain + CLIENT_HOST change waits for approval), review request editable/on-off, keep Unknown Lead / Zap Test deals, terms per proposal, job-costing tax setting, no overdue reminders, Bulldog red, Hallmark in degreecrm + flying-pig, own pipeline columns.
 
 ## Open
 - npm audit still lists 7 high (transitive: prisma tooling, @vercel/blob -> zod); fixing needs breaking changes.

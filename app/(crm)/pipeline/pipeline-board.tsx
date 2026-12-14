@@ -9,11 +9,11 @@ import {
   useDroppable,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { STAGES, tradeLabel } from "@/lib/stages";
+import { tradeLabel } from "@/lib/stages";
 import { markDragged, suppressClickAfterDrag } from "@/lib/client/drag-click-guard";
 import { initials, timeAgo } from "@/lib/format";
 import type { LeadStage, Trade } from "@/generated/prisma/enums";
-import { changeStageAction, planStageMoveAction } from "../actions";
+import { changeStageAction, moveToCustomStageAction, planStageMoveAction } from "../actions";
 import { useRouter } from "next/navigation";
 import { StageMoveDialog } from "./stage-move-dialog";
 import type { StagePlan } from "@/lib/services/stage-moves";
@@ -25,6 +25,8 @@ export type BoardLead = {
   title: string;
   trade: Trade;
   stage: LeadStage;
+  /** Column the card shows in: its stage, or `c:<id>` for one of the owner's own columns. */
+  column: string;
   customerName: string;
   street: string | null;
   assignee: string | null;
@@ -44,10 +46,12 @@ const TRADE_COLORS: Record<Trade, string> = {
   electrical: "bg-amber-100 text-amber-800",
 };
 
-/** `columns`: the stage ids to show, in board order (the page works out views, lost and hidden columns). */
-export function PipelineBoard({ leads, columns: shown }: { leads: BoardLead[]; columns: LeadStage[] }) {
-  const [optimistic, moveOptimistic] = useOptimistic(leads, (state, move: { id: string; stage: LeadStage }) =>
-    state.map((l) => (l.id === move.id ? { ...l, stage: move.stage, stageChangedAt: new Date().toISOString() } : l)),
+export type BoardColumn = { id: string; label: string; hint: string };
+
+/** `columns`: what to show, in board order (the page works out views, lost, hidden and the owner's own columns). */
+export function PipelineBoard({ leads, columns }: { leads: BoardLead[]; columns: BoardColumn[] }) {
+  const [optimistic, moveOptimistic] = useOptimistic(leads, (state, move: { id: string; column: string }) =>
+    state.map((l) => (l.id === move.id ? { ...l, column: move.column, ...(move.column.startsWith("c:") ? {} : { stage: move.column as LeadStage, stageChangedAt: new Date().toISOString() }) } : l)),
   );
   const [, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +59,6 @@ export function PipelineBoard({ leads, columns: shown }: { leads: BoardLead[]; c
 
   // A stable id keeps dnd-kit's aria ids identical on server and client (no hydration mismatch).
   const dndId = useId();
-  const columns = STAGES.filter((s) => shown.includes(s.id));
 
   // Collapsed columns are remembered on this device.
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -83,10 +86,29 @@ export function PipelineBoard({ leads, columns: shown }: { leads: BoardLead[]; c
 
   function onDragEnd(e: DragEndEvent) {
     const id = String(e.active.id);
-    const stage = e.over?.id as LeadStage | undefined;
+    const target = e.over?.id ? String(e.over.id) : undefined;
     const lead = optimistic.find((l) => l.id === id);
-    if (!lead || !stage || lead.stage === stage) return;
+    if (!lead || !target || lead.column === target) return;
     setError(null);
+    if (target.startsWith("c:")) {
+      // One of the owner's own columns: the stage stays, nothing is texted.
+      startTransition(async () => {
+        moveOptimistic({ id, column: target });
+        const r = await moveToCustomStageAction(id, target.slice(2));
+        if (r.error) setError(r.error);
+      });
+      return;
+    }
+    const stage = target as LeadStage;
+    if (lead.stage === stage) {
+      // Out of an own column, back to the built-in one it sits in.
+      startTransition(async () => {
+        moveOptimistic({ id, column: stage });
+        const r = await changeStageAction(id, stage);
+        if (r.error) setError(r.error);
+      });
+      return;
+    }
     startTransition(async () => {
       // Ask what this stage needs; plain moves happen right away, real work opens a dialog.
       const res = await planStageMoveAction(id, stage);
@@ -95,7 +117,7 @@ export function PipelineBoard({ leads, columns: shown }: { leads: BoardLead[]; c
         return;
       }
       if (res.plan.kind === "simple") {
-        moveOptimistic({ id, stage });
+        moveOptimistic({ id, column: stage });
         const r = await changeStageAction(id, stage);
         if (r.error) setError(r.error);
       } else {
@@ -117,8 +139,8 @@ export function PipelineBoard({ leads, columns: shown }: { leads: BoardLead[]; c
               key={col.id}
               id={col.id}
               label={col.label}
-              hint={col.enters}
-              leads={optimistic.filter((l) => l.stage === col.id)}
+              hint={col.hint}
+              leads={optimistic.filter((l) => l.column === col.id)}
               collapsed={collapsed.has(col.id)}
               onToggle={() => toggle(col.id)}
             />
@@ -150,7 +172,7 @@ function Column({
   collapsed,
   onToggle,
 }: {
-  id: LeadStage;
+  id: string;
   label: string;
   hint: string;
   leads: BoardLead[];

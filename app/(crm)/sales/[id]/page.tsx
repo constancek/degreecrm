@@ -21,6 +21,7 @@ import { dealValue, getDeal } from "@/lib/services/deals";
 import { easternYmd } from "@/lib/services/dispatch";
 import { requireOffice } from "@/lib/session";
 import { dealNoteAction, deleteDealAction, scheduleDealAction, updateDealAction, winDealAction } from "../../deal-actions";
+import { dealMoveChoices } from "@/lib/services/pipeline-stages";
 import { MoveDeal } from "../deal-parts";
 import { dealQuoteAction } from "../../quote-actions";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
@@ -207,7 +208,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
             <div className="text-sm text-gray-500">Current stage</div>
             <div className="mt-1 flex items-center gap-3">
               <span data-testid="deal-stage" className="text-xl font-semibold text-gray-900">{DEAL_STAGE_LABEL[d.stage]}</span>
-              {!won && <MoveDeal dealId={d.id} title={d.title} stage={d.stage} />}
+              {!won && <MoveDeal dealId={d.id} title={d.title} column={d.customStageId ? `c:${d.customStageId}` : d.stage} choices={await dealMoveChoices(d.companyId)} />}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">

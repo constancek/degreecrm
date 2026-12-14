@@ -121,9 +121,16 @@ export async function updateDeal(actor: Actor, id: string, raw: DealEdit) {
   });
 }
 
-async function setStage(tx: Tx, actor: Actor, deal: { id: string; customerId: string; stage: DealStage }, stage: DealStage) {
-  if (deal.stage === stage) return;
-  await tx.deal.update({ where: { id: deal.id }, data: { stage, ...(stage === "won" ? { wonAt: new Date() } : {}) } });
+async function setStage(tx: Tx, actor: Actor, deal: { id: string; customerId: string; stage: DealStage; customStageId?: string | null }, stage: DealStage) {
+  if (deal.stage === stage) {
+    // Back from one of the owner's own columns to the built-in one it sits in.
+    if (deal.customStageId) {
+      await tx.deal.update({ where: { id: deal.id }, data: { customStageId: null } });
+      await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: `Moved to ${DEAL_STAGE_LABEL[stage]}` });
+    }
+    return;
+  }
+  await tx.deal.update({ where: { id: deal.id }, data: { stage, customStageId: null, ...(stage === "won" ? { wonAt: new Date() } : {}) } });
   await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: `Stage changed to ${DEAL_STAGE_LABEL[stage]}` });
 }
 
@@ -135,6 +142,19 @@ export async function moveDeal(actor: Actor, id: string, stage: DealStage) {
   if (deal.stage === "won") throw new ValidationError("This deal is already a job");
   await db.$transaction((tx) => setStage(tx, actor, deal, stage));
   return null;
+}
+
+/** Moves a deal into one of the owner's own columns. Its stage stays; any later stage change takes it out. */
+export async function moveDealToCustomStage(actor: Actor, id: string, customStageId: string) {
+  const deal = await load(actor, id);
+  if (deal.stage === "won") throw new ValidationError("This deal is already a job");
+  const col = await db.pipelineStage.findFirst({ where: { id: customStageId, board: "deal", companyId: deal.companyId } });
+  if (!col) throw new NotFoundError("That column is gone");
+  if (deal.customStageId === col.id) return;
+  await db.$transaction(async (tx) => {
+    await tx.deal.update({ where: { id }, data: { customStageId: col.id } });
+    await recordActivity(tx, actor, { type: "deal_stage", dealId: id, customerId: deal.customerId, body: `Moved to ${col.name}` });
+  });
 }
 
 /** The estimate visit. Moves an early deal to Estimate Scheduled. Nothing is texted. */

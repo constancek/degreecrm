@@ -218,6 +218,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   `createProposalDraft` + `saveProposal` (keeps add-on prices and schedule). Saving/renaming/deleting: runsService; any user starts.
 - Degree board: `BOARD_VIEWS` (lib/stages.ts) split the columns; `Company.hiddenStages` (services/pipeline-columns.ts, owner)
   hides columns. The page works out the column list and passes it to `PipelineBoard`. Test reset and seed clear it.
+- services/pipeline-stages.ts: the owner's own board columns (`PipelineStage`, board "lead" = Degree, "deal" = Bulldog), each after
+  a built-in stage. `Lead.customStageId` / `Deal.customStageId` only place the card; `stage` keeps driving every rule. Every stage
+  write clears it (`changeStage`, deals `setStage`, quotes.ts deal moves): keep it so in new code. Same-stage moves just clear it.
+  Board column ids: the stage id or `c:<id>`. Seed and test reset clear the table.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

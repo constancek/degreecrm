@@ -25,41 +25,42 @@ enum CompanyKind {
 
 /// The businesses run from this CRM. Each has its own jobs, crew and screens; customers are shared.
 model Company {
+  pipelineStages     PipelineStage[]
   /// Short stable id: "degree", "bulldog".
-  id                 String      @id
+  id                 String          @id
   name               String
   shortName          String
   kind               CompanyKind
   /// Job numbers look like BRG-1001.
   jobPrefix          String
   /// Header color.
-  color              String      @default("#1e3a5f")
+  color              String          @default("#1e3a5f")
   /// Name on contractor agreements, e.g. "Bulldog Remodel Group LLC". Blank = name.
-  legalName          String      @default("")
-  phone              String      @default("")
+  legalName          String          @default("")
+  phone              String          @default("")
   /// Quo number (E.164) crew texts come from. Blank: Degree uses QUO_INBOX_ID, others don't text.
-  textFrom           String      @default("")
+  textFrom           String          @default("")
   /// Contractor agreement wording; blank = DEFAULT_AGREEMENT. Each change is a new version to sign.
-  agreementText      String      @default("")
-  agreementVersion   Int         @default(1)
+  agreementText      String          @default("")
+  agreementVersion   Int             @default(1)
   /// How customers can pay, shown on every invoice, e.g. "Checks to Bulldog Remodel Group".
-  payInstructions    String      @default("")
+  payInstructions    String          @default("")
   /// Days until a new invoice is due.
-  invoiceDueDays     Int         @default(7)
+  invoiceDueDays     Int             @default(7)
   /// Bulldog proposals: terms printed on every proposal (markdown), default sales tax and deposit, days until a proposal expires (0 = never).
-  quoteTerms         String      @default("")
-  quoteTaxBps        Int         @default(0)
-  quoteDepositBps    Int         @default(5000)
-  quoteExpiresDays   Int         @default(30)
+  quoteTerms         String          @default("")
+  quoteTaxBps        Int             @default(0)
+  quoteDepositBps    Int             @default(5000)
+  quoteExpiresDays   Int             @default(30)
   /// Job costing (cost cards, reports): true = a job's price includes the sales tax the customer pays; false = measured before tax.
-  costingIncludesTax Boolean     @default(false)
+  costingIncludesTax Boolean         @default(false)
   /// Monthly goals the owner sets (Home): money collected and work sold. Null = no goal.
   goalCollectedCents Int?
   goalSoldCents      Int?
   /// Pipeline columns the owner hid on the board (Degree lead stages). Leads in them still exist; the board can show them.
-  hiddenStages       String[]    @default([])
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
+  hiddenStages       String[]        @default([])
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
   jobs             Job[]
   leadSourceNames  LeadSourceName[]
@@ -248,24 +249,28 @@ model Property {
 
 model Lead {
   /// Custom field values by CustomField id (text; see services/custom-fields.ts).
-  customFields   Json       @default("{}")
-  id             String     @id @default(cuid())
+  customFields   Json           @default("{}")
+  /// The owner's own board column the card sits in (services/pipeline-stages.ts). `stage` keeps driving every rule;
+  /// any stage change clears this.
+  customStageId  String?
+  customStage    PipelineStage? @relation(fields: [customStageId], references: [id], onDelete: SetNull)
+  id             String         @id @default(cuid())
   customerId     String
   propertyId     String?
   /// Short headline for cards and Discord, e.g. "AC not cooling upstairs".
   title          String
-  source         LeadSource @default(phone)
+  source         LeadSource     @default(phone)
   /// Where they heard of us (a LeadSourceName of the company, kept as text). Blank = not asked.
-  heardFrom      String     @default("")
+  heardFrom      String         @default("")
   trade          Trade
-  stage          LeadStage  @default(new)
+  stage          LeadStage      @default(new)
   notes          String?
   assignedToId   String?
-  stageChangedAt DateTime   @default(now())
-  lastActivityAt DateTime   @default(now())
+  stageChangedAt DateTime       @default(now())
+  lastActivityAt DateTime       @default(now())
   lostReason     String?
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   customer        Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
   property        Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
@@ -1672,27 +1677,30 @@ enum DealStage {
 /// texts, stage moves or QuickBooks steps can fire for it.
 model Deal {
   /// Custom field values by CustomField id (text; see services/custom-fields.ts).
-  customFields    Json      @default("{}")
-  id              String    @id @default(cuid())
+  customFields    Json           @default("{}")
+  /// The owner's own board column (services/pipeline-stages.ts); any stage change clears it.
+  customStageId   String?
+  customStage     PipelineStage? @relation(fields: [customStageId], references: [id], onDelete: SetNull)
+  id              String         @id @default(cuid())
   companyId       String
   customerId      String
   propertyId      String?
   title           String
-  stage           DealStage @default(cold)
+  stage           DealStage      @default(cold)
   /// Where it came from, e.g. "Thumbtack".
-  source          String    @default("")
+  source          String         @default("")
   /// Expected value. Once an estimate job is linked, its contract price is shown instead.
-  valueCents      Int       @default(0)
+  valueCents      Int            @default(0)
   /// The estimate visit.
   appointmentAt   DateTime?
-  appointmentType String    @default("")
-  appointmentWith String    @default("")
+  appointmentType String         @default("")
+  appointmentWith String         @default("")
   /// The estimate (a Bulldog job) made for this deal; it becomes the job when the deal is won.
-  jobId           String?   @unique
-  notes           String    @default("")
+  jobId           String?        @unique
+  notes           String         @default("")
   wonAt           DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   company    Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
   customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Restrict)
@@ -2196,4 +2204,23 @@ model CustomField {
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@unique([companyId, record, label])
+}
+
+/// The owner's own pipeline columns (Settings -> Pipeline columns). Each sits after a built-in stage (`after`) on the
+/// Degree lead board ("lead") or Bulldog's sales board ("deal"). A card in one keeps its built-in stage underneath, so
+/// texts and automatic moves are unchanged: moving a card into one never texts anyone.
+model PipelineStage {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  board     String
+  name      String
+  after     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  leads     Lead[]
+  deals     Deal[]
+
+  @@unique([companyId, board, name])
+  @@index([companyId, board])
 }

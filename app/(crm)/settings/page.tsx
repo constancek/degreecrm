@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/session";
 import { listTeam } from "@/lib/services/users";
 import { getDiscordStages, setDiscordStages } from "@/lib/services/settings";
 import { STAGES } from "@/lib/stages";
+import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
 import { formatPhone } from "@/lib/phone";
 import { getCompany } from "@/lib/services/company";
 import { PLACEHOLDER_KEY_TERMS, PLACEHOLDER_TERMS, currentTerms } from "@/lib/services/terms";
@@ -39,6 +40,8 @@ import { listCustomFields, recordsFor } from "@/lib/services/custom-fields";
 import { listDiscounts } from "@/lib/services/discounts";
 import { DiscountSettings } from "./discount-settings";
 import { PipelineColumnSettings } from "./pipeline-columns";
+import { CustomColumnSettings } from "./custom-columns";
+import { afterChoices, customColumns } from "@/lib/services/pipeline-stages";
 import { CostingSettings } from "./costing-settings";
 import { costingSettings } from "@/lib/services/costing-settings";
 import { hiddenStages } from "@/lib/services/pipeline-columns";
@@ -146,7 +149,24 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   }
 
   if (section === "costing") return <CostingSettings companies={await costingSettings()} />;
-  if (section === "pipeline") return <PipelineColumnSettings hidden={await hiddenStages()} />;
+  if (section === "pipeline") {
+    const companies = await db.company.findMany({ select: { id: true, name: true, kind: true }, orderBy: { name: "asc" } });
+    const boards = await Promise.all(
+      companies.map(async (c) => {
+        const board = c.kind === "service" ? ("lead" as const) : ("deal" as const);
+        const stages = afterChoices(board).map((id) => ({ id, label: board === "lead" ? (STAGES.find((s) => s.id === id)?.label ?? id) : DEAL_STAGE_LABEL[id as keyof typeof DEAL_STAGE_LABEL] }));
+        return { c, board, stages, columns: await customColumns(c.id, board) };
+      }),
+    );
+    return (
+      <div className="space-y-4">
+        <PipelineColumnSettings hidden={await hiddenStages()} />
+        {boards.map((b) => (
+          <CustomColumnSettings key={b.c.id} companyId={b.c.id} companyName={b.c.name} board={b.board} columns={b.columns} stages={b.stages} />
+        ))}
+      </div>
+    );
+  }
 
   if (section === "discounts") {
     const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");

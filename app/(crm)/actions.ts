@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/services/actor";
-import { assignLead, changeStage, createLead, logNote, updateLead } from "@/lib/services/leads";
+import { assignLead, changeStage, createLead, logNote, moveLeadToCustomStage, updateLead } from "@/lib/services/leads";
 import type { LeadStage } from "@/generated/prisma/enums";
 
 export type FormState = { error?: string } | undefined;
@@ -63,6 +63,18 @@ export async function createLeadAction(_prev: FormState, fd: FormData): Promise<
   }
   revalidatePath("/pipeline");
   redirect(`/leads/${leadId}`);
+}
+
+export async function moveToCustomStageAction(leadId: string, customStageId: string): Promise<{ error?: string }> {
+  const user = await requireUser();
+  try {
+    await moveLeadToCustomStage(user, leadId, customStageId);
+  } catch (err) {
+    return { error: message(err) };
+  }
+  revalidatePath("/pipeline");
+  revalidatePath(`/leads/${leadId}`);
+  return {};
 }
 
 export async function changeStageAction(

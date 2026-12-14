@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
-import { addDealNote, createDeal, createDealEstimate, deleteDeal, moveDeal, scheduleDeal, updateDeal, winDeal, type DealInput } from "@/lib/services/deals";
+import { addDealNote, createDeal, createDealEstimate, deleteDeal, moveDeal, moveDealToCustomStage, scheduleDeal, updateDeal, winDeal, type DealInput } from "@/lib/services/deals";
 import type { DealStage } from "@/generated/prisma/enums";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
@@ -59,10 +59,11 @@ export async function updateDealAction(id: string, _prev: FormResult, fd: FormDa
   return { ok: "Saved" };
 }
 
-export async function moveDealAction(id: string, stage: DealStage): Promise<{ error?: string; jobId?: string } | undefined> {
+export async function moveDealAction(id: string, target: string): Promise<{ error?: string; jobId?: string } | undefined> {
   const user = await requireOffice();
   try {
-    const jobId = await moveDeal(user, id, stage);
+    // `c:<id>` = one of the owner's own columns; anything else is a built-in stage.
+    const jobId = target.startsWith("c:") ? (await moveDealToCustomStage(user, id, target.slice(2)), null) : await moveDeal(user, id, target as DealStage);
     refresh(id);
     revalidatePath("/jobs/board");
     return jobId ? { jobId } : undefined;

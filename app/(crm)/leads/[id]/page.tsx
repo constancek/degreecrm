@@ -273,6 +273,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         <section className="card p-4">
           <h2 className="text-xs font-semibold text-gray-500">Stage</h2>
           <p className="mt-1 text-lg font-semibold">{stageInfo(lead.stage).label}</p>
+          {lead.customStage && <p className="text-sm text-gray-700">On the board in {lead.customStage.name}</p>}
           {lead.lostReason && <p className="text-sm text-gray-600">Reason: {lead.lostReason}</p>}
           <p className="text-xs text-gray-500">since {formatDateTime(lead.stageChangedAt)}</p>
           <StageForm key={lead.stage} leadId={lead.id} stage={lead.stage} />
@@ -309,6 +310,8 @@ function describeActivity(type: string, data: unknown): string {
       return "created the customer";
     case "stage_changed":
       return `moved it from ${stageInfo(d.from as never)?.label ?? d.from} to ${stageInfo(d.to as never)?.label ?? d.to}`;
+    case "custom_stage":
+      return "moved the card";
     case "assigned":
       return "changed the assignment";
     case "note":

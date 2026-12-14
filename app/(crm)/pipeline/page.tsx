@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireServiceOffice } from "@/lib/session";
 import { listBoardLeads } from "@/lib/services/leads";
-import { PipelineBoard, type BoardLead } from "./pipeline-board";
+import { PipelineBoard, type BoardColumn, type BoardLead } from "./pipeline-board";
 import { arrivalLabel, arrivalOf, clock, dateLabel, windowLabel } from "@/lib/booking";
 import { boardVisitInfo } from "@/lib/services/visits";
 import { formatCents } from "@/lib/money";
 import { BOARD_VIEWS, STAGES, type BoardView } from "@/lib/stages";
 import { hiddenStages } from "@/lib/services/pipeline-columns";
+import { leadBoardColumns } from "@/lib/services/pipeline-stages";
 import type { LeadStage } from "@/generated/prisma/enums";
 
 const ymdEt = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
@@ -32,10 +33,15 @@ export default async function PipelinePage({ searchParams }: PageProps<"/pipelin
   const includeLost = lost === "1";
   const view = (BOARD_VIEWS.find((v) => v.id === rawView) ?? BOARD_VIEWS[0]).id as BoardView;
   const showHidden = rawHidden === "1";
-  const [leads, hidden] = await Promise.all([listBoardLeads(user, { includeLost }), hiddenStages()]);
+  const [leads, hidden, custom] = await Promise.all([listBoardLeads(user, { includeLost }), hiddenStages(), leadBoardColumns()]);
   const inView = BOARD_VIEWS.find((v) => v.id === view)!.stages as readonly LeadStage[] | null;
-  const hiddenWithLeads = hidden.filter((s) => (!inView || inView.includes(s)) && leads.some((l) => l.stage === s));
-  const columns = STAGES.map((s) => s.id).filter((s) => (s !== "lost" || includeLost) && (!inView || inView.includes(s) || (s === "lost" && view === "all")) && (showHidden || !hidden.includes(s)));
+  const hiddenWithLeads = hidden.filter((s) => (!inView || inView.includes(s)) && leads.some((l) => l.stage === s && !l.customStageId));
+  const stageIds = STAGES.map((s) => s.id).filter((s) => (s !== "lost" || includeLost) && (!inView || inView.includes(s) || (s === "lost" && view === "all")) && (showHidden || !hidden.includes(s)));
+  // The owner's own columns follow their built-in stage when that stage belongs to this view (even if it's hidden).
+  const columns: BoardColumn[] = STAGES.flatMap((s) => [
+    ...(stageIds.includes(s.id) ? [{ id: s.id, label: s.label, hint: s.enters }] : []),
+    ...custom.filter((c) => c.after === s.id && (!inView || inView.includes(s.id))).map((c) => ({ id: `c:${c.id}`, label: c.name, hint: `Your own column after ${s.label}. Moving a card here texts no one; any stage change takes it out.` })),
+  ]);
   const href = (over: { view?: string; lost?: boolean; hidden?: boolean }) => {
     const q = new URLSearchParams();
     const v = over.view ?? view;
@@ -52,6 +58,7 @@ export default async function PipelinePage({ searchParams }: PageProps<"/pipelin
     title: l.title,
     trade: l.trade,
     stage: l.stage,
+    column: l.customStageId ? `c:${l.customStageId}` : l.stage,
     customerName: l.customer.name,
     street: l.property?.street ?? null,
     assignee: l.assignedTo?.name ?? null,
@@ -74,7 +81,7 @@ export default async function PipelinePage({ searchParams }: PageProps<"/pipelin
         </Link>
         {(showHidden || hiddenWithLeads.length > 0) && (
           <Link href={href({ hidden: !showHidden })} className="text-sm text-brand underline">
-            {showHidden ? "Hide hidden columns" : `Show hidden columns (${leads.filter((l) => hiddenWithLeads.includes(l.stage)).length} leads)`}
+            {showHidden ? "Hide hidden columns" : `Show hidden columns (${leads.filter((l) => !l.customStageId && hiddenWithLeads.includes(l.stage)).length} leads)`}
           </Link>
         )}
         <Link href="/leads/new" className="btn-primary ml-auto">

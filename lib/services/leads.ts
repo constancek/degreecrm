@@ -9,6 +9,7 @@ import { recordActivity } from "./activity";
 import { enqueueDiscord, flushOutboxSoon } from "./outbox";
 import { geocodePropertySoon } from "./geocode";
 import { getDiscordStages } from "./settings";
+import { STAGES } from "@/lib/stages";
 import {
   createLeadInput,
   noteInput,
@@ -21,6 +22,7 @@ const leadSummaryInclude = {
   customer: { select: { id: true, name: true, phone: true, email: true, type: true, doNotService: true, doNotServiceReason: true } },
   property: { select: { id: true, street: true, unit: true, city: true, state: true, zip: true } },
   assignedTo: { select: { id: true, name: true } },
+  customStage: { select: { id: true, name: true } },
   bookings: { where: { status: "pending" }, select: { date: true, window: true }, take: 1 },
   labels: { select: { id: true, name: true, color: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
 } satisfies Prisma.LeadInclude;
@@ -231,6 +233,21 @@ export async function searchLeads(actor: Actor, query: string, opts: { stage?: L
   });
 }
 
+/** Moves a card into one of the owner's own columns (Settings -> Pipeline columns). The lead keeps its stage, so
+ * nothing is texted and no rule runs; any later stage change takes it out of the column. */
+export async function moveLeadToCustomStage(actor: Actor, leadId: string, customStageId: string) {
+  if (!runsService(actor)) throw new ForbiddenError("Only the office can move cards");
+  await db.$transaction(async (tx) => {
+    const lead = await loadScoped(tx, actor, leadId);
+    const col = await tx.pipelineStage.findFirst({ where: { id: customStageId, board: "lead", company: { kind: "service" } } });
+    if (!col) throw new NotFoundError("That column is gone");
+    if (lead.stage === "lost") throw new ValidationError("Bring the lead back from Lost first");
+    if (lead.customStageId === col.id) return;
+    await tx.lead.update({ where: { id: leadId }, data: { customStageId: col.id } });
+    await recordActivity(tx, actor, { type: "custom_stage", leadId, body: `Moved to ${col.name}` });
+  });
+}
+
 export async function changeStage(
   actor: Actor,
   leadId: string,
@@ -240,12 +257,19 @@ export async function changeStage(
   const stage = stageInput.parse(rawStage);
   const result = await db.$transaction(async (tx) => {
     const lead = await loadScoped(tx, actor, leadId);
-    if (lead.stage === stage) return { updated: lead, changed: false };
+    if (lead.stage === stage) {
+      // Back from one of the owner's own columns to the built-in one: nothing else changes.
+      if (lead.customStageId) {
+        await tx.lead.update({ where: { id: leadId }, data: { customStageId: null } });
+        await recordActivity(tx, actor, { type: "custom_stage", leadId, body: `Moved back to ${STAGES.find((s) => s.id === stage)?.label ?? stage}` });
+      }
+      return { updated: lead, changed: false };
+    }
 
     const lostReason = stage === "lost" ? opts.lostReason?.trim() || "No reason given" : null;
     const updated = await tx.lead.update({
       where: { id: leadId },
-      data: { stage, stageChangedAt: new Date(), lostReason },
+      data: { stage, stageChangedAt: new Date(), lostReason, customStageId: null },
       include: leadSummaryInclude,
     });
     await recordActivity(tx, actor, {
