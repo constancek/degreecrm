@@ -6,7 +6,8 @@ import { PAY_METHOD_LABEL } from "@/lib/invoice-labels";
 import { formatCents, lineTotalCents } from "@/lib/money";
 import { verifyDocPrint } from "@/lib/pdf";
 import { formatPhone } from "@/lib/phone";
-import { docCompany } from "@/lib/server/doc-company";
+import { docStyleOf, socialsOf } from "@/lib/company-look";
+import { docCompany, docLinks, docLook } from "@/lib/server/doc-company";
 import { SYSTEM } from "@/lib/services/actor";
 import { getInvoice } from "@/lib/services/invoices";
 
@@ -24,6 +25,9 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
   const inv = await getInvoice(SYSTEM("pdf"), id).catch(() => null);
   if (!inv || (inv.status === "draft" && !check.preview)) notFound();
   const company = docCompany(inv.company);
+  const style = docStyleOf(inv.company.docStyle);
+  const cols = style.invoice.columns;
+  const links = style.invoice.links ? docLinks({ website: inv.company.website, socials: socialsOf(inv.company.socials) }) : [];
   const c = inv.job.customer;
   const p = inv.job.property;
   const site = p ? [p.street, [p.city, p.state].filter(Boolean).join(", ") + (p.zip ? ` ${p.zip}` : "")].filter((x) => x.trim()).join("\n") : "";
@@ -31,7 +35,7 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
     inv.state === "paid" ? ({ text: "Paid", tone: "paid" } as const) : inv.state === "void" ? ({ text: "Void", tone: "void" } as const) : inv.state === "draft" ? ({ text: "Draft", tone: "draft" } as const) : inv.state === "overdue" ? ({ text: "Past due", tone: "overdue" } as const) : undefined;
 
   return (
-    <Doc accent={company.color}>
+    <Doc accent={company.color} look={docLook(style)}>
       <DocHead
         company={company}
         title="Invoice"
@@ -66,8 +70,8 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
         <thead>
           <tr>
             <th>Product / service</th>
-            <th className="num">Qty</th>
-            <th className="num">Price</th>
+            {cols.qty && <th className="num">Qty</th>}
+            {cols.price && <th className="num">Price</th>}
             <th className="num">Amount</th>
           </tr>
         </thead>
@@ -78,10 +82,10 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
               <tr key={i.id}>
                 <td>
                   <div className="item">{i.description}</div>
-                  <Md>{i.details}</Md>
+                  {cols.note && <Md>{i.details}</Md>}
                 </td>
-                <td className="num">{Number.isInteger(i.qty) ? i.qty : i.qty.toFixed(2)}</td>
-                <td className={`num${i.unitCents < 0 ? " credit" : ""}`}>{money(i.unitCents)}</td>
+                {cols.qty && <td className="num">{Number.isInteger(i.qty) ? i.qty : i.qty.toFixed(2)}</td>}
+                {cols.price && <td className={`num${i.unitCents < 0 ? " credit" : ""}`}>{money(i.unitCents)}</td>}
                 <td className={`num${total < 0 ? " credit" : ""}`}>{money(total)}</td>
               </tr>
             );
@@ -169,6 +173,16 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
 
       <div className="foot">
         Thank you for your business{company.phone ? `. Questions? Call ${company.phone}.` : "."}
+        {links.length > 0 && (
+          <div style={{ marginTop: 4 }}>
+            {links.map((l, n) => (
+              <span key={l.href}>
+                {n > 0 && " · "}
+                <a href={l.href}>{l.label}</a>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </Doc>
   );

@@ -5,6 +5,8 @@ export const SETTINGS_SECTIONS = [
   { key: "crew", label: "Crew paperwork", owner: true },
   { key: "invoices", label: "Invoices", owner: true },
   { key: "proposals", label: "Proposals (Bulldog)", owner: true },
+  { key: "proposal-page", label: "Proposal page (Bulldog)", owner: true },
+  { key: "pdf", label: "PDF options (Bulldog)", owner: true },
   { key: "costing", label: "Job costing", owner: true },
   { key: "discounts", label: "Discounts (Bulldog)", owner: true },
   { key: "pipeline", label: "Pipeline columns", owner: true },

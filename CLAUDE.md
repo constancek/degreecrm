@@ -209,6 +209,12 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Repeats: lib/repeat.ts (`REPEAT_RULES`, `repeatDates`, pure). Bulldog `JobEvent.seriesId` groups one "Repeat" (job-schedule.ts).
   Degree `RecurringWork` + `RecurringVisit` (services/recurring-work.ts): like plan visits without billing; the tick
   (`tickRecurringWork`, every 10 min) closes booked visits and keeps open-ended work listed 12 months ahead.
+- services/company-look.ts + lib/company-look.ts (Bulldog, owner): Settings -> PDF options (`Company.docStyle`: font, logo/footer
+  size, columns, signature line, links) and Settings -> Proposal page (`proposalPage`: section order, trust builders, About us,
+  social proof, starting switches for new proposals; `website` / `reviewUrl` / `socials`; hero + About pictures at /brand/image;
+  `CompanyDocument` rows, opened at /q/<token>/documents/<id> or /company-documents/<id>). The customer page gets them via
+  `proposalBrand`. Print pages: /print/quote (DripJobs layout, includes sent/accepted change orders) and /print/change-order.
+  Countersign: `Quote.countersign` + `countersignUserId`; `countersignQuote` after approval. Seed and test reset clear these.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

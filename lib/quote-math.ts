@@ -105,7 +105,7 @@ export type ClientQuote = {
   discountCents: number;
   discountBps: number;
   discountLabel: string;
-  flags: { showSchedule: boolean; showSchedulePct: boolean; quantityOnly: boolean; hideTotal: boolean; hideTopDeposit: boolean; hideBottomDeposit: boolean; allowReject: boolean; allowChanges: boolean };
+  flags: { showSchedule: boolean; showSchedulePct: boolean; quantityOnly: boolean; hideTotal: boolean; hideTopDeposit: boolean; hideBottomDeposit: boolean; allowReject: boolean; allowChanges: boolean; countersign: boolean };
   packages: { id: string; name: string; description: string; priceCents: number | null; taxManual: boolean; hideNotIncluded: boolean }[];
   items: (QuoteMathItem & { name: string; description: string; unit: string })[];
   sections: { id: string; title: string; body: string }[];
@@ -115,6 +115,9 @@ export type ClientQuote = {
   files: { id: string; name: string; contentType: string }[];
   accepted: { packageId: string | null; optionIds: string[]; signerName: string; method: string; at: string; hasImage: boolean } | null;
   rejected: { at: string; reason: string } | null;
+  /** The company's countersignature (when the proposal asks for one): who, and when they signed (null = not yet). */
+  countersign: { name: string; at: string | null } | null;
+  videoUrl: string;
 };
 
 // ---------- change orders ----------

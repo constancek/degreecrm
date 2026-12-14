@@ -434,3 +434,23 @@ export async function portalChangeOrders(companyId: string, customerId: string) 
   const rows = await db.changeOrder.findMany({ where: { companyId, job: { customerId }, status: { in: ["sent", "accepted"] } }, include, orderBy: { createdAt: "desc" } });
   return rows.map((c) => ({ number: c.number, title: c.title, status: c.status, totalCents: c.acceptedTotalCents ?? view(c).totals.totalCents, token: c.token, date: c.sentAt ?? c.createdAt }));
 }
+
+/** For the proposal PDF: the proposal's sent and accepted change orders, oldest first, with lines, totals and the signature picture. */
+export async function changeOrdersForPrint(quoteId: string) {
+  const rows = await db.changeOrder.findMany({ where: { quoteId, status: { in: ["sent", "accepted"] } }, include: { items: { orderBy: { sortOrder: "asc" } } }, orderBy: { createdAt: "asc" } });
+  return Promise.all(
+    rows.map(async (c) => ({
+      id: c.id,
+      number: c.number,
+      title: c.title,
+      status: c.status,
+      acceptedAt: c.acceptedAt,
+      signatureMethod: c.signatureMethod,
+      signerName: c.signerName,
+      taxRateBps: c.taxRateBps,
+      items: c.items,
+      totals: changeOrderTotals(c.items, c.taxRateBps),
+      signature: c.signatureImagePath ? await getBlobStore().get(c.signatureImagePath) : null,
+    })),
+  );
+}

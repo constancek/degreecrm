@@ -21,6 +21,8 @@ import { TeamSettings } from "./team-settings";
 import { CrewSettings } from "./crew-settings";
 import { InvoiceSettings } from "./invoice-settings";
 import { ProposalSettings } from "./proposal-settings";
+import { DocStyleSettings, ProposalPageSettings } from "./look-settings";
+import { companyLook, listCompanyDocuments } from "@/lib/services/company-look";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -128,6 +130,47 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         {companies.map((c) => (
           <ProposalSettings key={c.id} companyId={c.id} name={c.name} terms={c.quoteTerms} taxBps={c.quoteTaxBps} depositBps={c.quoteDepositBps} expiresDays={c.quoteExpiresDays} />
         ))}
+      </div>
+    );
+  }
+
+  if (section === "pdf") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const looks = await Promise.all(companies.map((c) => companyLook(c.id)));
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-gray-600">How Bulldog&apos;s proposal, change order and invoice PDFs look. The logo and address are under Invoices.</p>
+        {companies.map((c, i) => (
+          <DocStyleSettings key={c.id} companyId={c.id} name={c.name} style={looks[i]!.docStyle} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "proposal-page") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const looks = await Promise.all(companies.map((c) => companyLook(c.id)));
+    const docs = await Promise.all(companies.map((c) => listCompanyDocuments(c.id)));
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-gray-600">What customers see when they open a Bulldog proposal link.</p>
+        {companies.map((c, i) => {
+          const l = looks[i]!;
+          return (
+            <ProposalPageSettings
+              key={c.id}
+              companyId={c.id}
+              name={c.name}
+              website={l.website}
+              reviewUrl={l.reviewUrl}
+              socials={l.socials}
+              page={l.page}
+              hero={l.hero}
+              aboutPhoto={l.aboutPhoto}
+              documents={docs[i]!.map((d) => ({ id: d.id, category: d.category, name: d.name, contentType: d.contentType }))}
+            />
+          );
+        })}
       </div>
     );
   }

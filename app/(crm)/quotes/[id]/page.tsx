@@ -13,7 +13,7 @@ import { formatPhone } from "@/lib/phone";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, formatPct, itemCents, optionalItems } from "@/lib/quote-math";
 import { getQuoClientFrom } from "@/lib/integrations/quo";
 import { NotFoundError } from "@/lib/services/actor";
-import { getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
+import { countersigners, getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
 import { changeOrdersForQuote } from "@/lib/services/change-orders";
 import { discountValue, listDiscounts } from "@/lib/services/discounts";
 import { CHANGE_ORDER_STATUS_LABEL, CHANGE_ORDER_STATUS_TONE } from "@/lib/quote-math";
@@ -44,12 +44,13 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const [catalog, sectionTemplates, log, changeOrders, savedDiscounts] = await Promise.all([
+  const [catalog, sectionTemplates, log, changeOrders, savedDiscounts, people] = await Promise.all([
     listCatalog(user, q.companyId),
     tab === "sections" ? listSectionTemplates(user, q.companyId) : [],
     tab === "activity" ? quoteActivity(user, id) : [],
     q.status === "accepted" ? changeOrdersForQuote(user, id) : [],
     listDiscounts(user, q.companyId),
+    tab === "settings" ? countersigners(user, q.companyId) : [],
   ]);
   const declined = q.status === "accepted" ? q.items.filter((i) => i.optional && !i.textOnly && !q.acceptedOptionIds.includes(i.id) && (i.packageId === null || i.packageId === q.acceptedPackageId)) : [];
   const acceptedCos = changeOrders.filter((x) => x.status === "accepted").reduce((sum, x) => sum + (x.acceptedTotalCents ?? 0), 0);
@@ -152,6 +153,24 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
             Approved by {q.signerName} on {formatDateTime(q.acceptedAt!)} for {usd(q.acceptedTotalCents ?? q.totals.totalCents)}
             {q.signatureMethod === "staff" ? ` (${q.typedSignature})` : q.signatureMethod === "dripjobs" ? " (signed in DripJobs)" : " with an electronic signature"}. {q.signatureMethod !== "staff" && q.signerIp ? `IP ${q.signerIp}.` : ""}
           </p>
+        )}
+        {q.status === "accepted" && q.countersign && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-gray-50 p-3 text-sm">
+            {q.countersignedAt ? (
+              <span>
+                Countersigned by {q.countersignName} on {formatDateTime(q.countersignedAt)}.
+              </span>
+            ) : (
+              <>
+                <span>Waiting for {q.countersignUserId ? q.countersignName : "the office"} to countersign.</span>
+                {(!q.countersignUserId || q.countersignUserId === user.id) && (
+                  <ActionButton className="btn-primary" ask="Countersign this proposal with your name and today's date?" action={A.countersignQuoteAction.bind(null, id)}>
+                    Countersign
+                  </ActionButton>
+                )}
+              </>
+            )}
+          </div>
         )}
         {q.status === "rejected" && (
           <p role="status" className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-900">
@@ -409,11 +428,14 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
           <SettingsForm
             action={A.quoteSettingsAction.bind(null, id)}
             disabled={ro}
+            people={people}
             initial={{
+              countersignUserId: q.countersignUserId,
+              videoUrl: q.videoUrl,
               depositBps: q.depositBps,
               taxRateBps: q.taxRateBps,
               milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps })),
-              flags: { showSchedule: q.showSchedule, showSchedulePct: q.showSchedulePct, quantityOnly: q.quantityOnly, hideTotal: q.hideTotal, hideTopDeposit: q.hideTopDeposit, hideBottomDeposit: q.hideBottomDeposit, allowReject: q.allowReject, allowChanges: q.allowChanges },
+              flags: { showSchedule: q.showSchedule, showSchedulePct: q.showSchedulePct, quantityOnly: q.quantityOnly, hideTotal: q.hideTotal, hideTopDeposit: q.hideTopDeposit, hideBottomDeposit: q.hideBottomDeposit, allowReject: q.allowReject, allowChanges: q.allowChanges, countersign: q.countersign },
             }}
           />
         )}

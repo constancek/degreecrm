@@ -148,7 +148,7 @@ export function ItemDialog({ button, className = "btn-secondary", title, action,
 }
 
 /** Payments (deposit, tax, schedule) and what the customer sees. */
-export function SettingsForm({ action, initial, disabled }: { action: FormAction; initial: { depositBps: number; taxRateBps: number; milestones: { label: string; percentBps: number }[]; flags: Record<string, boolean> }; disabled: boolean }) {
+export function SettingsForm({ action, initial, disabled, people = [] }: { action: FormAction; initial: { depositBps: number; taxRateBps: number; milestones: { label: string; percentBps: number }[]; flags: Record<string, boolean>; countersignUserId?: string | null; videoUrl?: string }; disabled: boolean; people?: { id: string; name: string }[] }) {
   const { state, pending, onSubmit } = useKeepForm<{ error?: string; ok?: string }>(action);
   const [rows, setRows] = useState(initial.milestones.map((m, i) => ({ key: i, label: m.label, pct: toPct(m.percentBps) })));
   const toggle = (name: string, title: string, help: string) => (
@@ -216,6 +216,28 @@ export function SettingsForm({ action, initial, disabled }: { action: FormAction
             {toggle("allowReject", "Allow the customer to decline", "They give a reason; the deal moves to Proposal Rejected.")}
             {toggle("allowChanges", "Allow change requests", "Their request shows in the activity log.")}
           </div>
+        </section>
+        <section className="rounded-lg border border-gray-200 p-4">
+          <h3 className="font-semibold">Countersign</h3>
+          <div className="mt-2">{toggle("countersign", "Countersign approved proposal", "After the customer signs, someone from the office signs too. Their name and date print on the PDF.")}</div>
+          <label className="mt-2 block max-w-sm">
+            <span className="label">Who countersigns</span>
+            <select name="countersignUserId" className="input" defaultValue={initial.countersignUserId ?? ""}>
+              <option value="">Anyone in the office</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+        <section className="rounded-lg border border-gray-200 p-4">
+          <h3 className="font-semibold">Video</h3>
+          <label className="mt-2 block">
+            <span className="label">Video link (YouTube, Vimeo or Loom): plays on the customer&apos;s proposal page</span>
+            <input name="videoUrl" className="input" defaultValue={initial.videoUrl ?? ""} placeholder="https://" maxLength={500} />
+          </label>
         </section>
       </fieldset>
       <ErrorText text={state?.error} />

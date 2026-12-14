@@ -10,6 +10,7 @@ import { randomToken } from "@/lib/crypto";
 import { clientUrl } from "@/lib/env";
 import { getBlobStore } from "@/lib/integrations/blob";
 import { getQuoClientFrom } from "@/lib/integrations/quo";
+import { proposalPageOf, videoEmbedUrl } from "@/lib/company-look";
 import { formatCents } from "@/lib/money";
 import { normalizeEmail } from "@/lib/phone";
 import { formatPct, itemCents, quoteTotals, type ClientQuote } from "@/lib/quote-math";
@@ -69,7 +70,7 @@ export function clientQuote(q: QuoteView, opts: { preview?: boolean } = {}): Cli
     discountCents: q.discountCents,
     discountBps: q.discountBps,
     discountLabel: q.discountLabel,
-    flags: { showSchedule: q.showSchedule, showSchedulePct: q.showSchedulePct, quantityOnly: q.quantityOnly, hideTotal: q.hideTotal, hideTopDeposit: q.hideTopDeposit, hideBottomDeposit: q.hideBottomDeposit, allowReject: q.allowReject, allowChanges: q.allowChanges },
+    flags: { showSchedule: q.showSchedule, showSchedulePct: q.showSchedulePct, quantityOnly: q.quantityOnly, hideTotal: q.hideTotal, hideTopDeposit: q.hideTopDeposit, hideBottomDeposit: q.hideBottomDeposit, allowReject: q.allowReject, allowChanges: q.allowChanges, countersign: q.countersign },
     packages: q.packages.map((x) => ({ id: x.id, name: x.name, description: x.description, priceCents: x.priceCents, taxManual: x.taxManual, hideNotIncluded: x.hideNotIncluded })),
     items: q.items.map((i) => ({ id: i.id, packageId: i.packageId, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly })),
     sections: q.sections.map((x) => ({ id: x.id, title: x.title, body: x.body })),
@@ -80,7 +81,24 @@ export function clientQuote(q: QuoteView, opts: { preview?: boolean } = {}): Cli
     files: q.files.filter((f) => f.shared).map((f) => ({ id: f.id, name: f.name, contentType: f.contentType })),
     accepted: q.status === "accepted" && q.acceptedAt ? { packageId: q.acceptedPackageId, optionIds: q.acceptedOptionIds, signerName: q.signerName ?? "", method: q.signatureMethod ?? "", at: q.acceptedAt.toISOString(), hasImage: Boolean(q.signatureImagePath) } : null,
     rejected: q.status === "rejected" && q.rejectedAt ? { at: q.rejectedAt.toISOString(), reason: q.rejectReason } : null,
+    countersign: q.countersign ? { name: q.countersignName, at: q.countersignedAt?.toISOString() ?? null } : null,
+    videoUrl: q.videoUrl,
   };
+}
+
+/** The company's countersignature on an approved proposal: the chosen person, or anyone in the office when none is chosen. */
+export async function countersignQuote(actor: Actor, id: string) {
+  const q = await load(actor, id);
+  if (actor.kind !== "user") throw new ForbiddenError("Only a person can countersign");
+  if (!q.countersign) throw new ValidationError("This proposal doesn't ask for a countersignature");
+  if (q.status !== "accepted") throw new ValidationError("The customer hasn't approved this proposal yet");
+  if (q.countersignedAt) throw new ValidationError("This proposal is already countersigned");
+  if (q.countersignUserId && q.countersignUserId !== actor.id) throw new ForbiddenError(`${q.countersignName} countersigns this proposal`);
+  await db.$transaction(async (tx) => {
+    const done = await tx.quote.updateMany({ where: { id, countersignedAt: null }, data: { countersignedAt: new Date(), countersignName: actor.name } });
+    if (!done.count) throw new ValidationError("This proposal is already countersigned");
+    await recordActivity(tx, actor, { type: "quote_countersigned", jobId: q.jobId, quoteId: id, body: `Proposal ${q.number} countersigned by ${actor.name}` });
+  });
 }
 
 async function load(actor: Actor, id: string) {
@@ -131,7 +149,7 @@ const templateData = z.object({
   milestones: z.array(z.object({ label: z.string(), percentBps: z.number().int() })).default([]),
 });
 type TemplateData = z.infer<typeof templateData>;
-const SETTING_KEYS = ["showSchedule", "showSchedulePct", "quantityOnly", "hideTotal", "hideTopDeposit", "hideBottomDeposit", "allowReject", "allowChanges"] as const;
+const SETTING_KEYS = ["showSchedule", "showSchedulePct", "quantityOnly", "hideTotal", "hideTopDeposit", "hideBottomDeposit", "allowReject", "allowChanges", "countersign"] as const;
 export type QuoteSettingKey = (typeof SETTING_KEYS)[number];
 
 function snapshot(q: QuoteView): TemplateData {
@@ -223,6 +241,8 @@ export async function createQuote(actor: Actor, companyId: string, raw: NewQuote
         depositBps: company.quoteDepositBps,
         expiresOn: company.quoteExpiresDays > 0 ? plusDays(today(), company.quoteExpiresDays) : null,
         createdByName: nameOf(actor),
+        // The switches new proposals start with (Settings -> Proposal page); a template's own settings win below.
+        ...Object.fromEntries(SETTING_KEYS.map((k) => [k, proposalPageOf(company.proposalPage).defaults[k]])),
       },
     });
     if (template) await fill(tx, quote.id, templateData.parse(template.data));
@@ -422,15 +442,31 @@ const settingsInput = z.object({
   depositBps: bps("The deposit"),
   taxRateBps: bps("The tax rate"),
   milestones: z.array(z.object({ label: z.string().trim().min(1, "Name each payment").max(80), percentBps: bps("A payment").min(1, "Each payment needs a percent") })).max(10, "Up to 10 payments"),
-  flags: z.object(Object.fromEntries(SETTING_KEYS.map((k) => [k, z.boolean()])) as Record<QuoteSettingKey, z.ZodBoolean>),
+  flags: z.object(Object.fromEntries(SETTING_KEYS.map((k) => [k, z.boolean().optional()])) as Record<QuoteSettingKey, z.ZodOptional<z.ZodBoolean>>),
+  /** Who countersigns (a person who works in this company); null = whoever from the office signs. */
+  countersignUserId: z.string().max(100).nullable().optional(),
+  videoUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => !v || videoEmbedUrl(v) || /^https:\/\/\S+$/.test(v), "Paste the video's https:// link")
+    .optional(),
 });
 export type QuoteSettingsInput = z.input<typeof settingsInput>;
 
 export async function saveQuoteSettings(actor: Actor, quoteId: string, raw: QuoteSettingsInput) {
   const input = settingsInput.parse(raw);
   if (input.depositBps + input.milestones.reduce((s, m) => s + m.percentBps, 0) > 10_000) throw new ValidationError("The deposit and payments add up to more than 100%");
-  await edit(actor, quoteId, "Payment and display settings changed", async (tx) => {
-    await tx.quote.update({ where: { id: quoteId }, data: { depositBps: input.depositBps, taxRateBps: input.taxRateBps, ...input.flags } });
+  await edit(actor, quoteId, "Payment and display settings changed", async (tx, q) => {
+    let countersign: { countersignUserId?: string | null; countersignName?: string } = {};
+    if (input.countersignUserId !== undefined) {
+      if (input.countersignUserId) {
+        const u = await tx.user.findUnique({ where: { id: input.countersignUserId } });
+        if (!u || !u.active || !canWorkIn({ kind: "user", id: u.id, role: u.role, name: u.name, email: u.email, companyIds: u.companyIds }, q.companyId)) throw new ValidationError("Pick someone who works in this company");
+        countersign = { countersignUserId: u.id, countersignName: u.name };
+      } else countersign = { countersignUserId: null, countersignName: "" };
+    }
+    await tx.quote.update({ where: { id: quoteId }, data: { depositBps: input.depositBps, taxRateBps: input.taxRateBps, ...input.flags, ...countersign, ...(input.videoUrl !== undefined ? { videoUrl: input.videoUrl } : {}) } });
     await tx.quoteMilestone.deleteMany({ where: { quoteId } });
     await tx.quoteMilestone.createMany({ data: input.milestones.map((m, sortOrder) => ({ ...m, quoteId, sortOrder })) });
   });
@@ -921,4 +957,11 @@ export async function saveProposalSettings(actor: Actor, companyId: string, raw:
 export async function portalQuotes(companyId: string, customerId: string) {
   const rows = await db.quote.findMany({ where: { companyId, job: { customerId }, status: { in: ["sent", "accepted", "rejected"] } }, include, orderBy: { createdAt: "desc" } });
   return rows.map(view).map((q) => ({ number: q.number, title: q.displayName || q.job.title, status: q.status, expired: q.expired, totalCents: q.acceptedTotalCents ?? q.totals.totalCents, token: q.token, date: q.sentAt ?? q.createdAt }));
+}
+
+/** People who can countersign this company's proposals: active owners and office staff who work in it. */
+export async function countersigners(actor: Actor, companyId: string) {
+  if (!canWorkIn(actor, companyId)) throw new NotFoundError("Company not found");
+  const users = await db.user.findMany({ where: { active: true, role: { in: ["owner", "office"] } }, select: { id: true, name: true, email: true, role: true, companyIds: true }, orderBy: { name: "asc" } });
+  return users.filter((u) => canWorkIn({ kind: "user", ...u }, companyId)).map((u) => ({ id: u.id, name: u.name || u.email }));
 }

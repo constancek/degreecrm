@@ -97,7 +97,7 @@ export async function getProposalPdf(proposalId: string, optionId: string, opts:
 
 // ---------- Bulldog documents (invoices, proposals) ----------
 
-export type PrintDoc = "invoice" | "quote";
+export type PrintDoc = "invoice" | "quote" | "change-order";
 
 function signDoc(kind: PrintDoc, id: string, preview: boolean, exp: number) {
   return createHmac("sha256", secret()).update(`print-doc:${kind}:${id}:${preview ? 1 : 0}:${exp}`).digest("base64url");

@@ -31,7 +31,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | A10 | Payment schedule | Named payments in $ or %; show schedule / show % toggles | % milestones; toggles | partial |
 | A11 | Tax rate per proposal | Editable | Editable | have |
 | A12 | Display toggles | Qty only, hide bottom total, hide top deposit, hide bottom deposit, allow reject, allow change requests | Same | have |
-| A13 | Countersign | Toggle + signatory; company default signatory | Built in code (not on screen, not released) | partial |
+| A13 | Countersign | Toggle + signatory; company default signatory | Countersign switch + who signs (builder Settings tab), Countersign button after approval, printed on the PDF; company default in Settings -> Proposal page | have (2026-12-14) |
 | A14 | Deposit payment options | Accept card, waive card fee, accept ACH, waive ACH fee, allow alternative payment | Nothing charged; pay instructions text | missing **[account: Stripe]** |
 | A15 | Financing widget | Acorn "From $X/month" on proposal; Financing list with application status | Degree only | missing **[account: Acorn]** |
 | A16 | Expiration date | Per proposal | Per proposal + default days | have |
@@ -41,7 +41,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | A20 | Language | Per proposal + company default (Google Translate) | None | missing **[decision: translation cost]** |
 | A21 | Notes | Crew note, client note, company note | Same three | have |
 | A22 | Attachments | Attachments tab | Files, share with customer | have |
-| A23 | Video | Video tab | Built in code (not on screen) | partial |
+| A23 | Video | Video tab | Video link (YouTube / Vimeo / Loom) in the builder; plays on the customer page; link on the PDF | have (2026-12-14) |
 | A24 | Custom sections | Custom Sections tab + section templates | Same | have |
 | A25 | Booking form tab | Link a booking form to the proposal | None | missing |
 | A26 | Activity log | Load activity log | Activity on the proposal | have |
@@ -54,19 +54,19 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 
 | # | Feature | DripJobs | We have | Status |
 |---|---|---|---|---|
-| B1 | Proposal page layout | Hero image, header facts, prepared for / location / company, trust builders, package cards with "View details", optional add-ons, Your Investment, terms | Page with packages, add-ons, totals, terms | partial |
-| B2 | Section order | Owner drags sections (trust, notes, about, details, packages, line items, areas, media, custom, video) | Fixed order | missing (settings saved in code, not used) |
-| B3 | Trust builders | 3 icons + title + text | None | missing |
-| B4 | About us | Heading, body, photo | None | missing |
-| B5 | Social proof banner | Projects completed, years, Google rating | None | missing |
-| B6 | Company documents | Insurance, warranty, workers' comp, license, W-9, misc, custom categories | Built in code (no screens) | partial |
+| B1 | Proposal page layout | Hero image, header facts, prepared for / location / company, trust builders, package cards with "View details", optional add-ons, Your Investment, terms | Banner picture, logo, header facts, prepared for / location / company, trust builders, about us, packages, add-ons, Your Investment, terms, website/social/review links | have (2026-12-14); "View details" popup and Approve & Pay still to come |
+| B2 | Section order | Owner drags sections (trust, notes, about, details, packages, line items, areas, media, custom, video) | Settings -> Proposal page: owner orders trust, note, about, packages, line items, photos, custom sections, video, documents | have (2026-12-14) |
+| B3 | Trust builders | 3 icons + title + text | Settings -> Proposal page: 3 icons + title + text | have (2026-12-14) |
+| B4 | About us | Heading, body, photo | Heading, text, photo | have (2026-12-14) |
+| B5 | Social proof banner | Projects completed, years, Google rating | Projects completed, years, rating | have (2026-12-14) |
+| B6 | Company documents | Insurance, warranty, workers' comp, license, W-9, misc, custom categories | Settings -> Proposal page -> Company documents (insurance, warranty, workers' comp, license, W-9, other); customers open them from every proposal | have (2026-12-14) |
 | B7 | Pick package + options | Yes | Yes | have |
 | B8 | Approve & sign | Drawn signature, "OK - I Agree" | Drawn or typed | have |
 | B9 | Approve & Pay | Pays deposit by card/ACH right after signing | Shows pay instructions | missing **[account: Stripe]** |
 | B10 | Reject with reason | Yes | Yes | have |
 | B11 | Request changes | Message to the office | Yes | have |
 | B12 | Change orders on the proposal page | Pending + accepted change orders, approve change order, "Create additional change request" | Linked change orders shown; approve on its own page | partial |
-| B13 | Signed PDFs | Download signed proposal / signed change order PDF | Proposal PDF; no change order PDF | partial |
+| B13 | Signed PDFs | Download signed proposal / signed change order PDF | Proposal PDF and change order PDF, both with signatures | have (2026-12-14) |
 | B14 | Financing "Check my rate" | Acorn | None | missing **[account: Acorn]** |
 | B15 | Language picker | Customer picks language | None | missing **[decision]** |
 | B16 | Portal menu | My proposals, My invoices, Request appointment, Email settings (unsubscribe), website, reviews, social links, call button | Portal lists proposals / change orders / invoices | partial |
@@ -76,14 +76,13 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 
 | # | Feature | DripJobs | We have | Status |
 |---|---|---|---|---|
-| C1 | Layout | Title, customer left, logo centre, facts right (number, date, amount, job address), company block | Different header | partial (rebuild started) |
-| C2 | Packages block | Bar heading, bordered card, "(Selected)", item table, package subtotal/tax/total | Package name + description only | partial |
-| C3 | Line items table | Product/Service, Quantity, Price, Subtotal, Tax, Total | Scope, Qty, Amount | partial |
-| C4 | Change orders in the proposal PDF | Each: number, status line, lines, totals, signature + date | Not included | missing |
-| C5 | Proposal summary | Package, line item total, accepted change orders total, proposal total, deposit required | Investment totals | partial |
-| C6 | Signature block | "Sign and date to accept" with signature + date (line when unsigned) | Approval box when approved | partial |
-| C7 | PDF options | Colour, font, logo size, footer size; proposal columns (note/qty/price/subtotal/tax), signature line, social links; invoice columns, open invoices, online pay URL; work order fields | None | missing (built in code, no screen) |
-
+| C1 | Layout | Title, customer left, logo centre, facts right (number, date, amount, job address), company block | Same layout: grey title, customer + company left, logo centre, facts right | have (2026-12-14) |
+| C2 | Packages block | Bar heading, bordered card, "(Selected)", item table, package subtotal/tax/total | Packages bar, bordered card, (SELECTED), item table, subtotal / tax / package total | have (2026-12-14) |
+| C3 | Line items table | Product/Service, Quantity, Price, Subtotal, Tax, Total | Product/Service, Quantity, Price, Subtotal, Tax, Total (columns per PDF options); options as "Option - name" with --- | have (2026-12-14) |
+| C4 | Change orders in the proposal PDF | Each: number, status line, lines, totals, signature + date | Each sent/accepted change order: title, pending/accepted tag, lines, totals, sign and date | have (2026-12-14) |
+| C5 | Proposal summary | Package, line item total, accepted change orders total, proposal total, deposit required | Package, line item total, discount, tax, accepted change orders total, Proposal Total pill, deposit required | have (2026-12-14) |
+| C6 | Signature block | "Sign and date to accept" with signature + date (line when unsigned) | Sign and date to accept (lines when unsigned), countersign block | have (2026-12-14) |
+| C7 | PDF options | Colour, font, logo size, footer size; proposal columns (note/qty/price/subtotal/tax), signature line, social links; invoice columns, open invoices, online pay URL; work order fields | Settings -> PDF options: font, logo size, footer size; proposal columns, signature line, links; invoice columns, links. Colour = company colour | partial (2026-12-14): invoice "pay online link" and "open invoices" switches are saved but wait for phases 3-4; work order fields not yet |
 ## D. Change orders
 
 | # | Feature | DripJobs | We have | Status |
@@ -92,8 +91,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | D2 | Builder + customer approve | Yes | Yes | have |
 | D3 | Customer can start a change request | "Create additional change request" from the portal | Request changes on proposal only | partial |
 | D4 | Send by email/text | Templates "Change Order Email/SMS", "Accepted" emails | Text link only | partial |
-| D5 | Change order PDF | Signed PDF | None | missing |
-
+| D5 | Change order PDF | Signed PDF | Change order PDF (customer link and office), signed | have (2026-12-14) |
 ## E. Invoices & payments
 
 | # | Feature | DripJobs | We have | Status |
@@ -203,7 +201,9 @@ Rates (paid, not enabled), Google-Translate language picker (needs a paid transl
 
 ## Phases (proposed order: what you use most first)
 
-1. **Proposals and change orders, 1:1** (A, B, C, D). Proposal and change order PDFs, the full customer page (hero, trust
+1. **Proposals and change orders, 1:1** (A, B, C, D). Part 1 released 2026-12-14 (PDFs, customer page, PDF options,
+   proposal page settings, documents, countersign, video); compared side by side with DripJobs (screenshots kept in a
+   private folder outside the repo because the DripJobs ones show real customers). Part 2 = the builder gaps below. Proposal and change order PDFs, the full customer page (hero, trust
    builders, about us, social proof, section order, documents, video, countersign), builder gaps (per-line tax column,
    item types and measurements, Add Multiple, save as product, duplicate line, $ deposit, $ schedule payments,
    address per proposal, secret work order), PDF options screen.

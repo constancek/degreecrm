@@ -33,6 +33,13 @@ export function ChangeOrderDocument({ c, base, accept }: { c: ClientChangeOrder;
         </div>
       )}
       {c.status === "cancelled" && <p className="mb-4 rounded-md bg-gray-100 p-3 text-gray-800">This change order was cancelled. Nothing changes on your project.</p>}
+      {c.status !== "cancelled" && (
+        <div className="mb-4 flex justify-end">
+          <a href={`${base}/pdf`} className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Download Change Order PDF
+          </a>
+        </div>
+      )}
 
       <article className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <header className="p-5 text-white sm:p-6" style={{ backgroundColor: c.company.color }}>

@@ -53,6 +53,18 @@ model Company {
   /// Logo on invoices and proposals (private blob, served by /brand/logo?company=<id>). Degree's customer pages use its profile logo.
   logoPath           String?
   logoVersion        Int               @default(0)
+  /// Website, review link and social profiles (printed on PDFs, shown on proposals). socials = { facebook, instagram, linkedin, x }.
+  website            String            @default("")
+  reviewUrl          String            @default("")
+  socials            Json              @default("{}")
+  /// PDF options (lib/company-look.ts docStyleOf): font, logo size, footer size, columns, signature line, links.
+  docStyle           Json              @default("{}")
+  /// Customer proposal page (lib/company-look.ts proposalPageOf): section order, About Us, trust builders, social proof,
+  /// display defaults for new proposals. Hero image + About photo are private blobs.
+  proposalPage       Json              @default("{}")
+  heroPath           String?
+  aboutPhotoPath     String?
+  brandVersion       Int               @default(0)
   /// Days until a new invoice is due.
   invoiceDueDays     Int               @default(7)
   /// Bulldog proposals: terms printed on every proposal (markdown), default sales tax and deposit, days until a proposal expires (0 = never).
@@ -84,6 +96,7 @@ model Company {
   catalogItems     CatalogItem[]
   sectionTemplates QuoteSectionTemplate[]
   purchaseOrders   PurchaseOrder[]
+  documents        CompanyDocument[]
   agreements       WorkerAgreement[]
   workEntries      WorkEntry[]
   crewPayments     CrewPayment[]
@@ -1815,6 +1828,13 @@ model Quote {
   /// sha256 of what was agreed.
   contentHash        String?
   rejectedAt         DateTime?
+  /// Countersign: a person from the company signs the approved proposal too (`countersignName` = who; set when chosen).
+  countersign        Boolean     @default(false)
+  countersignUserId  String?
+  countersignName    String      @default("")
+  countersignedAt    DateTime?
+  /// A YouTube / Vimeo / Loom link shown on the customer's page (and as a link on the PDF).
+  videoUrl           String      @default("")
   rejectReason       String      @default("")
   createdByName      String      @default("")
   createdAt          DateTime    @default(now())
@@ -2384,4 +2404,21 @@ model Photo {
   @@index([leadId])
   @@index([dealId])
   @@index([jobId])
+}
+
+/// Files the company shares with customers on proposals and the customer portal (insurance, warranty, W-9...).
+model CompanyDocument {
+  id          String   @id @default(cuid())
+  companyId   String
+  /// insurance | warranty | workers_comp | license | w9 | misc, or the owner's own category name.
+  category    String
+  name        String
+  blobPath    String
+  contentType String
+  size        Int
+  createdAt   DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, category])
 }

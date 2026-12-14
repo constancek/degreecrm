@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, switchCompany } from "./helpers";
+import { ORIGIN, login, switchCompany } from "./helpers";
 
 const shots = process.env.SHOTS;
 
@@ -74,6 +74,9 @@ test("Bulldog change order: from an approved proposal, add a declined option and
   await sign.getByRole("button", { name: "Approve and sign" }).click();
   await expect(c.getByRole("status").filter({ hasText: /Approved and signed by Jordan/ })).toBeVisible();
   await expect(c.getByRole("dialog")).toBeHidden();
+  await expect(c.getByRole("link", { name: "Download Change Order PDF" })).toBeVisible();
+  const coPdf = await page.request.get(`${ORIGIN}${new URL(link).pathname}/pdf`, { headers: { host: "go.localhost:3100" } });
+  expect((await coPdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
   // From there, the approved proposal lists its change orders and the new project total.
   await c.getByRole("link", { name: "See your approved proposal and all its change orders" }).click();
   const coList = c.getByRole("region", { name: "Change orders" });

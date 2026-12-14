@@ -5,6 +5,8 @@ import { CHANGE_ORDER_STATUS_LABEL } from "@/lib/quote-math";
 import { formatCents } from "@/lib/money";
 import { customerChangeOrders } from "@/lib/services/change-orders";
 import { clientQuote, markQuoteViewed, quoteByToken } from "@/lib/services/quotes";
+import { proposalBrand } from "@/lib/company-look";
+import { companyLook, listCompanyDocuments } from "@/lib/services/company-look";
 import { CustomerQuote } from "./quote-client";
 
 // Bulldog customers: Bulldog's tab icon and name, not Degree's.
@@ -26,10 +28,13 @@ export default async function CustomerQuotePage({ params }: PageProps<"/q/[token
   const changes = q.status === "accepted" ? await customerChangeOrders(q.id) : [];
   const accepted = changes.filter((c) => c.status === "accepted");
   const base = q.acceptedTotalCents ?? 0;
+  const [look, docs] = await Promise.all([companyLook(q.companyId), listCompanyDocuments(q.companyId)]);
+  const logo = q.company.logoPath ? `/brand/logo?company=${q.companyId}&v=${q.company.logoVersion}` : null;
+  const brand = proposalBrand(look, logo, docs, (id) => `/q/${token}/documents/${id}`);
   return (
     <div className="min-h-screen bg-gray-100">
       <main className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:py-8">
-        <CustomerQuote q={clientQuote(q)} token={token} />
+        <CustomerQuote q={clientQuote(q)} token={token} brand={brand} />
         {changes.length > 0 && (
           <section aria-labelledby="co-heading" className="rounded-xl bg-white p-5 shadow-sm">
             <h2 id="co-heading" className="text-lg font-semibold">

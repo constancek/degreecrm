@@ -75,6 +75,9 @@ export default async function ChangeOrderPage({ params }: PageProps<"/change-ord
           <Link href={`/change-orders/${id}/preview`} className="btn-secondary">
             Customer view
           </Link>
+          <a href={`/change-orders/${id}/pdf`} className="btn-secondary">
+            PDF
+          </a>
           {!ro && (
             <FormDialog button="Edit details" title="Change order details" wide action={A.changeOrderMetaAction.bind(null, id)}>
               <label className="block">

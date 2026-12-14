@@ -4,13 +4,13 @@
 import ReactMarkdown from "react-markdown";
 
 export const DOC_CSS = `
-.doc { --accent: #c62a2a; color: #1f2328; font-family: var(--font-onest), Helvetica, Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; background: #fff; }
-.doc h1, .doc h2, .doc h3 { font-family: var(--font-montserrat), var(--font-onest), Helvetica, Arial, sans-serif; margin: 0; color: #111418; }
+.doc { --accent: #c62a2a; --logo: 88px; --foot: 9pt; color: #1f2328; font-family: var(--doc-font, var(--font-onest)), Helvetica, Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; background: #fff; }
+.doc h1, .doc h2, .doc h3 { font-family: var(--doc-font, var(--font-montserrat)), Helvetica, Arial, sans-serif; margin: 0; color: #111418; }
 .doc .muted { color: #5b636e; }
 .doc .small { font-size: 9pt; }
 .doc .head { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; padding-bottom: 14px; border-bottom: 3px solid var(--accent); }
 .doc .brand { display: flex; gap: 14px; align-items: flex-start; }
-.doc .brand img { max-height: 84px; max-width: 150px; object-fit: contain; }
+.doc .brand img { max-height: var(--logo); max-width: calc(var(--logo) * 1.8); object-fit: contain; }
 .doc .brand .name { font-weight: 700; font-size: 13pt; color: #111418; }
 .doc .title { text-align: right; }
 .doc .title h1 { font-size: 22pt; letter-spacing: -0.01em; color: var(--accent); }
@@ -51,7 +51,43 @@ export const DOC_CSS = `
 .doc .note { background: #f6f7f9; border-left: 3px solid var(--accent); padding: 10px 12px; }
 .doc .stamp { display: inline-block; border: 2px solid currentColor; padding: 2px 10px; font-weight: 700; font-size: 11pt; margin-top: 6px; }
 .doc .stamp.paid { color: #0f7a3d; } .doc .stamp.void, .doc .stamp.draft { color: #8a929c; } .doc .stamp.overdue { color: #b42318; }
-.doc .foot { margin-top: 28px; padding-top: 10px; border-top: 1px solid #dfe3e8; text-align: center; color: #5b636e; font-size: 9pt; }
+.doc .foot { margin-top: 28px; padding-top: 10px; border-top: 1px solid #dfe3e8; text-align: center; color: #5b636e; font-size: var(--foot); }
+.doc .foot a { color: inherit; }
+.doc .doc-title { text-align: center; font-size: 22pt; font-weight: 400; color: #c4c8cd; margin-bottom: 10px; }
+.doc .head3 { display: grid; grid-template-columns: 1fr auto 1fr; gap: 20px; align-items: start; }
+.doc .head3 .logo { text-align: center; }
+.doc .head3 .logo img { max-height: var(--logo); max-width: calc(var(--logo) * 2); object-fit: contain; }
+.doc .head3 .facts { justify-self: end; }
+.doc .head3 .facts td { padding: 1px 0 1px 14px; vertical-align: top; }
+.doc .head3 .facts td:first-child { color: #5b636e; padding-left: 0; white-space: nowrap; }
+.doc .head3 .facts td:last-child { text-align: right; }
+.doc .from { margin-top: 10px; font-size: 9pt; }
+.doc .bar { background: var(--accent); color: #fff; font-weight: 600; font-size: 11pt; padding: 6px 10px; margin: 22px 0 10px; break-after: avoid; }
+.doc .pkg { border: 1.5px solid var(--accent); border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; break-inside: avoid; }
+.doc .pkg.dim { border-color: #dfe3e8; }
+.doc .pkg-name { font-weight: 700; font-size: 12pt; }
+.doc .chosen { color: #12a889; font-size: 8.5pt; font-weight: 700; margin-left: 8px; }
+.doc .pkg-sum { text-align: right; margin-top: 8px; font-size: 9.5pt; }
+.doc .pkg-sum strong { font-size: 10.5pt; }
+.doc .lines.compact { margin-top: 8px; }
+.doc .lines.compact thead th { background: none; color: #111418; font-weight: 700; border-bottom: 1px solid #9aa1a9; padding: 6px 8px; }
+.doc .co-status { font-size: 9pt; color: #5b636e; margin: -4px 0 6px; }
+.doc .co-head { text-align: center; margin-top: 26px; break-after: avoid; }
+.doc .co-head .doc-title { font-size: 17pt; margin-bottom: 4px; }
+.doc .tag { display: inline-block; font-size: 8pt; font-weight: 700; padding: 2px 8px; border-radius: 3px; }
+.doc .tag.pending { background: #fdf0c2; color: #8a6100; } .doc .tag.accepted { background: #d9f2e4; color: #0f7a3d; }
+.doc .tot { margin-left: auto; margin-top: 8px; border-collapse: collapse; min-width: 280px; break-inside: avoid; }
+.doc .tot td { padding: 3px 10px; } .doc .tot td:last-child { text-align: right; }
+.doc .tot .t td { background: #6b7178; color: #fff; font-weight: 700; padding: 7px 10px; }
+.doc .summary { width: 100%; border-collapse: collapse; }
+.doc .summary td { padding: 6px 4px; border-bottom: 1px solid #e6e9ed; }
+.doc .summary td:last-child { text-align: right; white-space: nowrap; }
+.doc .grand { display: flex; justify-content: flex-end; align-items: center; gap: 24px; margin-top: 12px; font-weight: 700; font-size: 13pt; }
+.doc .pill { background: var(--accent); color: #fff; padding: 6px 16px; }
+.doc .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 10px; break-inside: avoid; }
+.doc .sign-line { border-bottom: 1px solid #1f2328; min-height: 54px; display: flex; align-items: flex-end; padding-bottom: 4px; }
+.doc .sign-label { font-size: 8.5pt; color: #5b636e; margin-top: 3px; }
+.doc .video { font-size: 9.5pt; }
 .doc .tnum { font-variant-numeric: tabular-nums; }
 .doc .sig { font-family: "Brush Script MT", "Segoe Script", cursive; font-size: 24pt; color: #111418; }
 .doc .sig-img { max-height: 70px; }
@@ -124,9 +160,18 @@ export function PartyBox({ label, children }: { label: string; children: React.R
   );
 }
 
-export function Doc({ accent, children }: { accent: string; children: React.ReactNode }) {
+/** Font, logo size and footer size from the company's PDF options (lib/company-look.ts). */
+export type DocLook = { font: string; logoPx: number; footerPt: number };
+
+export function Doc({ accent, look, children }: { accent: string; look?: DocLook; children: React.ReactNode }) {
+  const vars: Record<string, string> = { "--accent": accent };
+  if (look?.font) vars["--doc-font"] = look.font;
+  if (look) {
+    vars["--logo"] = `${look.logoPx}px`;
+    vars["--foot"] = `${look.footerPt}pt`;
+  }
   return (
-    <main className="doc" style={{ ["--accent" as string]: accent }}>
+    <main className="doc" style={vars as React.CSSProperties}>
       <style dangerouslySetInnerHTML={{ __html: DOC_CSS }} />
       {children}
     </main>

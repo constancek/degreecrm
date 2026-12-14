@@ -192,7 +192,10 @@ export async function quoteSettingsAction(id: string, _prev: FormResult, fd: For
         hideBottomDeposit: on(fd, "hideBottomDeposit"),
         allowReject: on(fd, "allowReject"),
         allowChanges: on(fd, "allowChanges"),
+        countersign: on(fd, "countersign"),
       },
+      countersignUserId: s(fd, "countersignUserId") || null,
+      videoUrl: s(fd, "videoUrl"),
     });
   });
 }
@@ -345,4 +348,9 @@ export async function proposalSettingsAction(companyId: string, _prev: FormResul
   }
   revalidatePath("/settings");
   return { ok: "Saved" };
+}
+
+export async function countersignQuoteAction(id: string) {
+  const user = await requireOffice();
+  return run(id, () => Q.countersignQuote(user, id), "Countersigned");
 }

@@ -3,13 +3,15 @@
 // A Bulldog proposal as the customer sees it: pick a package and add-ons, read the scope and terms, approve and sign.
 // The office's "Customer view" draws the same thing without the approve buttons.
 
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { Fragment, useCallback, useMemo, useState, useTransition } from "react";
 import ReactMarkdown from "react-markdown";
 import { SignaturePad, type SignatureValue } from "@/app/p/[token]/signature-pad";
 import { Modal } from "@/lib/client/modal";
 import { formatYmd } from "@/lib/format";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
+import { TrustIcon } from "@/components/quotes/trust-icon";
+import { DEFAULT_SECTION_ORDER, documentCategoryLabel, videoEmbedUrl, type ProposalBrand } from "@/lib/company-look";
 import { QUOTE_STATUS_LABEL, formatPct, includedItems, itemCents, optionalItems, quoteTotals, type ClientQuote } from "@/lib/quote-math";
 
 const usd = (c: number) => formatCents(c, { cents: true });
@@ -33,7 +35,9 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-3 text-lg font-semibold text-gray-900">{children}</h2>;
 }
 
-export function QuoteDocument({ q, base, handlers, preview }: { q: ClientQuote; base: string; handlers?: QuoteHandlers; preview?: boolean }) {
+export function QuoteDocument({ q, base, handlers, preview, brand }: { q: ClientQuote; base: string; handlers?: QuoteHandlers; preview?: boolean; brand?: ProposalBrand }) {
+  const order = brand?.order ?? DEFAULT_SECTION_ORDER;
+  const embed = q.videoUrl ? videoEmbedUrl(q.videoUrl) : null;
   const decided = q.accepted ?? null;
   const [packageId, setPackageId] = useState<string | null>(decided?.packageId ?? q.packages[0]?.id ?? null);
   const [optionIds, setOptionIds] = useState<string[]>(decided?.optionIds ?? []);
@@ -97,9 +101,18 @@ export function QuoteDocument({ q, base, handlers, preview }: { q: ClientQuote; 
       {q.expired && <p className="mt-4 rounded-md bg-amber-50 p-3 text-amber-900">This proposal expired on {formatYmd(q.expiresOn)}. Please contact us for an updated one.</p>}
 
       <article className="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        {brand?.hero && (
+          // eslint-disable-next-line @next/next/no-img-element -- the company's own banner picture
+          <img src={brand.hero} alt="" className="h-40 w-full object-cover sm:h-56" />
+        )}
         <header className="p-5 text-white sm:p-6" style={{ backgroundColor: q.company.color }}>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <p className="text-xl font-semibold">{q.company.name}</p>
+            {brand?.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the company's logo
+              <img src={brand.logo} alt={q.company.name} className="h-14 w-auto max-w-[12rem] rounded bg-white object-contain p-1.5" />
+            ) : (
+              <p className="text-xl font-semibold">{q.company.name}</p>
+            )}
             <div className="text-right">
               <span className="inline-flex rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-gray-900">{statusLabel}</span>
               <p className="mt-1 text-3xl font-bold">Proposal</p>
@@ -140,124 +153,228 @@ export function QuoteDocument({ q, base, handlers, preview }: { q: ClientQuote; 
         <div className="space-y-8 p-5 sm:p-6">
           <div>
             <h1 className="text-2xl font-semibold text-gray-900">{q.title}</h1>
-            {q.clientNote && (
-              <div className="mt-3">
-                <Text>{q.clientNote}</Text>
-              </div>
-            )}
           </div>
 
-          {q.packages.length > 0 && (
-            <section aria-labelledby="pk">
-              <SectionTitle>
-                <span id="pk">{q.accepted ? "Your package" : "Choose your package"}</span>
-              </SectionTitle>
-              <div role="radiogroup" aria-label="Packages" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {q.packages.map((p) => {
-                  const t = quoteTotals(q, { packageId: p.id, optionIds });
-                  const chosen = p.id === totals.packageId;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={chosen}
-                      disabled={Boolean(q.accepted)}
-                      onClick={() => setPackageId(p.id)}
-                      className={`rounded-lg border-2 p-4 text-left transition ${chosen ? "border-emerald-500 bg-emerald-50" : "border-gray-200 bg-white hover:border-gray-300"} disabled:cursor-default`}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-gray-900">{p.name}</span>
-                        {chosen && <span className="text-xs font-semibold text-emerald-700">Selected</span>}
-                      </span>
-                      {p.description && <span className="mt-1 block text-sm text-gray-600">{p.description}</span>}
-                      {!q.flags.hideTotal && <span className="mt-2 block text-lg font-semibold text-gray-900">{usd(t.totalCents)}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          <section aria-labelledby="li">
-            <SectionTitle>
-              <span id="li">Line Items</span>
-            </SectionTitle>
-            <ul className="space-y-3">
-              {included.map((i) => (
-                <LineItem key={i.id} name={i.name} description={i.description} right={i.textOnly || !showLinePrices ? (i.qty !== 1 && !i.textOnly ? `${i.qty} ${i.unit}` : "") : usd(itemCents(i))} sub={!i.textOnly && i.qty !== 1 && showLinePrices ? `${i.qty} ${i.unit} × ${usd(i.unitCents)}` : ""} />
-              ))}
-              {pkg && pkg.priceCents !== null && showLinePrices && (
-                <li className="flex justify-between rounded-lg border border-gray-200 px-4 py-3 text-sm font-semibold">
-                  <span>{pkg.name} package price</span>
-                  <span>{usd(pkg.priceCents)}</span>
-                </li>
-              )}
-              {elsewhere.map((i) => (
-                <li key={i.id} className="flex justify-between rounded-lg border border-dashed border-gray-200 px-4 py-3 text-sm text-gray-400">
-                  <span>{i.name}</span>
-                  <span>Not in this package</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {optional.length > 0 && (
-            <section aria-labelledby="opt">
-              <SectionTitle>
-                <span id="opt">Optional add-ons</span>
-              </SectionTitle>
-              <ul className="space-y-3">
-                {optional.map((i) => (
-                  <li key={i.id} className="rounded-lg border border-gray-200 p-4">
-                    <label className="flex items-start gap-3">
-                      <input type="checkbox" className="mt-1 size-5" checked={optionIds.includes(i.id)} disabled={Boolean(q.accepted)} onChange={() => toggle(i.id)} aria-label={`Add ${i.name}`} />
-                      <span className="flex-1">
-                        <span className="flex justify-between gap-2 font-semibold text-gray-900">
-                          <span>{i.name}</span>
-                          <span>+{usd(itemCents(i))}</span>
+          {order.map((key) => {
+            switch (key) {
+              case "note":
+                return q.clientNote ? (
+                  <section key={key} aria-label="Note">
+                    <Text>{q.clientNote}</Text>
+                  </section>
+                ) : null;
+              case "trust":
+                return brand?.trust ? (
+                  <section key={key} aria-label="Why choose us" className="grid gap-3 sm:grid-cols-3">
+                    {brand.trust.map((t) => (
+                      <div key={t.title} className="rounded-lg border border-gray-200 p-4 text-center">
+                        <span className="mx-auto flex size-12 items-center justify-center rounded-full text-white" style={{ backgroundColor: q.company.color }}>
+                          <TrustIcon name={t.icon} />
                         </span>
-                        {i.description && (
-                          <span className="mt-1 block">
-                            <Text>{i.description}</Text>
-                          </span>
+                        <p className="mt-2 font-semibold text-gray-900">{t.title}</p>
+                        <p className="mt-1 text-sm text-gray-600">{t.description}</p>
+                      </div>
+                    ))}
+                  </section>
+                ) : null;
+              case "about":
+                return brand?.about || brand?.proof ? (
+                  <section key={key} aria-label={brand.about?.heading ?? "About us"} className="space-y-4">
+                    {brand.about && (
+                      <div className="grid items-start gap-4 sm:grid-cols-[1fr_16rem]">
+                        <div>
+                          <SectionTitle>{brand.about.heading}</SectionTitle>
+                          <Text>{brand.about.body}</Text>
+                        </div>
+                        {brand.aboutPhoto && (
+                          // eslint-disable-next-line @next/next/no-img-element -- the company's own picture
+                          <img src={brand.aboutPhoto} alt="" className="w-full rounded-lg object-cover" />
                         )}
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+                      </div>
+                    )}
+                    {brand.proof && (
+                      <dl className="grid grid-cols-3 gap-2 rounded-lg p-4 text-center text-white" style={{ backgroundColor: q.company.color }}>
+                        <div>
+                          <dd className="text-2xl font-bold">{brand.proof.projects}</dd>
+                          <dt className="text-xs opacity-90">Projects completed</dt>
+                        </div>
+                        <div>
+                          <dd className="text-2xl font-bold">{brand.proof.years}</dd>
+                          <dt className="text-xs opacity-90">Years in business</dt>
+                        </div>
+                        <div>
+                          <dd className="text-2xl font-bold">{brand.proof.rating}</dd>
+                          <dt className="text-xs opacity-90">Customer rating</dt>
+                        </div>
+                      </dl>
+                    )}
+                  </section>
+                ) : null;
+              case "packages":
+                return (
+                  <Fragment key={key}>
+          {q.packages.length > 0 && (
+                      <section aria-labelledby="pk">
+                        <SectionTitle>
+                          <span id="pk">{q.accepted ? "Your package" : "Choose your package"}</span>
+                        </SectionTitle>
+                        <div role="radiogroup" aria-label="Packages" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                          {q.packages.map((p) => {
+                            const t = quoteTotals(q, { packageId: p.id, optionIds });
+                            const chosen = p.id === totals.packageId;
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={chosen}
+                                disabled={Boolean(q.accepted)}
+                                onClick={() => setPackageId(p.id)}
+                                className={`rounded-lg border-2 p-4 text-left transition ${chosen ? "border-emerald-500 bg-emerald-50" : "border-gray-200 bg-white hover:border-gray-300"} disabled:cursor-default`}
+                              >
+                                <span className="flex items-center justify-between gap-2">
+                                  <span className="font-semibold text-gray-900">{p.name}</span>
+                                  {chosen && <span className="text-xs font-semibold text-emerald-700">Selected</span>}
+                                </span>
+                                {p.description && <span className="mt-1 block text-sm text-gray-600">{p.description}</span>}
+                                {!q.flags.hideTotal && <span className="mt-2 block text-lg font-semibold text-gray-900">{usd(t.totalCents)}</span>}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    )}
+                  </Fragment>
+                );
+              case "lines":
+                return (
+                  <Fragment key={key}>
+          <section aria-labelledby="li">
+                      <SectionTitle>
+                        <span id="li">Line Items</span>
+                      </SectionTitle>
+                      <ul className="space-y-3">
+                        {included.map((i) => (
+                          <LineItem key={i.id} name={i.name} description={i.description} right={i.textOnly || !showLinePrices ? (i.qty !== 1 && !i.textOnly ? `${i.qty} ${i.unit}` : "") : usd(itemCents(i))} sub={!i.textOnly && i.qty !== 1 && showLinePrices ? `${i.qty} ${i.unit} × ${usd(i.unitCents)}` : ""} />
+                        ))}
+                        {pkg && pkg.priceCents !== null && showLinePrices && (
+                          <li className="flex justify-between rounded-lg border border-gray-200 px-4 py-3 text-sm font-semibold">
+                            <span>{pkg.name} package price</span>
+                            <span>{usd(pkg.priceCents)}</span>
+                          </li>
+                        )}
+                        {elsewhere.map((i) => (
+                          <li key={i.id} className="flex justify-between rounded-lg border border-dashed border-gray-200 px-4 py-3 text-sm text-gray-400">
+                            <span>{i.name}</span>
+                            <span>Not in this package</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
 
+                    {optional.length > 0 && (
+                      <section aria-labelledby="opt">
+                        <SectionTitle>
+                          <span id="opt">Optional add-ons</span>
+                        </SectionTitle>
+                        <ul className="space-y-3">
+                          {optional.map((i) => (
+                            <li key={i.id} className="rounded-lg border border-gray-200 p-4">
+                              <label className="flex items-start gap-3">
+                                <input type="checkbox" className="mt-1 size-5" checked={optionIds.includes(i.id)} disabled={Boolean(q.accepted)} onChange={() => toggle(i.id)} aria-label={`Add ${i.name}`} />
+                                <span className="flex-1">
+                                  <span className="flex justify-between gap-2 font-semibold text-gray-900">
+                                    <span>{i.name}</span>
+                                    <span>+{usd(itemCents(i))}</span>
+                                  </span>
+                                  {i.description && (
+                                    <span className="mt-1 block">
+                                      <Text>{i.description}</Text>
+                                    </span>
+                                  )}
+                                </span>
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+                  </Fragment>
+                );
+              case "sections":
+                return (
+                  <Fragment key={key}>
           {q.sections.map((s) => (
-            <section key={s.id} aria-label={s.title}>
-              <SectionTitle>{s.title}</SectionTitle>
-              <Text>{s.body}</Text>
-            </section>
-          ))}
-
+                      <section key={s.id} aria-label={s.title}>
+                        <SectionTitle>{s.title}</SectionTitle>
+                        <Text>{s.body}</Text>
+                      </section>
+                    ))}
+                  </Fragment>
+                );
+              case "media":
+                return (
+                  <Fragment key={key}>
           {q.files.length > 0 && (
-            <section aria-labelledby="files">
-              <SectionTitle>
-                <span id="files">Attachments</span>
-              </SectionTitle>
-              <ul className="flex flex-wrap gap-3">
-                {q.files.map((f) => (
-                  <li key={f.id}>
-                    <a href={`${base}/files/${f.id}`} target="_blank" rel="noreferrer" className="block rounded-lg border border-gray-200 p-2 text-sm text-brand hover:bg-gray-50">
-                      {f.contentType.startsWith("image/") ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={`${base}/files/${f.id}`} alt={f.name} className="h-28 w-40 rounded object-cover" />
-                      ) : (
-                        <span className="block px-2 py-6">{f.name}</span>
-                      )}
+                      <section aria-labelledby="files">
+                        <SectionTitle>
+                          <span id="files">Attachments</span>
+                        </SectionTitle>
+                        <ul className="flex flex-wrap gap-3">
+                          {q.files.map((f) => (
+                            <li key={f.id}>
+                              <a href={`${base}/files/${f.id}`} target="_blank" rel="noreferrer" className="block rounded-lg border border-gray-200 p-2 text-sm text-brand hover:bg-gray-50">
+                                {f.contentType.startsWith("image/") ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={`${base}/files/${f.id}`} alt={f.name} className="h-28 w-40 rounded object-cover" />
+                                ) : (
+                                  <span className="block px-2 py-6">{f.name}</span>
+                                )}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+                  </Fragment>
+                );
+              case "video":
+                return embed ? (
+                  <section key={key} aria-labelledby="vid">
+                    <SectionTitle>
+                      <span id="vid">Video</span>
+                    </SectionTitle>
+                    <div className="aspect-video overflow-hidden rounded-lg bg-black">
+                      <iframe src={embed} title="Proposal video" className="size-full" allow="fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+                    </div>
+                  </section>
+                ) : q.videoUrl ? (
+                  <section key={key} aria-label="Video">
+                    <a href={q.videoUrl} target="_blank" rel="noreferrer" className="text-brand underline">
+                      Watch the video
                     </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+                  </section>
+                ) : null;
+              case "documents":
+                return brand && brand.documents.length > 0 ? (
+                  <section key={key} aria-labelledby="docs">
+                    <SectionTitle>
+                      <span id="docs">Company documents</span>
+                    </SectionTitle>
+                    <ul className="grid gap-2 sm:grid-cols-2">
+                      {brand.documents.map((d) => (
+                        <li key={d.id}>
+                          <a href={d.href} target="_blank" rel="noreferrer" className="flex justify-between gap-2 rounded-lg border border-gray-200 px-4 py-3 text-sm hover:bg-gray-50">
+                            <span className="font-medium text-brand">{d.name}</span>
+                            <span className="text-gray-500">{documentCategoryLabel(d.category)}</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null;
+            }
+          })}
 
           <section aria-labelledby="inv" className="rounded-xl bg-gray-50 p-4 sm:p-5">
             <SectionTitle>
@@ -323,6 +440,20 @@ export function QuoteDocument({ q, base, handlers, preview }: { q: ClientQuote; 
           )}
           {preview && <p className="text-sm text-gray-500">This is a preview. The customer sees the Approve button once the proposal is sent.</p>}
         </div>
+        {brand && (brand.links.length > 0 || brand.reviewUrl) && (
+          <footer className="flex flex-wrap justify-center gap-x-5 gap-y-1 border-t border-gray-200 bg-gray-50 px-5 py-3 text-sm">
+            {brand.links.map((l) => (
+              <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className="text-brand underline">
+                {l.label}
+              </a>
+            ))}
+            {brand.reviewUrl && (
+              <a href={brand.reviewUrl} target="_blank" rel="noreferrer" className="text-brand underline">
+                Reviews
+              </a>
+            )}
+          </footer>
+        )}
       </article>
 
       {(open || (!q.flags.hideTotal && q.status !== "accepted")) && (
