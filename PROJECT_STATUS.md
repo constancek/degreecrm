@@ -167,6 +167,10 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   person tick extra Google calendars to count as busy. Needs the calendar.calendarlist.readonly scope on the Google
   consent screen; people connected before must connect again to pick calendars.
 
+- Status page (2026-12-14, owner: Cloudflare, emails to subscribers + CRM logins): ~/degreecrm-status. The CRM side here is
+  `/api/health` and the hourly login-email push. Not deployed yet: Cloudflare account, DNS, Resend sender and secrets are
+  the owner's steps (README there).
+
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).
 4. The rest of gap-analysis.md. Owner answers 2026-12-14: customer pages on customer.<domain> (Vercel domain + CLIENT_HOST change waits for approval), review request editable/on-off, keep Unknown Lead / Zap Test deals, terms per proposal, job-costing tax setting, no overdue reminders, Bulldog red, Hallmark in degreecrm + flying-pig, own pipeline columns.

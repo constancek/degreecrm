@@ -48,6 +48,8 @@ export function isClientPath(pathname: string): boolean {
     pathname.startsWith("/brand/") ||
     // Test-only stand-ins (404 unless MOCK_INTEGRATIONS=1).
     pathname.startsWith("/api/dev/") ||
-    pathname === "/robots.txt"
+    pathname === "/robots.txt" ||
+    // Uptime check for the status page.
+    pathname === "/api/health"
   );
 }

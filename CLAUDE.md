@@ -218,6 +218,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   FormDialog offers "Save anyway"), bulldog-gcal.ts (one-way copy of `JobEvent` / deal appointments to the person's main
   calendar, `crmItem` = "jobEvent:<id>" / "deal:<id>", retried by the tick; CRM copies are skipped when reading busy time).
   Seed and test reset clear the table.
+- Status page: separate project ~/degreecrm-status (Cloudflare Worker + D1, own admin password; never shares hosting, DB or
+  auth with this app). This app only exposes `/api/health` (both hosts, `{ ok }`, DB ping) and pushes active logins' emails
+  hourly (services/status-sync.ts, `STATUS_SYNC_URL` + `STATUS_SYNC_SECRET`; off when unset).
 - services/discounts.ts: saved `Discount` per company (owner). `Quote.discountBps` (percent of the subtotal picked) wins over
   `discountCents` in `quoteTotals`; `setQuoteDiscount({ discountId })` copies a saved one. Seed and test reset clear the table.
 - services/estimate-templates.ts (Degree): `EstimateTemplate.data` = `toEditInput` shape without tax; `startFromTemplate` =
