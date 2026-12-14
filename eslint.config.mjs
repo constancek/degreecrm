@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Installed design skill (not our code).
+    ".claude/**",
   ]),
 ]);
 
