@@ -2007,3 +2007,20 @@ model CustomerPortal {
 
   @@index([customerId, companyId])
 }
+
+/// A non-job event on Degree's calendar (meeting, training, time off). Never texts anyone, never syncs to Google.
+model CalendarEvent {
+  id            String   @id @default(cuid())
+  title         String
+  start         DateTime
+  end           DateTime
+  /// Staff (User ids) it's for. Shown on each of their calendars.
+  userIds       String[]
+  location      String   @default("")
+  notes         String   @default("")
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([start])
+}

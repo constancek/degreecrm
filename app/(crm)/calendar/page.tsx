@@ -9,7 +9,7 @@ import { CalendarView, type CalendarType, type CalendarViewName } from "./calend
 export const metadata: Metadata = { title: "Calendar" };
 
 const VIEWS: CalendarViewName[] = ["month", "week", "3day", "day"];
-const TYPES: CalendarType[] = ["all", "estimate", "job", "google"];
+const TYPES: CalendarType[] = ["all", "estimate", "job", "event", "google"];
 
 const weekday = (ymd: string) => new Date(`${ymd}T12:00:00Z`).getUTCDay();
 
@@ -54,7 +54,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   const from = easternMidnight(dates[0]!);
   const to = easternMidnight(endYmd);
   const { items, failed } = await calendarItems(user, { from, to, userIds, google: type === "all" || type === "google" });
-  const filtered = items.filter((i) => type === "all" || (type === "google" ? i.type === "google" : i.type === "visit" && i.kind === type));
+  const filtered = items.filter((i) => type === "all" || (type === "google" || type === "event" ? i.type === type : i.type === "visit" && i.kind === type));
 
   const me = users.find((u) => u.id === user.id);
 

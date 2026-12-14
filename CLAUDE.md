@@ -171,6 +171,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   (`JobTask`, services/work.ts) is the crew's site list and is separate. Reminder only; nothing is sent.
 - services/portal.ts (Bulldog only): customer portal link go.<host>/portal/<token> (`CustomerPortal`, one live per customer +
   company, revocable). Lists only sent/accepted/rejected proposals, sent/accepted change orders and sent invoices of that company.
+- services/calendar-events.ts (Degree calendar): non-job events (`CalendarEvent`: meetings, training, time off) with a date, times,
+  people, location and note. Office (runsService) adds/edits/deletes at /calendar/events/[id] ("new" to add); each person on it
+  sees it on their calendar (item type "event", one per person). Never texts anyone, never goes to Google Calendar.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

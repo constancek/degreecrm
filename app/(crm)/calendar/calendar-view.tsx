@@ -8,7 +8,7 @@ import type { Holiday } from "@/lib/holidays";
 import { NewAppointmentDialog, type AppointmentDefaults } from "./new-appointment";
 
 export type CalendarViewName = "month" | "week" | "3day" | "day";
-export type CalendarType = "all" | "estimate" | "job" | "google";
+export type CalendarType = "all" | "estimate" | "job" | "event" | "google";
 
 type Day = { ymd: string; ms: number };
 type User = { id: string; name: string; connected: boolean };
@@ -38,6 +38,7 @@ const COLORS = {
   estimate: "border-violet-500 bg-violet-100 text-violet-950",
   job: "border-emerald-600 bg-emerald-100 text-emerald-950",
   google: "border-gray-400 bg-gray-100 text-gray-800",
+  event: "border-sky-500 bg-sky-100 text-sky-950",
   holiday: "border-gray-300 bg-[repeating-linear-gradient(135deg,#f3f4f6_0_6px,#e5e7eb_6px_12px)] text-gray-700",
 };
 
@@ -132,14 +133,14 @@ function detail(p: Placed, users: Map<string, string>, showWho: boolean) {
   const item = p.item;
   if (!item) return "";
   const who = showWho ? initials(users.get(item.userId) ?? "") : "";
-  const kind = item.type === "visit" ? (item.kind === "estimate" ? "Estimate" : "Job") : "";
+  const kind = item.type === "visit" ? (item.kind === "estimate" ? "Estimate" : "Job") : item.type === "event" ? "Event" : "";
   return [kind, who].filter(Boolean).join(" · ");
 }
 
 function colorOf(p: Placed) {
   if (p.holiday) return COLORS.holiday;
   const item = p.item!;
-  return item.type === "visit" ? COLORS[item.kind] : COLORS.google;
+  return item.type === "visit" ? COLORS[item.kind] : item.type === "event" ? COLORS.event : COLORS.google;
 }
 
 /** Wraps an event in the right link: a lead for CRM visits, Google Calendar for your own events. */
@@ -160,6 +161,13 @@ function EventLink({
   if (item?.type === "visit") {
     return (
       <Link href={`/leads/${item.leadId}`} className={className} style={style} title={title} onClick={(e) => e.stopPropagation()}>
+        {children}
+      </Link>
+    );
+  }
+  if (item?.type === "event") {
+    return (
+      <Link href={`/calendar/events/${item.eventId}`} className={className} style={style} title={title} onClick={(e) => e.stopPropagation()}>
         {children}
       </Link>
     );
@@ -250,9 +258,14 @@ export function CalendarView(props: {
             )}
           </p>
           {props.canBook && (
-            <button type="button" className="btn-primary" onClick={() => openNew()}>
-              + New appointment
-            </button>
+            <>
+              <Link href={`/calendar/events/new?date=${props.date}`} className="btn-secondary">
+                + New event
+              </Link>
+              <button type="button" className="btn-primary" onClick={() => openNew()}>
+                + New appointment
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -295,6 +308,7 @@ export function CalendarView(props: {
           <option value="all">All event types</option>
           <option value="estimate">Estimates</option>
           <option value="job">Job visits</option>
+          <option value="event">Other events</option>
           <option value="google">Google Calendar</option>
         </select>
         {users.length > 1 && (
@@ -324,6 +338,7 @@ export function CalendarView(props: {
       <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-600">
         <Legend className={COLORS.estimate} text="Estimate" />
         <Legend className={COLORS.job} text="Job visit" />
+        <Legend className={COLORS.event} text="Other event" />
         <Legend className={COLORS.google} text="Google Calendar" />
       </div>
 
@@ -420,7 +435,7 @@ function MonthGrid(props: {
                 {list.slice(0, MAX).map((p) => {
                   const text = label(p);
                   const sub = detail(p, props.users, props.showWho);
-                  const time = p.allDay ? "" : `${shortTime(p.item!.type === "visit" ? p.item!.start : p.item!.start!)} `;
+                  const time = p.allDay ? "" : `${shortTime(p.item!.type === "google" ? p.item!.start! : p.item!.start)} `;
                   const done = p.item?.type === "visit" && p.item.status === "completed";
                   return (
                     <EventLink
@@ -538,8 +553,8 @@ function TimeGrid(props: {
                   const top = ((p.startMin - startHour * 60) / 60) * HOUR_PX;
                   const height = Math.max(20, ((p.endMin - p.startMin) / 60) * HOUR_PX - 2);
                   const item = p.item!;
-                  const s = item.type === "visit" ? item.start : item.start!;
-                  const en = item.type === "visit" ? item.end : item.end!;
+                  const s = item.type === "google" ? item.start! : item.start;
+                  const en = item.type === "google" ? item.end! : item.end;
                   const text = label(p);
                   const sub = detail(p, props.users, props.showWho);
                   const done = item.type === "visit" && item.status === "completed";
@@ -557,6 +572,7 @@ function TimeGrid(props: {
                       <span className="block font-medium">{text}</span>
                       {sub && height > 40 && <span className="block text-xs opacity-80">{sub}</span>}
                       {item.type === "visit" && item.address && height > 56 && <span className="block truncate text-xs opacity-80">{item.address}</span>}
+                      {item.type === "event" && item.location && height > 56 && <span className="block truncate text-xs opacity-80">{item.location}</span>}
                     </EventLink>
                   );
                 })}

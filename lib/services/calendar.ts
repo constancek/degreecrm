@@ -8,6 +8,7 @@ import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { getCalendarClient } from "@/lib/integrations/google-calendar";
 import { runsService, type Actor } from "./actor";
 import { listVisits } from "./visits";
+import { calendarEventsBetween } from "./calendar-events";
 
 export type CalendarUser = { id: string; name: string; connected: boolean; calendarEmail: string | null };
 
@@ -41,6 +42,17 @@ export type CalendarItem =
       endDate: string | null;
       link: string | null;
       mine: boolean;
+    }
+  | {
+      /** A non-job event (meeting, training, time off), one item per person on it. */
+      type: "event";
+      id: string;
+      eventId: string;
+      userId: string;
+      title: string;
+      start: number;
+      end: number;
+      location: string;
     };
 
 /** Staff whose calendars this person may look at: the owner sees everyone, a tech only themselves. */
@@ -78,6 +90,12 @@ export async function calendarItems(
     address: formatAddress(v.lead.property) ?? "",
     leadId: v.leadId,
   }));
+
+  for (const ev of await calendarEventsBetween(opts.from, opts.to, userIds)) {
+    for (const uid of ev.userIds.filter((id) => userIds.includes(id))) {
+      items.push({ type: "event", id: `${ev.id}:${uid}`, eventId: ev.id, userId: uid, title: ev.title, start: ev.start.getTime(), end: ev.end.getTime(), location: ev.location });
+    }
+  }
 
   const failed: string[] = [];
   if (opts.google) {
