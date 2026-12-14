@@ -76,7 +76,17 @@ export async function processOutbox(limit = 20): Promise<{ sent: number; failed:
 export async function flushOutboxSoon() {
   try {
     const { after } = await import("next/server");
-    after(() => processOutbox().catch((e) => console.error("[outbox]", e)));
+    // Keep going while batches come back full, so a backlog (staff notifications add events) doesn't hold back the newest.
+    after(async () => {
+      try {
+        for (let i = 0; i < 5; i++) {
+          const r = await processOutbox();
+          if (r.sent + r.failed < 20) break;
+        }
+      } catch (e) {
+        console.error("[outbox]", e);
+      }
+    });
   } catch {
     // Outside a request (seed, worker): the cron tick will pick it up.
   }
