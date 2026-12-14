@@ -54,7 +54,7 @@ export async function quotePdf(q: ClientQuote, signaturePng?: Uint8Array | null)
   pdf.rule();
   pdf.text("Your Investment", { bold: true, size: 12 });
   pdf.amount("Line items", usd(t.subtotalCents));
-  if (t.discountCents) pdf.amount(q.discountLabel || "Discount", `-${usd(t.discountCents)}`);
+  if (t.discountCents) pdf.amount(`${q.discountLabel || "Discount"}${q.discountBps ? ` (${formatPct(q.discountBps)})` : ""}`, `-${usd(t.discountCents)}`);
   if (t.taxCents) pdf.amount(`Tax (${formatPct(q.taxRateBps)})`, usd(t.taxCents));
   if (!q.flags.hideTotal) pdf.amount("Project total", usd(t.totalCents), { bold: true });
   if (t.depositCents) pdf.amount(`Deposit to start (${formatPct(q.depositBps)})`, usd(t.depositCents), { bold: true });

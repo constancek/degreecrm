@@ -9,6 +9,8 @@ export type QuoteMathInput = {
   taxRateBps: number;
   depositBps: number;
   discountCents: number;
+  /// Percent off the subtotal (basis points); wins over discountCents when above 0.
+  discountBps?: number;
   items: QuoteMathItem[];
   packages: QuoteMathPackage[];
   milestones: { label: string; percentBps: number }[];
@@ -66,7 +68,8 @@ export function quoteTotals(q: QuoteMathInput, choice: QuoteChoice = {}) {
     optionsCents += c;
     if (i.taxable) taxable += c;
   }
-  const discount = Math.min(Math.max(q.discountCents, 0), Math.max(subtotal, 0));
+  const asked = (q.discountBps ?? 0) > 0 ? Math.round((Math.max(subtotal, 0) * Math.min(q.discountBps!, 10_000)) / 10_000) : q.discountCents;
+  const discount = Math.min(Math.max(asked, 0), Math.max(subtotal, 0));
   // The discount lowers the taxed part in proportion.
   const taxBase = subtotal > 0 ? (Math.max(taxable, 0) * (subtotal - discount)) / subtotal : 0;
   const tax = Math.round((taxBase * q.taxRateBps) / 10_000);
@@ -100,6 +103,7 @@ export type ClientQuote = {
   taxRateBps: number;
   depositBps: number;
   discountCents: number;
+  discountBps: number;
   discountLabel: string;
   flags: { showSchedule: boolean; showSchedulePct: boolean; quantityOnly: boolean; hideTotal: boolean; hideTopDeposit: boolean; hideBottomDeposit: boolean; allowReject: boolean; allowChanges: boolean };
   packages: { id: string; name: string; description: string; priceCents: number | null; taxManual: boolean; hideNotIncluded: boolean }[];

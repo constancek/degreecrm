@@ -36,6 +36,8 @@ import { JobLabelSettings } from "./job-label-settings";
 import { LeadSourceSettings } from "./lead-source-settings";
 import { CustomFieldSettings } from "./custom-field-settings";
 import { listCustomFields, recordsFor } from "@/lib/services/custom-fields";
+import { listDiscounts } from "@/lib/services/discounts";
+import { DiscountSettings } from "./discount-settings";
 import { listLeadSources } from "@/lib/services/lead-sources";
 import { listJobLabels } from "@/lib/services/job-extras";
 import { sectionsFor, type SettingsSection } from "./sections";
@@ -134,6 +136,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       <div className="space-y-4">
         {companies.map((c, i) => (
           <LeadSourceSettings key={c.id} companyId={c.id} name={c.name} service={c.kind === "service"} sources={lists[i]!} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "discounts") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const lists = await Promise.all(companies.map((c) => listDiscounts(user, c.id, { includeInactive: true })));
+    return (
+      <div className="space-y-4">
+        {companies.map((c, i) => (
+          <DiscountSettings key={c.id} companyId={c.id} name={c.name} discounts={lists[i]!} />
         ))}
       </div>
     );

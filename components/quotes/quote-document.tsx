@@ -266,7 +266,7 @@ export function QuoteDocument({ q, base, handlers, preview }: { q: ClientQuote; 
             <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
               <dl className="divide-y divide-gray-100 text-sm">
                 <Row label="Line items" value={usd(totals.subtotalCents)} />
-                {totals.discountCents > 0 && <Row label={q.discountLabel || "Discount"} value={`-${usd(totals.discountCents)}`} />}
+                {totals.discountCents > 0 && <Row label={`${q.discountLabel || "Discount"}${q.discountBps ? ` (${formatPct(q.discountBps)})` : ""}`} value={`-${usd(totals.discountCents)}`} />}
                 {totals.taxCents > 0 && <Row label={`Tax (${formatPct(q.taxRateBps)})`} value={usd(totals.taxCents)} />}
                 {totals.depositCents > 0 && (
                   <div className="flex justify-between bg-blue-50 px-4 py-3 font-semibold text-blue-800">

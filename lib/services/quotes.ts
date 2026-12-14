@@ -64,6 +64,7 @@ export function clientQuote(q: QuoteView, opts: { preview?: boolean } = {}): Cli
     taxRateBps: q.taxRateBps,
     depositBps: q.depositBps,
     discountCents: q.discountCents,
+    discountBps: q.discountBps,
     discountLabel: q.discountLabel,
     flags: { showSchedule: q.showSchedule, showSchedulePct: q.showSchedulePct, quantityOnly: q.quantityOnly, hideTotal: q.hideTotal, hideTopDeposit: q.hideTopDeposit, hideBottomDeposit: q.hideBottomDeposit, allowReject: q.allowReject, allowChanges: q.allowChanges },
     packages: q.packages.map((x) => ({ id: x.id, name: x.name, description: x.description, priceCents: x.priceCents, taxManual: x.taxManual, hideNotIncluded: x.hideNotIncluded })),
@@ -387,9 +388,21 @@ export async function deleteQuotePackage(actor: Actor, quoteId: string, packageI
 
 // ---------- discount, settings, notes ----------
 
-export async function setQuoteDiscount(actor: Actor, quoteId: string, raw: { discountCents: number; discountLabel: string }) {
-  const input = z.object({ discountCents: cents, discountLabel: z.string().trim().max(120) }).parse(raw);
-  await edit(actor, quoteId, input.discountCents ? `Discount set to ${formatCents(input.discountCents)}` : "Discount removed", (tx) => tx.quote.update({ where: { id: quoteId }, data: input }));
+/**
+ * A dollar amount or a percent (basis points, follows the subtotal) off before tax; both 0 removes it. `discountId` copies a
+ * saved discount instead (its name becomes the label unless one is typed).
+ */
+export async function setQuoteDiscount(actor: Actor, quoteId: string, raw: { discountCents?: number; discountBps?: number; discountLabel: string; discountId?: string }) {
+  let input = z.object({ discountCents: cents.default(0), discountBps: z.number().int().min(0).max(10_000, "A percent can't be over 100").default(0), discountLabel: z.string().trim().max(120) }).parse(raw);
+  if (raw.discountId) {
+    const q = await db.quote.findUnique({ where: { id: quoteId }, select: { companyId: true } });
+    const d = q && (await db.discount.findFirst({ where: { id: raw.discountId, companyId: q.companyId, active: true } }));
+    if (!d) throw new NotFoundError("Saved discount not found");
+    input = { discountCents: d.amountCents ?? 0, discountBps: d.percentBps ?? 0, discountLabel: input.discountLabel || d.name };
+  }
+  if (input.discountCents && input.discountBps) throw new ValidationError("Enter a percent or a dollar amount, not both");
+  const what = input.discountBps ? `${formatPct(input.discountBps)}` : input.discountCents ? formatCents(input.discountCents) : "";
+  await edit(actor, quoteId, what ? `Discount set to ${what}` : "Discount removed", (tx) => tx.quote.update({ where: { id: quoteId }, data: input }));
 }
 
 const settingsInput = z.object({
@@ -774,6 +787,7 @@ export async function duplicateQuote(actor: Actor, id: string) {
         displayName: q.displayName,
         salesperson: q.salesperson,
         discountCents: q.discountCents,
+        discountBps: q.discountBps,
         discountLabel: q.discountLabel,
         crewNote: q.crewNote,
         companyNote: q.companyNote,
@@ -821,6 +835,7 @@ export async function listQuoteTemplates(actor: Actor, companyId: string) {
       taxRateBps: data.taxRateBps ?? 0,
       depositBps: deposit,
       discountCents: 0,
+      discountBps: 0,
       packages: data.packages.map((p) => ({ id: p.key, priceCents: p.priceCents, taxManual: p.taxManual })),
       items: data.items.map((i, n) => ({ ...i, id: String(n), packageId: i.packageKey })),
       milestones: [],

@@ -145,7 +145,16 @@ export async function deleteQuotePackageAction(id: string, packageId: string) {
 
 export async function quoteDiscountAction(id: string, _prev: FormResult, fd: FormData) {
   const user = await requireOffice();
-  return run(id, () => Q.setQuoteDiscount(user, id, { discountCents: dollars(fd, "discount", "Discount"), discountLabel: s(fd, "discountLabel") }));
+  return run(id, () => {
+    const saved = s(fd, "discountId");
+    if (saved) return Q.setQuoteDiscount(user, id, { discountId: saved, discountLabel: s(fd, "discountLabel") });
+    const percent = s(fd, "discountKind") === "percent";
+    return Q.setQuoteDiscount(user, id, {
+      discountCents: percent ? 0 : dollars(fd, "discount", "Discount"),
+      discountBps: percent ? pct(fd, "discount", "The discount") : 0,
+      discountLabel: s(fd, "discountLabel"),
+    });
+  });
 }
 
 export async function quoteSettingsAction(id: string, _prev: FormResult, fd: FormData) {

@@ -138,6 +138,10 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   up to a year and 100 items); edits change one, "Remove this and later" drops the rest. Degree customers get Recurring work
   (Service plans tab): the same job every week to every year, with or without an end; due visits list on Service plans,
   "Book it" starts a lead, Skip / Mark done / Stop. Nothing is texted or charged until a visit is booked from the lead.
+- Discounts (PRB-03): Settings -> Discounts (Bulldog) saves named discounts, a percent or a dollar amount. A proposal's
+  discount can be picked from them or typed in, in dollars or as a percent of the subtotal (follows what the customer picks;
+  shown as "Name (10%)" on the proposal, customer page and PDF). The pick is copied, so later edits never change a proposal.
+  Degree estimates keep their typed package prices.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
   keeps its purple + Montserrat heads. Layouts and wiring unchanged. Middle-dot meta lines are now commas (six that tests
   check are kept); red/green/amber are remapped to the theme's error/success/ochre.
@@ -151,7 +155,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).
-4. Discounts, estimate templates, configurable pipeline columns, then the rest of gap-analysis.md.
+4. Estimate templates, configurable pipeline columns, then the rest of gap-analysis.md.
 
 ## Open
 - npm audit still lists 7 high (transitive: prisma tooling, @vercel/blob -> zod); fixing needs breaking changes.

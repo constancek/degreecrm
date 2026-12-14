@@ -15,6 +15,7 @@ import { getQuoClientFrom } from "@/lib/integrations/quo";
 import { NotFoundError } from "@/lib/services/actor";
 import { getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
 import { changeOrdersForQuote } from "@/lib/services/change-orders";
+import { discountValue, listDiscounts } from "@/lib/services/discounts";
 import { CHANGE_ORDER_STATUS_LABEL, CHANGE_ORDER_STATUS_TONE } from "@/lib/quote-math";
 import * as A from "../../quote-actions";
 import * as CO from "../../change-order-actions";
@@ -43,11 +44,12 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const [catalog, sectionTemplates, log, changeOrders] = await Promise.all([
+  const [catalog, sectionTemplates, log, changeOrders, savedDiscounts] = await Promise.all([
     listCatalog(user, q.companyId),
     tab === "sections" ? listSectionTemplates(user, q.companyId) : [],
     tab === "activity" ? quoteActivity(user, id) : [],
     q.status === "accepted" ? changeOrdersForQuote(user, id) : [],
+    listDiscounts(user, q.companyId),
   ]);
   const declined = q.status === "accepted" ? q.items.filter((i) => i.optional && !i.textOnly && !q.acceptedOptionIds.includes(i.id) && (i.packageId === null || i.packageId === q.acceptedPackageId)) : [];
   const acceptedCos = changeOrders.filter((x) => x.status === "accepted").reduce((sum, x) => sum + (x.acceptedTotalCents ?? 0), 0);
@@ -294,7 +296,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
         {q.packages.length > 0 && <p className="mt-1 text-sm text-gray-500">With the first package ({q.packages[0]!.name}) and no add-ons, until the customer chooses.</p>}
         <dl className="mt-3 ml-auto max-w-sm space-y-1 text-sm">
           <Line label="Subtotal" value={usd(q.totals.subtotalCents)} />
-          {q.totals.discountCents > 0 && <Line label={q.discountLabel || "Discount"} value={`-${usd(q.totals.discountCents)}`} />}
+          {q.totals.discountCents > 0 && <Line label={`${q.discountLabel || "Discount"}${q.discountBps ? ` (${formatPct(q.discountBps)})` : ""}`} value={`-${usd(q.totals.discountCents)}`} />}
           <Line label={`Tax (${formatPct(q.taxRateBps)})`} value={usd(q.totals.taxCents)} />
           <div className="flex justify-between rounded-md bg-gray-700 px-3 py-2 text-base font-semibold text-white">
             <dt>Total</dt>
@@ -304,18 +306,38 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
         </dl>
         {!ro && (
           <div className="mt-3 flex justify-end">
-            <FormDialog button={q.discountCents ? "Change discount" : "Apply discount"} title="Discount" action={A.quoteDiscountAction.bind(null, id)}>
+            <FormDialog button={q.discountCents || q.discountBps ? "Change discount" : "Apply discount"} title="Discount" action={A.quoteDiscountAction.bind(null, id)}>
+              {savedDiscounts.length > 0 && (
+                <label className="block">
+                  <span className="label">Saved discount</span>
+                  <select name="discountId" className="input" defaultValue="">
+                    <option value="">None, type one in below</option>
+                    {savedDiscounts.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}, {discountValue(d)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <label>
-                  <span className="label">Discount ($)</span>
-                  <input name="discount" className="input" inputMode="decimal" defaultValue={q.discountCents ? (q.discountCents / 100).toFixed(2) : ""} placeholder="0.00" />
+                  <span className="label">Discount in</span>
+                  <select name="discountKind" className="input" defaultValue={q.discountBps ? "percent" : "amount"}>
+                    <option value="amount">Dollars</option>
+                    <option value="percent">Percent of the subtotal</option>
+                  </select>
                 </label>
                 <label>
+                  <span className="label">Discount</span>
+                  <input name="discount" className="input" inputMode="decimal" defaultValue={q.discountBps ? String(q.discountBps / 100) : q.discountCents ? (q.discountCents / 100).toFixed(2) : ""} placeholder="0" />
+                </label>
+                <label className="sm:col-span-2">
                   <span className="label">Label (shown to the customer)</span>
                   <input name="discountLabel" className="input" defaultValue={q.discountLabel} maxLength={120} placeholder="e.g. Winter special" />
                 </label>
               </div>
-              <p className="text-xs text-gray-500">Comes off before tax. Leave it blank to remove the discount.</p>
+              <p className="text-xs text-gray-500">Comes off before tax. A percent follows what the customer picks. Leave it blank to remove the discount.</p>
             </FormDialog>
           </div>
         )}

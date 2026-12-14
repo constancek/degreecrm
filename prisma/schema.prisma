@@ -59,6 +59,7 @@ model Company {
 
   jobs             Job[]
   leadSourceNames  LeadSourceName[]
+  discounts        Discount[]
   customFieldDefs  CustomField[]
   deals            Deal[]
   quotes           Quote[]
@@ -1599,6 +1600,24 @@ model RecurringVisit {
   @@index([doneOn, dueOn])
 }
 
+/// Saved discounts the owner sets per company (Settings -> Discounts); picked on Bulldog proposals. A pick is copied onto
+/// the proposal, so changing or turning off a saved discount never changes a proposal already made.
+model Discount {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  /// One of the two is set: a percent (basis points) or a dollar amount.
+  percentBps  Int?
+  amountCents Int?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+}
+
 /// What's owed for a plan. Paying is recorded by hand; nothing is charged.
 model PlanBill {
   id          String            @id @default(cuid())
@@ -1696,6 +1715,8 @@ model Quote {
   taxRateBps         Int         @default(0)
   depositBps         Int         @default(5000)
   discountCents      Int         @default(0)
+  /// A percent discount (basis points) off the subtotal of what the customer picks; when set it wins over discountCents.
+  discountBps        Int         @default(0)
   discountLabel      String      @default("")
   showSchedule       Boolean     @default(false)
   showSchedulePct    Boolean     @default(false)
