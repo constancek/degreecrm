@@ -157,6 +157,15 @@ export async function quoteDiscountAction(id: string, _prev: FormResult, fd: For
   });
 }
 
+export async function quoteTermsAction(id: string, _prev: FormResult, fd: FormData) {
+  const user = await requireOffice();
+  return run(id, () => Q.setQuoteTerms(user, id, { terms: s(fd, "terms") }));
+}
+export async function resetQuoteTermsAction(id: string) {
+  const user = await requireOffice();
+  return run(id, () => Q.setQuoteTerms(user, id, { terms: null }));
+}
+
 export async function quoteSettingsAction(id: string, _prev: FormResult, fd: FormData) {
   const user = await requireOffice();
   return run(id, async () => {

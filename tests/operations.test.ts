@@ -25,6 +25,7 @@ import { handleInbound, verifyQuoSignature } from "@/lib/services/messages";
 import { findSlots } from "@/lib/services/dispatch";
 import { handleFinancingEmail } from "@/lib/services/financing";
 import { ValidationError } from "@/lib/services/actor";
+import { getCompany } from "@/lib/services/company";
 import { makeUser, resetDb } from "./helpers";
 
 const discord = createMockDiscordClient();
@@ -397,5 +398,45 @@ describe("financing emails", () => {
     expect(res).toMatchObject({ matched: true, status: "approved" });
     const a = await db.activity.findFirstOrThrow({ where: { type: "financing", leadId: lead.id } });
     expect(a.body).toContain("Financing approved ($8,000)");
+  });
+});
+
+describe("review requests (Settings -> Automatic texts)", () => {
+  const tenAm = () => {
+    const d = new Date();
+    d.setUTCHours(15, 0, 0, 0);
+    return d;
+  };
+  let leadId = "";
+  async function paidLead() {
+    if (!leadId) leadId = (await signed("hvac")).lead.id;
+    await db.enrollment.deleteMany({ where: { leadId } });
+    await db.lead.update({ where: { id: leadId }, data: { stage: "payment_complete", stageChangedAt: new Date(Date.now() - 2 * 86_400_000) } });
+    return { id: leadId };
+  }
+  const reviewTexts = (leadId: string) => db.enrollment.count({ where: { leadId, sequence: { key: "review_request" } } });
+
+  it("moves paid leads on; texts the message from Settings only when it's on and a link is set", async () => {
+    const noLink = await paidLead();
+    expect(await requestReviews(tenAm())).toBe(1);
+    expect((await db.lead.findUniqueOrThrow({ where: { id: noLink.id } })).stage).toBe("review_requested");
+    expect(await reviewTexts(noLink.id)).toBe(0);
+
+    const company = await getCompany();
+    await db.setting.upsert({ where: { key: "company" }, create: { key: "company", value: { ...company, googleReviewUrl: "https://g.page/r/example/review" } }, update: { value: { ...company, googleReviewUrl: "https://g.page/r/example/review" } } });
+    await db.sequence.update({ where: { key: "review_request" }, data: { active: false } });
+    const off = await paidLead();
+    await requestReviews(tenAm());
+    expect((await db.lead.findUniqueOrThrow({ where: { id: off.id } })).stage).toBe("review_requested");
+    expect(await reviewTexts(off.id)).toBe(0);
+
+    await db.sequence.update({ where: { key: "review_request" }, data: { active: true } });
+    await db.sequenceStep.updateMany({ where: { sequence: { key: "review_request" } }, data: { template: "Thanks {firstName}! Review us: {reviewLink}" } });
+    const on = await paidLead();
+    await requestReviews(tenAm());
+    const e = await db.enrollment.findFirstOrThrow({ where: { leadId: on.id, sequence: { key: "review_request" } } });
+    await db.enrollment.update({ where: { id: e.id }, data: { nextSendAt: new Date(Date.now() - 1000) } });
+    await processDueEnrollments(nextAllowedSendTime(new Date()));
+    expect(quo.sent.at(-1)!.content).toContain("Review us: https://g.page/r/example/review");
   });
 });

@@ -43,7 +43,9 @@ type Loaded = Prisma.QuoteGetPayload<{ include: typeof include }>;
 function view(q: Loaded) {
   const totals = quoteTotals(q, q.status === "accepted" ? { packageId: q.acceptedPackageId, optionIds: q.acceptedOptionIds } : {});
   const expired = q.status === "sent" && Boolean(q.expiresOn && q.expiresOn < today());
-  return { ...q, totals, expired, link: quoteLink(q.token), editable: q.status === "draft" || q.status === "sent" };
+  // The terms that apply: its own, or (a draft without its own) today's terms from Settings, or what it was sent with.
+  const effectiveTerms = q.customTerms || q.status !== "draft" ? q.terms : q.company.quoteTerms;
+  return { ...q, totals, expired, effectiveTerms, link: quoteLink(q.token), editable: q.status === "draft" || q.status === "sent" };
 }
 export type QuoteView = ReturnType<typeof view>;
 
@@ -72,8 +74,8 @@ export function clientQuote(q: QuoteView, opts: { preview?: boolean } = {}): Cli
     sections: q.sections.map((x) => ({ id: x.id, title: x.title, body: x.body })),
     milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps })),
     clientNote: q.clientNote,
-    // A draft shows today's terms from Settings (what sending would copy on).
-    terms: q.status === "draft" || opts.preview && !q.terms ? q.company.quoteTerms : q.terms,
+    // A draft shows today's terms from Settings (what sending would copy on), unless it has its own.
+    terms: q.customTerms ? q.terms : q.status === "draft" || opts.preview && !q.terms ? q.company.quoteTerms : q.terms,
     files: q.files.filter((f) => f.shared).map((f) => ({ id: f.id, name: f.name, contentType: f.contentType })),
     accepted: q.status === "accepted" && q.acceptedAt ? { packageId: q.acceptedPackageId, optionIds: q.acceptedOptionIds, signerName: q.signerName ?? "", method: q.signatureMethod ?? "", at: q.acceptedAt.toISOString(), hasImage: Boolean(q.signatureImagePath) } : null,
     rejected: q.status === "rejected" && q.rejectedAt ? { at: q.rejectedAt.toISOString(), reason: q.rejectReason } : null,
@@ -405,6 +407,16 @@ export async function setQuoteDiscount(actor: Actor, quoteId: string, raw: { dis
   await edit(actor, quoteId, what ? `Discount set to ${what}` : "Discount removed", (tx) => tx.quote.update({ where: { id: quoteId }, data: input }));
 }
 
+/** Terms for this proposal only (null = go back to the terms in Settings -> Proposals). Draft or sent proposals only. */
+export async function setQuoteTerms(actor: Actor, quoteId: string, raw: { terms: string | null }) {
+  const terms = raw.terms === null ? null : z.string().trim().min(1, "Write the terms, or use the terms from Settings").max(100_000).parse(raw.terms);
+  await edit(actor, quoteId, terms === null ? "Terms set back to the ones in Settings" : "Terms changed for this proposal", async (tx, q) => {
+    if (terms !== null) return tx.quote.update({ where: { id: quoteId }, data: { customTerms: true, terms } });
+    // A sent proposal keeps showing what it was sent with until it is resent; refresh it to today's terms.
+    return tx.quote.update({ where: { id: quoteId }, data: { customTerms: false, terms: q.status === "draft" ? "" : q.company.quoteTerms } });
+  });
+}
+
 const settingsInput = z.object({
   depositBps: bps("The deposit"),
   taxRateBps: bps("The tax rate"),
@@ -537,7 +549,7 @@ export async function markQuoteSent(actor: Actor, id: string) {
     const q = await lock(tx, id);
     checkReady(q);
     if (q.status === "draft") {
-      await tx.quote.update({ where: { id }, data: { status: "sent", sentAt: new Date(), terms: q.company.quoteTerms } });
+      await tx.quote.update({ where: { id }, data: { status: "sent", sentAt: new Date(), ...(q.customTerms ? {} : { terms: q.company.quoteTerms }) } });
       await recordActivity(tx, actor, { type: "quote_sent", jobId: q.jobId, quoteId: id, body: `Proposal ${q.number} for ${formatCents(q.totals.totalCents)} is ready for the customer` });
       const deal = await tx.deal.findUnique({ where: { jobId: q.jobId } });
       if (deal && deal.stage !== "won" && deal.stage !== "proposal_sent") {
@@ -639,7 +651,7 @@ export async function approveWithoutSignature(actor: Actor, id: string, raw: { p
     const q = await lock(tx, id);
     if (q.status !== "draft" && q.status !== "sent") throw new ValidationError(`This proposal is ${q.status}`);
     checkReady(q);
-    if (q.status === "draft") await tx.quote.update({ where: { id }, data: { terms: q.company.quoteTerms, sentAt: new Date() } });
+    if (q.status === "draft") await tx.quote.update({ where: { id }, data: { ...(q.customTerms ? {} : { terms: q.company.quoteTerms }), sentAt: new Date() } });
     const fresh = await lock(tx, id);
     return approve(tx, actor, fresh, checkChoice(fresh, choice), { signatureMethod: "staff", signerName: name, typedSignature: `Approved without signature by ${nameOf(actor)}${raw.note ? `: ${raw.note.slice(0, 300)}` : ""}` });
   });
@@ -789,6 +801,7 @@ export async function duplicateQuote(actor: Actor, id: string) {
         discountCents: q.discountCents,
         discountBps: q.discountBps,
         discountLabel: q.discountLabel,
+        ...(q.customTerms ? { customTerms: true, terms: q.terms } : {}),
         crewNote: q.crewNote,
         companyNote: q.companyNote,
         expiresOn: q.company.quoteExpiresDays > 0 ? plusDays(today(), q.company.quoteExpiresDays) : null,

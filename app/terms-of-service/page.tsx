@@ -28,8 +28,8 @@ export default async function TermsOfServicePage() {
         <section>
           <p>
             These terms cover your use of {company.name}&apos;s online tools: the booking form, the proposal and payment pages at{" "}
-            <strong>go.cincydegreeofcomfort.com</strong>, and the staff customer management system (the &ldquo;CRM&rdquo;) at{" "}
-            <strong>app.cincydegreeofcomfort.com</strong> (together, the &ldquo;Service&rdquo;). By using the Service you agree to these terms
+            <strong>{process.env.CLIENT_HOST ?? "go.cincydegreeofcomfort.com"}</strong>, and the staff customer management system (the &ldquo;CRM&rdquo;) at{" "}
+            <strong>{process.env.APP_HOST ?? "app.cincydegreeofcomfort.com"}</strong> (together, the &ldquo;Service&rdquo;). By using the Service you agree to these terms
             and to our{" "}
             <Link href="/privacy" className="text-brand underline">
               Privacy Policy

@@ -13,6 +13,7 @@ import { getCompany, depositPercentFor } from "./company";
 import { sendProblems, getProposal, sendProposal } from "./proposals";
 import { recordPaperApproval } from "./signing";
 import { recordManualDeposit } from "./payments";
+import { reviewRequestsOn } from "./sequences";
 import { balanceCents, completeJob, createFinalInvoice, recordFinalPayment, sendReviewRequest } from "./jobs";
 import { RESCHEDULE_REASONS, needsReschedule, rescheduleVisit, scheduleVisit, updateVisitStatus, wrapUpVisit, type RescheduleReason } from "./visits";
 import { confirmBooking, windowTimes } from "./booking";
@@ -38,7 +39,7 @@ export type StagePlan =
   | { kind: "completeJob"; jobId: string; openVisits: number; balance: string }
   | { kind: "sendInvoice"; jobId: string; balance: string }
   | { kind: "recordPayment"; jobId: string; defaultDollars: string }
-  | { kind: "requestReview"; hasReviewLink: boolean };
+  | { kind: "requestReview"; textsCustomer: boolean };
 
 const ownerOnly = (actor: Actor): StagePlan | null =>
   runsService(actor) ? null : { kind: "blocked", message: "Only the office can do this step. Ask them, or use the job's buttons on My day." };
@@ -180,8 +181,7 @@ export async function planStageMove(actor: Actor, leadId: string, stage: LeadSta
     case "review_requested": {
       const blocked = ownerOnly(actor);
       if (blocked) return blocked;
-      const company = await getCompany();
-      return { kind: "requestReview", hasReviewLink: Boolean(company.googleReviewUrl) };
+      return { kind: "requestReview", textsCustomer: await reviewRequestsOn() };
     }
     default:
       return { kind: "simple" };

@@ -9,9 +9,10 @@ the user says so. Before each phase: post a short plan (files, models, routes, e
 ## Status
 
 - All six phases are built (see CHANGELOG.md). Now in "test with real accounts and fix" mode.
-- Open items to raise with the owner when everything else is done:
-  - **Review requests**: the owner hasn't decided how reviews should work yet (today: next-morning text with the
-    Google review link from Settings, then stage review_requested). Remind them to revisit this at the end.
+- Review requests (owner, 2026-12-14: "customizable and on/off"): the `review_request` sequence in Settings -> Automatic
+  texts (on/off, wording, delay, extra reminders). `requestReviews` still moves paid leads to review_requested the next
+  morning; it starts the text only when `reviewRequestsOn()` (sequence active + review link set). HVAC maintenance is
+  enrolled when the lead reaches payment_complete (`onLeadStageChanged`).
 
 ## Stack
 
@@ -126,7 +127,7 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Look (Hallmark "Terrazzo", restyle, 2026-12-13): app/tokens.css (theme tokens as `@theme`: paper, plate, ink, muted, rule,
   accent, fonts) and app/base.css (base rules) are imported by app/globals.css, which remaps Tailwind's gray/slate/stone to the
   warm paper-to-ink ramp, white to plate, blue to the rust signal, every radius to 0 and shadows to one hard offset. Controls are
-  ink (Degree) or Bulldog's purple (`[data-theme=remodel]`, also Montserrat heads). Fonts: Onest body, Syne heads, JetBrains Mono
+  ink (Degree) or Bulldog's red (`[data-theme=remodel]`, also Montserrat heads). Fonts: Onest body, Syne heads, JetBrains Mono
   (`code` utility) for numbers like BRG-1001. Never tracked capitals on labels; small heads (text-xs/sm) are the body face.
   Borders default to the theme's rule colour; shared classes are `@utility` blocks in `app/globals.css` (`input`, `label`,
   `btn-primary`, `btn-secondary`, `card`, `code`).
@@ -206,6 +207,11 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Repeats: lib/repeat.ts (`REPEAT_RULES`, `repeatDates`, pure). Bulldog `JobEvent.seriesId` groups one "Repeat" (job-schedule.ts).
   Degree `RecurringWork` + `RecurringVisit` (services/recurring-work.ts): like plan visits without billing; the tick
   (`tickRecurringWork`, every 10 min) closes booked visits and keeps open-ended work listed 12 months ahead.
+- Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
+  kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
+- Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`
+  subtracts `jobTaxCents` (signed Degree package, or approved proposal + accepted change orders) when false.
+- Hosts: `CLIENT_HOST_OLD` (comma list) keeps earlier client hosts serving sent links; new links use `CLIENT_HOST`.
 - services/discounts.ts: saved `Discount` per company (owner). `Quote.discountBps` (percent of the subtotal picked) wins over
   `discountCents` in `quoteTotals`; `setQuoteDiscount({ discountId })` copies a saved one. Seed and test reset clear the table.
 - services/estimate-templates.ts (Degree): `EstimateTemplate.data` = `toEditInput` shape without tax; `startFromTemplate` =

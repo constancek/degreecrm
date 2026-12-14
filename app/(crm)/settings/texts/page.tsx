@@ -13,7 +13,8 @@ export default async function TextsPage() {
       <h2 className="text-xl font-semibold">Automatic texts</h2>
       <p className="text-sm text-gray-600">
         Sent 9 am–8 pm Eastern, Monday to Saturday. A customer&apos;s reply, STOP, or the lead moving on stops the sequence. The
-        first automatic text to a customer always ends with &ldquo;Reply STOP to opt out.&rdquo; Placeholders: {SEQUENCE_PLACEHOLDERS}
+        first automatic text to a customer always ends with &ldquo;Reply STOP to opt out.&rdquo; The review request goes out only when a review
+        link is set in Settings, Company; turned off, paid jobs still move to Review requested without a text. Placeholders: {SEQUENCE_PLACEHOLDERS}
       </p>
       {sequences.map((s) => (
         <SequenceEditor

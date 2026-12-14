@@ -2,7 +2,7 @@
  * nav: the shell, kept · signature: the pipeline board and the job schedule, kept · states: empty, error, full (loading is the server render) · terrazzo: off-white
  * axes: light/geometric-sans/warm · posture: restrained · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P2 H2 E2 S2 R2 V2 · weakest: R, the screens keep their layouts, so the theme reaches them through Tailwind's gray, blue, white, radius and shadow tokens */
-/* Hallmark · waive 47b · Bulldog keeps its own purple and Montserrat heads: they are the brand the project names for that company */
+/* Hallmark · waive 47b · Bulldog is red with Montserrat heads (owner's choice) */
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./base.css" layer(base);
@@ -146,13 +146,13 @@
   --color-brand: var(--color-ink);
   --color-brand-dark: var(--color-ink-2);
 }
-/* Bulldog keeps the purple and the Montserrat heads the office chose for it; the signal follows. */
+/* Bulldog is red (owner's choice, 2026-12-14) with Montserrat heads; the signal follows. */
 [data-theme="remodel"] {
-  --color-brand: oklch(55% 0.21 283);
-  --color-brand-dark: oklch(48% 0.21 283);
-  --color-accent: oklch(55% 0.21 283);
-  --color-accent-soft: oklch(93% 0.035 285);
-  --color-focus: oklch(50% 0.22 283);
+  --color-brand: oklch(52% 0.2 27);
+  --color-brand-dark: oklch(45% 0.19 27);
+  --color-accent: oklch(52% 0.2 27);
+  --color-accent-soft: oklch(94% 0.03 25);
+  --color-focus: oklch(48% 0.2 27);
 }
 [data-theme="remodel"] :is(h1, h2) {
   font-family: var(--font-montserrat), var(--font-body);

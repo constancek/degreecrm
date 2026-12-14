@@ -53,3 +53,6 @@ next-env.d.ts
 
 # Hallmark design skill working files
 .hallmark/
+
+# Hallmark design skill (installed per project, not committed)
+.claude/skills/hallmark/

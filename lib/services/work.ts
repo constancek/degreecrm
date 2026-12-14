@@ -6,6 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { EXPENSE_CATEGORIES, EXPENSE_LABEL, threshold1099Cents, workLine } from "@/lib/work-labels";
 import { formatCents } from "@/lib/money";
+import { changeOrderTotals, quoteTotals } from "@/lib/quote-math";
 import { PAYOUT_LABEL } from "@/lib/crew-labels";
 import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
 import { recordActivity } from "./activity";
@@ -106,11 +107,26 @@ export const costInclude = {
   expenses: { orderBy: [{ date: "desc" }, { createdAt: "desc" }] },
   workEntries: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], include: { worker: { select: { firstName: true, lastName: true } } } },
   proposal: { select: { signedOptionId: true, selectedOptionId: true, options: { select: { id: true, subtotalCents: true, taxCents: true } } } },
+  company: { select: { costingIncludesTax: true } },
+  // Bulldog: the sales tax inside the job total comes from its approved proposal and accepted change orders.
+  quotes: {
+    where: { status: "accepted" },
+    select: { taxRateBps: true, depositBps: true, discountCents: true, discountBps: true, acceptedPackageId: true, acceptedOptionIds: true, items: true, packages: true, milestones: true },
+  },
+  changeOrders: { where: { status: "accepted" }, select: { taxRateBps: true, items: true } },
 } satisfies Prisma.JobInclude;
 
-export function costSums(job: Prisma.JobGetPayload<{ include: typeof costInclude }>) {
+/** Sales tax included in the job's total (Degree: the signed package; Bulldog: approved proposal + accepted change orders). */
+export function jobTaxCents(job: Prisma.JobGetPayload<{ include: typeof costInclude }>) {
   const option = job.proposal?.options.find((o) => o.id === (job.proposal!.signedOptionId ?? job.proposal!.selectedOptionId));
-  const priceCents = Math.max(0, job.totalCents - (option?.taxCents ?? 0));
+  const quoteTax = job.quotes.reduce((s, q) => s + quoteTotals(q, { packageId: q.acceptedPackageId, optionIds: q.acceptedOptionIds }).taxCents, 0);
+  const changeTax = job.changeOrders.reduce((s, c) => s + changeOrderTotals(c.items, c.taxRateBps).taxCents, 0);
+  return (option?.taxCents ?? 0) + quoteTax + changeTax;
+}
+
+/** A job's price against its costs. The company chooses whether the price counts sales tax (Settings -> Job costing). */
+export function costSums(job: Prisma.JobGetPayload<{ include: typeof costInclude }>) {
+  const priceCents = Math.max(0, job.totalCents - (job.company.costingIncludesTax ? 0 : jobTaxCents(job)));
   const materialsCents = job.purchaseOrders.reduce((s, p) => s + poTotalCents(p), 0);
   const laborCents = job.workEntries.reduce((s, w) => s + w.amountCents, 0);
   const otherCents = job.expenses.reduce((s, e) => s + e.amountCents, 0);
@@ -118,7 +134,7 @@ export function costSums(job: Prisma.JobGetPayload<{ include: typeof costInclude
   return { priceCents, materialsCents, laborCents, otherCents, costCents, profitCents: priceCents - costCents, marginPercent: priceCents > 0 ? Math.round(((priceCents - costCents) / priceCents) * 100) : null };
 }
 
-/** Everything the job has cost so far against its price. Service jobs are measured before sales tax. */
+/** Everything the job has cost so far against its price (with or without sales tax, per the company's setting). */
 export async function jobCosts(actor: Actor, jobId: string) {
   await findJob(actor, jobId);
   const job = await db.job.findUniqueOrThrow({

@@ -452,6 +452,36 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                 <p className="mt-2 line-clamp-4 text-sm whitespace-pre-line text-gray-600">{s.body}</p>
               </article>
             ))}
+            <article aria-label="Terms and conditions" className="rounded-lg border border-gray-200 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-semibold">Terms and conditions</h3>
+                  <p className="text-xs text-gray-500">
+                    {q.customTerms ? "Written for this proposal only." : (
+                      <>
+                        From <Link href="/settings?section=proposals" className="text-brand">Settings, Proposals</Link>, used on every proposal.
+                      </>
+                    )}
+                  </p>
+                </div>
+                {!ro && (
+                  <div className="flex flex-wrap gap-1">
+                    <FormDialog button="Edit terms for this proposal" className="btn-secondary px-2 py-1 text-xs" title="Terms for this proposal" wide action={A.quoteTermsAction.bind(null, id)}>
+                      <label className="block">
+                        <span className="label">Terms (only this proposal changes)</span>
+                        <textarea name="terms" rows={14} className="input mt-1" defaultValue={q.effectiveTerms} required />
+                      </label>
+                    </FormDialog>
+                    {q.customTerms && (
+                      <ActionButton className="btn-secondary px-2 py-1 text-xs" ask="Use the terms from Settings on this proposal instead?" action={A.resetQuoteTermsAction.bind(null, id)}>
+                        Use terms from Settings
+                      </ActionButton>
+                    )}
+                  </div>
+                )}
+              </div>
+              <p className="mt-2 line-clamp-4 text-sm whitespace-pre-line text-gray-600">{q.effectiveTerms || "No terms yet. Add them in Settings, Proposals, or write terms for this proposal."}</p>
+            </article>
           </div>
         )}
         {tab === "notes" && (

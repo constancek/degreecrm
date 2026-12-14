@@ -51,6 +51,8 @@ model Company {
   quoteTaxBps        Int         @default(0)
   quoteDepositBps    Int         @default(5000)
   quoteExpiresDays   Int         @default(30)
+  /// Job costing (cost cards, reports): true = a job's price includes the sales tax the customer pays; false = measured before tax.
+  costingIncludesTax Boolean     @default(false)
   /// Monthly goals the owner sets (Home): money collected and work sold. Null = no goal.
   goalCollectedCents Int?
   goalSoldCents      Int?
@@ -1751,6 +1753,8 @@ model Quote {
   companyNote        String      @default("")
   /// Terms text, copied from Settings when the proposal is sent (so later edits don't change what was signed).
   terms              String      @default("")
+  /// true = this proposal has its own terms (kept when sent); false = Settings -> Proposals terms are copied on when sent.
+  customTerms        Boolean     @default(false)
   /// Goes up with every edit.
   version            Int         @default(1)
   sentAt             DateTime?

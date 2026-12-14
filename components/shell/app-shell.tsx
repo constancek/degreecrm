@@ -101,7 +101,7 @@ export function AppShell({
   company: { name: string; color: string };
   switcher?: React.ReactNode;
   groups: NavGroup[];
-  /** "remodel" switches to Bulldog's purple accent and filled menu highlight. */
+  /** "remodel" switches to Bulldog's red accent and filled menu highlight. */
   theme: "service" | "remodel";
   create: CreateItem[];
   searchable: boolean;

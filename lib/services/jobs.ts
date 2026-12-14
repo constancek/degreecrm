@@ -11,8 +11,7 @@ import { recordActivity } from "./activity";
 import { changeStage, leadScope } from "./leads";
 import { enqueueDiscord, flushOutboxSoon } from "./outbox";
 import { sendCustomerText } from "./messages";
-import { enroll } from "./sequences";
-import { getCompany } from "./company";
+import { enroll, reviewRequestsOn } from "./sequences";
 
 const jobInclude = {
   lead: { include: { customer: true, property: true, assignedTo: { select: { id: true, name: true } } } },
@@ -271,22 +270,18 @@ export async function pollInvoices(limit = 30) {
   return paid;
 }
 
-/** Texts the review link (if set), moves the lead to review_requested, enrolls HVAC in maintenance. */
+/**
+ * Starts the "Review request" automatic text (Settings -> Automatic texts; only if it's on and a review link is set),
+ * moves the lead to review_requested, and enrolls HVAC in maintenance (if paying didn't already).
+ */
 export async function sendReviewRequest(leadId: string, actor: Actor = SYSTEM("Reviews")) {
-  const lead = await db.lead.findUniqueOrThrow({ where: { id: leadId }, include: { customer: true } });
-  const company = await getCompany();
-  if (company.googleReviewUrl) {
-    await sendCustomerText(actor, {
-      customerId: lead.customerId,
-      leadId: lead.id,
-      body: `Hi ${lead.customer.name.split(/\s+/)[0]}, thank you for choosing ${company.name}! If we did a great job, would you leave us a quick review? ${company.googleReviewUrl}`,
-    });
-  }
+  const lead = await db.lead.findUniqueOrThrow({ where: { id: leadId } });
+  if (await reviewRequestsOn()) await enroll("review_request", lead.id);
   await changeStage(actor, lead.id, "review_requested");
   if (lead.trade === "hvac") await enroll("maintenance", lead.id);
 }
 
-/** Scheduler: the morning after payment, ask for a review and enroll HVAC customers in maintenance. */
+/** Scheduler: the morning after payment, move paid leads on and (when review requests are on) start the review text. */
 export async function requestReviews(now = new Date()) {
   const etHour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }).format(now)) % 24;
   if (etHour < 9 || etHour >= 20) return 0;
@@ -297,7 +292,7 @@ export async function requestReviews(now = new Date()) {
     select: { id: true },
   });
   for (const lead of leads) await sendReviewRequest(lead.id);
-  if (leads.length) {
+  if (leads.length && (await reviewRequestsOn())) {
     await db.$transaction((tx) => enqueueDiscord(tx, { content: `⭐ Review requests sent to ${leads.length} customer(s).` }));
     await flushOutboxSoon();
   }

@@ -17,6 +17,7 @@ export const TRIGGERS = [
   { id: "estimate_visit", label: "Service call booked (with a tech)" },
   { id: "job_visit", label: "Job visit booked" },
   { id: "maintenance", label: "HVAC job paid (maintenance)" },
+  { id: "review_request", label: "Morning after the final payment (review request)" },
 ] as const;
 
 const STAGE_TRIGGERS = ["follow_up", "estimate_sent", "estimate_declined"];
@@ -88,7 +89,20 @@ export const DEFAULT_SEQUENCES: { key: string; name: string; trigger: string; st
       { offsetHours: 24 * 365, template: "Hi {firstName}, yearly tune-up time again! Reply to book." },
     ],
   },
+  {
+    // Turn off, reword, delay or add reminders in Settings -> Automatic texts. Sent only when a review link is set.
+    key: "review_request",
+    name: "Review request",
+    trigger: "review_request",
+    steps: [{ offsetHours: 0, template: "Hi {firstName}, thank you for choosing {companyName}! If we did a great job, would you leave us a quick review? {reviewLink}" }],
+  },
 ];
+
+/** Review requests go out only when the review sequence is on and a review link is set (Settings -> Company). */
+export async function reviewRequestsOn(): Promise<boolean> {
+  const [company, seq] = await Promise.all([getCompany(), db.sequence.findUnique({ where: { key: "review_request" }, select: { active: true } })]);
+  return Boolean(company.googleReviewUrl) && (seq?.active ?? true);
+}
 
 /** Creates the default sequences the first time (later edits in Settings are kept). */
 export async function ensureDefaultSequences() {
@@ -211,6 +225,10 @@ export async function onLeadStageChanged(leadId: string, to: string) {
   await stopEnrollments({ leadId, triggers: others }, `moved to ${to}`);
   if (to === "lost") await stopEnrollments({ leadId }, "marked lost");
   if (STAGE_TRIGGERS.includes(to)) await enroll(to, leadId);
+  if (to === "payment_complete") {
+    const lead = await db.lead.findUnique({ where: { id: leadId }, select: { trade: true } });
+    if (lead?.trade === "hvac") await enroll("maintenance", leadId);
+  }
 }
 
 /** Visit rescheduled: re-time pending reminders. */

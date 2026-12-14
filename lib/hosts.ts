@@ -8,11 +8,18 @@ export function hostnameOf(hostHeader: string | null | undefined): string {
 
 export function classifySite(
   hostname: string,
-  env: { APP_HOST?: string; CLIENT_HOST?: string } = { APP_HOST: process.env.APP_HOST, CLIENT_HOST: process.env.CLIENT_HOST },
+  env: { APP_HOST?: string; CLIENT_HOST?: string; CLIENT_HOST_OLD?: string } = {
+    APP_HOST: process.env.APP_HOST,
+    CLIENT_HOST: process.env.CLIENT_HOST,
+    CLIENT_HOST_OLD: process.env.CLIENT_HOST_OLD,
+  },
 ): Site {
   const app = env.APP_HOST?.toLowerCase();
   const client = env.CLIENT_HOST?.toLowerCase();
   if (client && hostname === client) return "client";
+  // Earlier client hosts (comma list) keep serving links that were already sent; new links use CLIENT_HOST.
+  const old = (env.CLIENT_HOST_OLD ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+  if (old.includes(hostname)) return "client";
   if (app && hostname === app) return "app";
   // Vercel preview / default deployment URLs act as the CRM.
   if (hostname.endsWith(".vercel.app")) return "app";

@@ -41,7 +41,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   search, next visit, tech, total and still owed. Bulldog's list already had this.
 - Settings: its own left menu (?section=company|team|crew|invoices|taxes|terms|notifications|connections, plus
   /settings/texts); one section per page. Non-owners see only Connections.
-- Bulldog look (owner asked for DripJobs-like, 2026-12-13): purple accent ([data-theme="remodel"] in globals.css),
+- Bulldog look (owner asked for DripJobs-like, 2026-12-13): red accent since 2026-12-14 ([data-theme="remodel"] in globals.css),
   titled menu groups Sales / Jobs / Documents / Team, Jobs pipeline board at /jobs/board (status columns, balance,
   dates, materials still to come, "Move to"), customer page money cards (open balance, lifetime revenue, unpaid
   invoices) and pill tabs. Layout only; no DripJobs logo, art or code. Degree keeps the Housecall Pro look.
@@ -149,7 +149,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   unused columns in Settings -> Pipeline columns ("New request" always shows). Hiding never moves a lead; the board offers
   "Show hidden columns (N leads)" when leads sit in one. Custom stages are not built: each stage drives texts and moves.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
-  keeps its purple + Montserrat heads. Layouts and wiring unchanged. Middle-dot meta lines are now commas (six that tests
+  is red (was purple) + Montserrat heads. Layouts and wiring unchanged. Middle-dot meta lines are now commas (six that tests
   check are kept); red/green/amber are remapped to the theme's error/success/ochre.
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from

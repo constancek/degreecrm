@@ -27,8 +27,8 @@ export default async function PrivacyPage() {
         <section>
           <p>
             {company.name} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) is a heating, cooling, plumbing and electrical contractor in Cincinnati, Ohio. We run a
-            customer management system (the &ldquo;CRM&rdquo;) at <strong>app.cincydegreeofcomfort.com</strong> and customer pages at{" "}
-            <strong>go.cincydegreeofcomfort.com</strong> to schedule visits, send proposals, collect signatures and payments, and keep in touch with
+            customer management system (the &ldquo;CRM&rdquo;) at <strong>{process.env.APP_HOST ?? "app.cincydegreeofcomfort.com"}</strong> and customer pages at{" "}
+            <strong>{process.env.CLIENT_HOST ?? "go.cincydegreeofcomfort.com"}</strong> to schedule visits, send proposals, collect signatures and payments, and keep in touch with
             our customers. This policy explains what information the CRM handles, why, and the choices you have.
           </p>
         </section>

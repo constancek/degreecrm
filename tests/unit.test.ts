@@ -29,6 +29,14 @@ describe("host routing", () => {
     expect(classifySite("degreecrm-git-main.vercel.app", env)).toBe("app");
     expect(classifySite("evil.example", env)).toBe("unknown");
   });
+  it("keeps serving earlier client hosts", () => {
+    const moved = { ...env, CLIENT_HOST: "customer.cincydegreeofcomfort.com", CLIENT_HOST_OLD: "go.cincydegreeofcomfort.com, x.test" };
+    expect(classifySite("customer.cincydegreeofcomfort.com", moved)).toBe("client");
+    expect(classifySite("go.cincydegreeofcomfort.com", moved)).toBe("client");
+    expect(classifySite("x.test", moved)).toBe("client");
+    expect(classifySite("go.cincydegreeofcomfort.com", env)).toBe("client");
+    expect(classifySite("other.cincydegreeofcomfort.com", moved)).toBe("unknown");
+  });
   it("limits the client host to client paths", () => {
     expect(isClientPath("/p/abc")).toBe(true);
     expect(isClientPath("/terms/v1")).toBe(true);

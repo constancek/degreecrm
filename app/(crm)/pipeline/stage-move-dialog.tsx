@@ -232,7 +232,7 @@ export function StageMoveDialog(props: {
         )}
         {plan.kind === "sendInvoice" && <p>Creates the QuickBooks invoice for {plan.balance}, emails it and texts the payment link.</p>}
         {plan.kind === "requestReview" && (
-          <p>{plan.hasReviewLink ? "Texts the customer your Google review link." : "No review link is set in Settings, so this only moves the card."}</p>
+          <p>{plan.textsCustomer ? "Texts the customer the review request from Settings, Automatic texts." : "Review requests are off or no review link is set in Settings, so this only moves the card."}</p>
         )}
 
         {error && <p role="alert" className="rounded bg-red-50 p-2 text-red-700">{error}</p>}

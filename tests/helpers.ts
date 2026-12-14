@@ -6,6 +6,8 @@ export async function resetDb() {
     `TRUNCATE "EstimateTemplate", "Discount", "RecurringVisit", "RecurringWork", "CustomField", "LeadSourceName", "TimeEntry", "CalendarEvent", "CustomerPortal", "Task", "JobLabel", "JobFile", "JobEvent", "ChangeOrder", "Quote", "QuoteTemplate", "QuoteSectionTemplate", "CatalogItem", "PlanTemplate", "CustomerPlan", "CustomerContact", "Equipment", "Invoice", "InvoicePayment", "Worker", "WorkEntry", "CrewPayment", "JobExpense", "JobTask", "ChecklistTemplate", "BookingRequest", "Message", "Enrollment", "Payment", "Signature", "Visit", "Deal", "Job", "LineItem", "ProposalOption", "Proposal", "LeadPhoto", "Setting", "Activity", "OutboxEvent", "OAuthToken", "OAuthCode", "OAuthClient", "Lead", "Property", "Customer", "User", "Counter" CASCADE`,
   );
   await db.company.updateMany({ data: { goalCollectedCents: null, goalSoldCents: null, hiddenStages: [] } });
+  await db.company.updateMany({ where: { kind: "remodel" }, data: { costingIncludesTax: true } });
+  await db.company.updateMany({ where: { kind: "service" }, data: { costingIncludesTax: false } });
 }
 
 export async function makeUser(role: "owner" | "tech" | "office", email: string, companyIds?: string[]): Promise<StaffActor> {
