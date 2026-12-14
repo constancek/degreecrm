@@ -8,6 +8,7 @@ export const SETTINGS_SECTIONS = [
   { key: "terms", label: "Terms and conditions", owner: true },
   { key: "texts", label: "Automatic texts", owner: true, href: "/settings/texts" },
   { key: "notifications", label: "Discord alerts", owner: true },
+  { key: "dripjobs", label: "Copy from DripJobs", owner: true },
   { key: "connections", label: "Connections", owner: false },
 ] as const;
 

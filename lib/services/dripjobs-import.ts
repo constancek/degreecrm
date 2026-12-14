@@ -1,0 +1,314 @@
+// Copy Bulldog's records out of DripJobs: customers, their notes, jobs, proposals, invoices and payments.
+// The file is built from DripJobs' own exports and pages (read only). Reading is separate from saving, so the owner
+// sees what will happen first. Every record keeps its DripJobs id (importRef), so running it twice adds nothing twice.
+// Nothing is texted or emailed, and nothing is sent to QuickBooks.
+
+import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
+import { randomToken } from "@/lib/crypto";
+import { db, type Tx } from "@/lib/db";
+import { normalizeEmail, normalizePhone } from "@/lib/phone";
+import { ForbiddenError, ValidationError, actorUserId, isOwner, type Actor } from "./actor";
+import { nextNumber } from "./companies";
+
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const money = z.number().int().min(-100_000_000).max(100_000_000);
+const text = (max: number) => z.string().trim().max(max);
+
+const fileSchema = z.object({
+  format: z.literal("dripjobs-export-1"),
+  customers: z
+    .array(
+      z.object({
+        ref: text(200).min(1),
+        name: text(200).min(1),
+        email: text(200).nullable(),
+        phone: text(60).nullable(),
+        street: text(200).nullable(),
+        unit: text(50).nullable(),
+        city: text(100).nullable(),
+        state: text(40).nullable(),
+        zip: text(10).nullable(),
+        source: text(200).nullable(),
+        since: ymd.nullable(),
+        notes: z.array(z.object({ text: text(20_000), at: z.string().nullable(), category: text(100).nullable() })).max(2_000),
+      }),
+    )
+    .max(20_000),
+  jobs: z
+    .array(
+      z.object({
+        ref: text(200).min(1),
+        customerRef: text(200).min(1),
+        title: text(200).min(1),
+        status: z.enum(["estimating", "scheduled", "in_progress", "on_hold", "completed", "cancelled"]),
+        stage: text(100).nullable(),
+        contractCents: money,
+        startDate: ymd.nullable(),
+        endDate: ymd.nullable(),
+        signedOn: ymd.nullable(),
+        flag: text(500).optional(),
+        proposal: z
+          .object({ number: text(40), date: ymd.nullable(), items: z.array(z.object({ description: text(1000), qty: z.number().min(0).max(1_000_000), unitCents: money, taxCents: money })).max(200) })
+          .optional(),
+        invoices: z
+          .array(
+            z.object({
+              ref: text(200).min(1),
+              number: text(40),
+              issuedOn: ymd,
+              dueOn: ymd,
+              taxCents: money,
+              totalCents: money,
+              items: z.array(z.object({ description: text(1000), qty: z.number().min(0).max(1_000_000), unitCents: money })).max(200),
+              payments: z
+                .array(
+                  z.object({
+                    ref: text(200).min(1),
+                    amountCents: money,
+                    paidOn: ymd,
+                    method: z.enum(["check", "zelle", "cash", "card", "bank", "cashapp", "financing", "other"]),
+                    reference: text(200),
+                  }),
+                )
+                .max(200),
+            }),
+          )
+          .max(50),
+      }),
+    )
+    .max(5_000),
+});
+type ImportFile = z.infer<typeof fileSchema>;
+
+export type DripJobsSummary = {
+  customers: { add: number; matched: number; already: number };
+  notes: number;
+  jobs: { add: number; already: number; byStatus: Record<string, number> };
+  invoices: number;
+  payments: { count: number; cents: number };
+  owedCents: number;
+  flags: string[];
+};
+
+function parse(raw: string): ImportFile {
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    throw new ValidationError("That isn't a DripJobs copy file. Pick the dripjobs-import.json file.");
+  }
+  const r = fileSchema.safeParse(json);
+  if (!r.success) throw new ValidationError(`That file doesn't look right: ${r.error.issues[0]?.path.join(".")} ${r.error.issues[0]?.message}`);
+  const refs = new Set(r.data.customers.map((c) => c.ref));
+  const missing = r.data.jobs.find((j) => !refs.has(j.customerRef));
+  if (missing) throw new ValidationError(`Job "${missing.title}" points to a customer who isn't in the file`);
+  for (const j of r.data.jobs)
+    for (const i of j.invoices) {
+      const sub = i.items.reduce((s, it) => s + Math.round(it.qty * it.unitCents), 0);
+      if (sub + i.taxCents !== i.totalCents) throw new ValidationError(`DripJobs invoice #${i.number}: the lines don't add up to its total`);
+    }
+  return r.data;
+}
+
+const noteRef = (customerRef: string, n: { text: string; at: string | null }) => "dj-note:" + createHash("sha256").update(`${customerRef}|${n.at}|${n.text}`).digest("hex").slice(0, 32);
+const day = (d: string) => new Date(`${d}T17:00:00Z`); // noon Eastern: the date never shifts
+
+/** Which customer in the CRM each DripJobs contact becomes: the one already copied, else same phone or email, else new. */
+async function matchCustomers(tx: Tx, file: ImportFile) {
+  const phones = file.customers.map((c) => normalizePhone(c.phone)).filter((v): v is string => Boolean(v));
+  const emails = file.customers.map((c) => normalizeEmail(c.email)).filter((v): v is string => Boolean(v));
+  const onFile = await tx.customer.findMany({
+    where: { OR: [{ importRef: { in: file.customers.map((c) => c.ref) } }, { phone: { in: phones } }, { email: { in: emails, mode: "insensitive" } }] },
+    select: { id: true, importRef: true, phone: true, email: true },
+  });
+  const byRef = new Map(onFile.filter((c) => c.importRef).map((c) => [c.importRef!, c.id]));
+  const byPhone = new Map(onFile.filter((c) => c.phone).map((c) => [c.phone!, c.id]));
+  const byEmail = new Map(onFile.filter((c) => c.email).map((c) => [c.email!.toLowerCase(), c.id]));
+  const result = new Map<string, { id: string; kind: "already" | "matched" | "new" }>();
+  const newByKey = new Map<string, string>(); // the same person twice in DripJobs becomes one customer
+  for (const c of file.customers) {
+    const phone = normalizePhone(c.phone);
+    const email = normalizeEmail(c.email);
+    const already = byRef.get(c.ref);
+    if (already) {
+      result.set(c.ref, { id: already, kind: "already" });
+      continue;
+    }
+    const existing = (phone && byPhone.get(phone)) || (email && byEmail.get(email.toLowerCase()));
+    if (existing) {
+      result.set(c.ref, { id: existing, kind: "matched" });
+      continue;
+    }
+    const keys = [phone, email?.toLowerCase(), !phone && !email ? `name:${c.name.toLowerCase()}|${(c.street ?? "").toLowerCase()}` : null].filter((k): k is string => Boolean(k));
+    const twin = keys.map((k) => newByKey.get(k)).find(Boolean);
+    const id = twin ?? randomUUID();
+    for (const k of keys) newByKey.set(k, id);
+    result.set(c.ref, { id, kind: twin ? "matched" : "new" });
+  }
+  return result;
+}
+
+async function plan(tx: Tx, file: ImportFile) {
+  const customers = await matchCustomers(tx, file);
+  const [jobsOnFile, notesOnFile] = await Promise.all([
+    tx.job.findMany({ where: { importRef: { in: file.jobs.map((j) => j.ref) } }, select: { importRef: true } }),
+    tx.activity.findMany({ where: { importRef: { in: file.customers.flatMap((c) => c.notes.map((n) => noteRef(c.ref, n))) } }, select: { importRef: true } }),
+  ]);
+  const jobDone = new Set(jobsOnFile.map((j) => j.importRef));
+  const noteDone = new Set(notesOnFile.map((n) => n.importRef));
+  const jobs = file.jobs.filter((j) => !jobDone.has(j.ref));
+  const notes = file.customers.flatMap((c) => c.notes.filter((n) => n.text && !noteDone.has(noteRef(c.ref, n))).map((n) => ({ c, n })));
+  const invoices = jobs.flatMap((j) => j.invoices);
+  const payments = invoices.flatMap((i) => i.payments);
+  const kinds = [...customers.values()];
+  const summary: DripJobsSummary = {
+    customers: { add: new Set(kinds.filter((k) => k.kind === "new").map((k) => k.id)).size, matched: kinds.filter((k) => k.kind === "matched").length, already: kinds.filter((k) => k.kind === "already").length },
+    notes: notes.length,
+    jobs: { add: jobs.length, already: jobDone.size, byStatus: jobs.reduce<Record<string, number>>((m, j) => ({ ...m, [j.status]: (m[j.status] ?? 0) + 1 }), {}) },
+    invoices: invoices.length,
+    payments: { count: payments.length, cents: payments.reduce((s, p) => s + p.amountCents, 0) },
+    owedCents: invoices.reduce((s, i) => s + i.totalCents - i.payments.reduce((t, p) => t + p.amountCents, 0), 0),
+    flags: jobs.filter((j) => j.flag).map((j) => `${j.title}: ${j.flag}`),
+  };
+  return { customers, jobs, notes, summary };
+}
+
+function ownerOnly(actor: Actor) {
+  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can copy records in from DripJobs");
+}
+
+async function bulldog(tx: Tx) {
+  const company = await tx.company.findFirst({ where: { kind: "remodel" }, orderBy: { createdAt: "asc" } });
+  if (!company) throw new ValidationError("There's no remodeling company set up to copy these into");
+  return company;
+}
+
+/** What copying this file would do. Saves nothing. */
+export async function previewDripJobsImport(actor: Actor, raw: string) {
+  ownerOnly(actor);
+  const file = parse(raw);
+  await bulldog(db as unknown as Tx);
+  return (await plan(db as unknown as Tx, file)).summary;
+}
+
+export async function importDripJobs(actor: Actor, raw: string) {
+  ownerOnly(actor);
+  const file = parse(raw);
+  const userId = actorUserId(actor);
+  return db.$transaction(
+    async (tx) => {
+      // One copy at a time, so a double click can't add everything twice.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('dripjobs-import'))`;
+      const company = await bulldog(tx);
+      const p = await plan(tx, file);
+      const byRef = new Map(file.customers.map((c) => [c.ref, c]));
+
+      // Customers: new ones get their address, lead source and DripJobs start date; existing ones are left as they are.
+      const made = new Set<string>();
+      for (const c of file.customers) {
+        const m = p.customers.get(c.ref)!;
+        if (m.kind === "already" || made.has(m.id)) continue;
+        if (m.kind === "new") {
+          made.add(m.id);
+          await tx.customer.create({
+            data: {
+              id: m.id,
+              importRef: c.ref,
+              name: c.name,
+              phone: normalizePhone(c.phone),
+              email: normalizeEmail(c.email),
+              notes: [c.source ? `Lead source: ${c.source}` : "", "Copied from DripJobs"].filter(Boolean).join("\n"),
+              ...(c.since ? { createdAt: day(c.since) } : {}),
+            },
+          });
+          if (c.street)
+            await tx.property.create({
+              data: { customerId: m.id, street: c.street, unit: c.unit, city: c.city || "Cincinnati", state: (c.state && /^[A-Za-z]{2}$/.test(c.state) ? c.state : "OH").toUpperCase(), zip: c.zip },
+            });
+          await tx.activity.create({ data: { type: "customer_created", customerId: m.id, body: "Copied from DripJobs", userId } });
+        }
+      }
+
+      for (const { c, n } of p.notes) {
+        const at = n.at ? new Date(n.at) : null;
+        await tx.activity.create({
+          data: {
+            type: "note",
+            importRef: noteRef(c.ref, n),
+            customerId: p.customers.get(c.ref)!.id,
+            body: n.text,
+            data: { source: "dripjobs", category: n.category },
+            userId: null,
+            ...(at && !Number.isNaN(at.getTime()) ? { createdAt: at } : {}),
+          },
+        });
+      }
+
+      for (const j of p.jobs) {
+        const customerId = p.customers.get(j.customerRef)!.id;
+        const c = byRef.get(j.customerRef)!;
+        const property = c.street ? await tx.property.findFirst({ where: { customerId, street: { equals: c.street, mode: "insensitive" } }, select: { id: true } }) : null;
+        const number = `${company.jobPrefix}-${await nextNumber(tx, `job_${company.id}`)}`;
+        const proposalLines = j.proposal?.items.map((i) => `- ${i.description}: ${i.qty} × $${(i.unitCents / 100).toFixed(2)}${i.taxCents ? ` + $${(i.taxCents / 100).toFixed(2)} tax` : ""}`) ?? [];
+        const notes = [
+          `Copied from DripJobs${j.stage ? ` (stage: ${j.stage})` : ""}.`,
+          j.signedOn ? `Proposal signed ${j.signedOn}.` : "",
+          j.proposal ? `DripJobs proposal #${j.proposal.number}${j.proposal.date ? ` from ${j.proposal.date}` : ""}:\n${proposalLines.join("\n")}` : "",
+          j.flag ?? "",
+        ]
+          .filter(Boolean)
+          .join("\n");
+        const job = await tx.job.create({
+          data: {
+            companyId: company.id,
+            importRef: j.ref,
+            number,
+            customerId,
+            propertyId: property?.id ?? null,
+            title: j.title,
+            status: j.status,
+            totalCents: j.contractCents,
+            depositCents: 0,
+            startDate: j.startDate,
+            endDate: j.endDate,
+            notes,
+            completedAt: j.status === "completed" ? day(j.endDate ?? j.invoices[0]?.issuedOn ?? new Date().toISOString().slice(0, 10)) : null,
+            ...(j.proposal?.date ? { createdAt: day(j.proposal.date) } : j.invoices[0] ? { createdAt: day(j.invoices[0].issuedOn) } : {}),
+          },
+        });
+        await tx.activity.create({ data: { type: "job_created", jobId: job.id, body: `Job ${number} copied from DripJobs`, userId } });
+
+        for (const i of j.invoices) {
+          const invNumber = `${company.jobPrefix}-INV-${await nextNumber(tx, `invoice_${company.id}`)}`;
+          const inv = await tx.invoice.create({
+            data: {
+              companyId: company.id,
+              jobId: job.id,
+              importRef: i.ref,
+              number: invNumber,
+              token: randomToken(),
+              status: "sent",
+              title: j.title,
+              issuedOn: i.issuedOn,
+              dueOn: i.dueOn,
+              taxCents: i.taxCents,
+              notes: `DripJobs invoice #${i.number}`,
+              sentAt: day(i.issuedOn),
+              createdByName: "Copied from DripJobs",
+              createdAt: day(i.issuedOn),
+              items: { create: i.items.map((it, n) => ({ sortOrder: n, description: it.description, qty: it.qty, unitCents: it.unitCents })) },
+            },
+          });
+          for (const pay of i.payments)
+            await tx.invoicePayment.create({
+              data: { invoiceId: inv.id, importRef: pay.ref, amountCents: pay.amountCents, paidOn: pay.paidOn, method: pay.method, reference: pay.reference, addedByName: "Copied from DripJobs" },
+            });
+          await tx.activity.create({ data: { type: "invoice_created", jobId: job.id, body: `Invoice ${invNumber} copied from DripJobs invoice #${i.number}`, userId } });
+        }
+      }
+      return p.summary;
+    },
+    { timeout: 120_000 },
+  );
+}

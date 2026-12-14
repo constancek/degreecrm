@@ -45,8 +45,13 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   titled menu groups Sales / Jobs / Documents / Team, Jobs pipeline board at /jobs/board (status columns, balance,
   dates, materials still to come, "Move to"), customer page money cards (open balance, lifetime revenue, unpaid
   invoices) and pill tabs. Layout only; no DripJobs logo, art or code. Degree keeps the Housecall Pro look.
-- Customer import also reads Lead Source (kept in notes) and Created Date (customer since). DripJobs contacts export
-  (55 rows -> 53 customers) dry-run clean; live import waits for the owner's OK.
+- Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
+- Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
+  DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs
+  (signed jobs, open proposals as Estimating, rejected as Cancelled), invoices with lines, payments. Preview first; every
+  row keeps its DripJobs id in `importRef` (unique) so a second run adds nothing. Matches existing customers by phone/email.
+  Real file trial (2026-12-13, test DB): 53 customers, 117 notes, 15 jobs, 12 invoices, 14 payments, $61,244.14 received,
+  $97,818.21 owed, matching DripJobs. The owner runs it in the live app.
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).

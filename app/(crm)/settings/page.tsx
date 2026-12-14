@@ -30,6 +30,7 @@ const NOTICES: Record<string, string> = {
   forbidden: "Only the owner can connect QuickBooks.",
 };
 
+import { DripJobsImport } from "./dripjobs-import";
 import { sectionsFor, type SettingsSection } from "./sections";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
@@ -112,6 +113,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       />
     );
   }
+
+  if (section === "dripjobs") return <DripJobsImport />;
 
   if (section === "notifications") {
     const discordStages = await getDiscordStages();

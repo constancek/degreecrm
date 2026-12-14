@@ -169,6 +169,9 @@ model Customer {
   contacts   CustomerContact[]
   plans      CustomerPlan[]
 
+  /// Where this record came from when copied in from another system, e.g. dj-contact:<id>. Stops double imports.
+  importRef String? @unique
+
   @@index([phone])
   @@index([email])
 }
@@ -257,6 +260,9 @@ model Activity {
   customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
   job      Job?      @relation(fields: [jobId], references: [id], onDelete: Cascade)
   user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  /// e.g. dj-note:<hash> when copied in from DripJobs.
+  importRef String? @unique
 
   @@index([leadId, createdAt])
   @@index([customerId, createdAt])
@@ -684,6 +690,9 @@ model Job {
   expenses       JobExpense[]
   tasks          JobTask[]
   invoices       Invoice[]
+
+  /// e.g. dj-job:<id> when copied in from DripJobs. Stops double imports.
+  importRef String? @unique
 
   @@index([status])
   @@index([leadId])
@@ -1327,6 +1336,9 @@ model Invoice {
   items    InvoiceItem[]
   payments InvoicePayment[]
 
+  /// e.g. dj-invoice:552437 when copied in from DripJobs.
+  importRef String? @unique
+
   @@index([jobId])
   @@index([companyId, status, dueOn])
 }
@@ -1357,6 +1369,9 @@ model InvoicePayment {
   createdAt   DateTime         @default(now())
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  /// e.g. dj-payment:684078 when copied in from DripJobs.
+  importRef String? @unique
 
   @@index([invoiceId])
   @@index([paidOn])
