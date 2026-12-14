@@ -6,6 +6,7 @@ import { formatYmd } from "@/lib/format";
 import { formatCents } from "@/lib/money";
 import { PRESETS, reportRange } from "@/lib/report-range";
 import { easternYmd } from "@/lib/services/dispatch";
+import { goalHistory } from "@/lib/services/goals";
 import { contractReport, jobReport, moneyReport, owedReport, salesReport, visitReport, type SalesRow } from "@/lib/services/reports";
 
 export const metadata: Metadata = { title: "Reports" };
@@ -18,14 +19,16 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   if (user.role !== "owner") redirect("/jobs");
   const range = reportRange(await searchParams, easternYmd(new Date()));
   const service = current.kind === "service";
-  const [cash, owed, jobs, sales, visits, contracts] = await Promise.all([
+  const [cash, owed, jobs, sales, visits, contracts, goals] = await Promise.all([
     moneyReport(user, current.id, range),
     owedReport(user, current.id),
     jobReport(user, current.id, range),
     service ? salesReport(user, range) : null,
     service ? visitReport(user, range) : null,
     service ? null : contractReport(user, current.id, range),
+    goalHistory(user, current.id, easternYmd(new Date())),
   ]);
+  const ofGoal = (c: number, goal: number | null) => (goal ? `${Math.round((c / goal) * 100)}%` : "");
   const query = `from=${range.from}&to=${range.to}`;
 
   return (
@@ -65,6 +68,17 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         <Stat label="Profit on finished jobs" value={money(jobs.profitCents)} note={jobs.marginPercent == null ? "No jobs finished" : `${jobs.marginPercent}% of ${money(jobs.priceCents)}`} />
         <Stat label="Owed to you today" value={money(owed.totalCents)} />
       </dl>
+
+      <Section title="Monthly goals">
+        <Table
+          head={["Month", "Collected", "Of goal", "Sold", "Of goal"]}
+          rows={goals.rows.map((m) => [monthName(m.month), money(m.collectedCents), ofGoal(m.collectedCents, goals.goals.collectedCents), money(m.soldCents), ofGoal(m.soldCents, goals.goals.soldCents)])}
+        />
+        <p className="mt-3 text-sm text-gray-600">
+          The last six months, whatever dates are picked above; this month so far. {service ? "Sold = estimates signed (the chosen package, before tax)." : "Sold = proposals and change orders accepted."}{" "}
+          {goals.goals.collectedCents || goals.goals.soldCents ? "Goals are set on Home." : "Set goals on Home."}
+        </p>
+      </Section>
 
       <Section title="Money in and out" download={cash.inCents ? `/reports/export?what=payments&${query}` : undefined} downloadLabel="Download payments">
         {cash.months.length === 0 ? (

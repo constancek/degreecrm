@@ -120,6 +120,9 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   category, rounded to cents or dollars; preview first). Sent proposals keep their prices.
 - Job templates (JOB-05, Bulldog): a saved checklist (Jobs -> Saved checklists) can also hold a job name, notes, materials
   budget and labels. New job -> "Start from a template" fills those in; creating the job adds the items and labels.
+- Monthly goals (RPT-02, owner, per company): "Set goals" on Home (collected and sold each month); Home shows this month
+  so far with a bar and an even-pace mark; Reports -> Monthly goals shows the last six months. Collected = Money in; sold =
+  Degree estimates signed (pre-tax), Bulldog proposals + change orders accepted.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
   keeps its purple + Montserrat heads. Layouts and wiring unchanged. Remaining Hallmark items: inline middle-dot meta lines
   (about 100, six are checked by tests), status colours (emerald/amber/red) still Tailwind defaults.

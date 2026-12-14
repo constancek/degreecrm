@@ -6,6 +6,9 @@ import { formatCents } from "@/lib/money";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { easternYmd } from "@/lib/services/dispatch";
 import { homeSummary } from "@/lib/services/home";
+import { goalProgress } from "@/lib/services/goals";
+import { isOwner } from "@/lib/services/actor";
+import { GoalsSection } from "./goals";
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
 import { Badge } from "@/components/ui/badge";
 import { formatYmd, timeAgo } from "@/lib/format";
@@ -18,7 +21,7 @@ const VISIT_STATUS: Record<string, string> = { scheduled: "Scheduled", en_route:
 export default async function HomePage() {
   const { user, current } = await companyScope();
   const today = easternYmd(new Date());
-  const h = await homeSummary(user, current, today);
+  const [h, goals] = await Promise.all([homeSummary(user, current, today), isOwner(user) ? goalProgress(user, current.id, today) : null]);
   const first = (user.name ?? "").split(/\s+/)[0];
   const dateLabel = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric" }).format(new Date());
 
@@ -46,6 +49,14 @@ export default async function HomePage() {
           </>
         )}
       </div>
+
+      {goals && (
+        <GoalsSection
+          companyId={current.id}
+          progress={goals}
+          soldHelp={current.kind === "service" ? "Sold = estimates signed this month (the chosen package, before tax)." : "Sold = proposals and change orders customers accepted this month."}
+        />
+      )}
 
       {h.kind === "service" ? (
         <div className="mt-6 grid gap-4 lg:grid-cols-2">

@@ -26,33 +26,36 @@ enum CompanyKind {
 /// The businesses run from this CRM. Each has its own jobs, crew and screens; customers are shared.
 model Company {
   /// Short stable id: "degree", "bulldog".
-  id               String      @id
-  name             String
-  shortName        String
-  kind             CompanyKind
+  id                 String      @id
+  name               String
+  shortName          String
+  kind               CompanyKind
   /// Job numbers look like BRG-1001.
-  jobPrefix        String
+  jobPrefix          String
   /// Header color.
-  color            String      @default("#1e3a5f")
+  color              String      @default("#1e3a5f")
   /// Name on contractor agreements, e.g. "Bulldog Remodel Group LLC". Blank = name.
-  legalName        String      @default("")
-  phone            String      @default("")
+  legalName          String      @default("")
+  phone              String      @default("")
   /// Quo number (E.164) crew texts come from. Blank: Degree uses QUO_INBOX_ID, others don't text.
-  textFrom         String      @default("")
+  textFrom           String      @default("")
   /// Contractor agreement wording; blank = DEFAULT_AGREEMENT. Each change is a new version to sign.
-  agreementText    String      @default("")
-  agreementVersion Int         @default(1)
+  agreementText      String      @default("")
+  agreementVersion   Int         @default(1)
   /// How customers can pay, shown on every invoice, e.g. "Checks to Bulldog Remodel Group".
-  payInstructions  String      @default("")
+  payInstructions    String      @default("")
   /// Days until a new invoice is due.
-  invoiceDueDays   Int         @default(7)
+  invoiceDueDays     Int         @default(7)
   /// Bulldog proposals: terms printed on every proposal (markdown), default sales tax and deposit, days until a proposal expires (0 = never).
-  quoteTerms       String      @default("")
-  quoteTaxBps      Int         @default(0)
-  quoteDepositBps  Int         @default(5000)
-  quoteExpiresDays Int         @default(30)
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
+  quoteTerms         String      @default("")
+  quoteTaxBps        Int         @default(0)
+  quoteDepositBps    Int         @default(5000)
+  quoteExpiresDays   Int         @default(30)
+  /// Monthly goals the owner sets (Home): money collected and work sold. Null = no goal.
+  goalCollectedCents Int?
+  goalSoldCents      Int?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
 
   jobs             Job[]
   deals            Deal[]

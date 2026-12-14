@@ -12,6 +12,7 @@ async function main() {
   if (process.env.VERCEL_ENV === "production") throw new Error("Refusing to seed production");
 
   await db.$transaction([
+    db.company.updateMany({ data: { goalCollectedCents: null, goalSoldCents: null } }),
     db.calendarEvent.deleteMany(),
     db.jobLabel.deleteMany(),
     db.message.deleteMany(),
