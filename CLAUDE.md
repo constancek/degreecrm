@@ -236,6 +236,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   Refunds: `refundPayment` (owner, online payments only; `InvoicePayment.refundedCents` stops counting as paid in `invoiceSums`).
   Acorn (Bulldog): `Company.payments.financingOn/acornLink/financingAprBps/financingMonths`, widget on /q (`quoteFinancing`),
   /q/<token>/financing logs `financing_opened` and redirects; financing.ts puts Acorn emails on that job; /financing lists them.
+- Invoice editor (Phase 4 part 1): `InvoiceAdjustment` (late_fee / discount; `applyAdjustment` fixed or % of what's owed, allowed
+  after payments; `removeAdjustment`), counted by `invoiceSums` (every caller must include `adjustments`). `Invoice.taxBps` + `InvoiceItem.taxable`:
+  with a rate, `saveInvoice` works `taxCents` out (`lineTaxCents`); null = typed amount. `saveInvoiceDetails` (number, salesperson,
+  address; `site` on the view = `property ?? job.property`). Editor "Add from products" = active CatalogItems.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

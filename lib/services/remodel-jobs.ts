@@ -204,7 +204,7 @@ export async function remodelBoard(actor: Actor, companyId: string, today: strin
     include: {
       customer: { select: { id: true, name: true, notes: true } },
       property: { select: { street: true, city: true } },
-      invoices: { orderBy: { createdAt: "desc" }, include: { items: { select: { qty: true, unitCents: true } }, payments: { select: { amountCents: true } } } },
+      invoices: { orderBy: { createdAt: "desc" }, include: { items: { select: { qty: true, unitCents: true } }, payments: { select: { amountCents: true, refundedCents: true } }, adjustments: { select: { kind: true, amountCents: true } } } },
       purchaseOrders: { where: { status: { not: "cancelled" } }, include: { items: { select: { status: true } } } },
       labels: { select: { id: true, name: true, color: true }, orderBy: { sortOrder: "asc" } },
     },

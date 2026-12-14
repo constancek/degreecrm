@@ -175,6 +175,7 @@ model User {
   id                        String       @id @default(cuid())
   name                      String
   email                     String       @unique
+  invoicesSold              Invoice[]    @relation("InvoiceSalesperson")
   role                      Role         @default(tech)
   phone                     String?
   image                     String?
@@ -285,6 +286,7 @@ model Property {
   equipment Equipment[]
   plans     CustomerPlan[]
   recurring RecurringWork[]
+  invoices  Invoice[] @relation("InvoiceAddress")
   quotes    Quote[]
 
   @@index([customerId])
@@ -1455,14 +1457,23 @@ model Invoice {
   payOptions    Json?
   /// The proposal this is the deposit invoice of (Approve & Pay).
   quoteId       String?
+  /// Sales tax rate on the taxable lines (basis points). Null = `taxCents` is typed in as an amount.
+  taxBps        Int?
+  /// Who sold it (shown on the invoice). Null = nobody picked.
+  salespersonId String?
+  /// The address it's for; null = the job's address.
+  propertyId    String?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  company   Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  job       Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  items     InvoiceItem[]
-  payments  InvoicePayment[]
-  checkouts PaymentCheckout[]
+  company     Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  job         Job                  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  salesperson User?                @relation("InvoiceSalesperson", fields: [salespersonId], references: [id], onDelete: SetNull)
+  property    Property?            @relation("InvoiceAddress", fields: [propertyId], references: [id], onDelete: SetNull)
+  items       InvoiceItem[]
+  payments    InvoicePayment[]
+  checkouts   PaymentCheckout[]
+  adjustments InvoiceAdjustment[]
 
   /// e.g. dj-invoice:552437 when copied in from DripJobs.
   importRef String? @unique
@@ -1480,10 +1491,33 @@ model InvoiceItem {
   details     String @default("")
   qty         Float  @default(1)
   unitCents   Int    @default(0)
+  /// Counts toward sales tax when the invoice has a tax rate.
+  taxable     Boolean @default(true)
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId, sortOrder])
+}
+
+/// A late fee or discount put on an invoice after it was made (DripJobs "Apply Late Fee" / "Apply Discount").
+/// Allowed on sent invoices with payments; changes what's owed, never the lines.
+model InvoiceAdjustment {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  /// "late_fee" adds to the total, "discount" takes off it.
+  kind        String
+  name        String
+  note        String   @default("")
+  /// Always positive; `kind` decides the sign.
+  amountCents Int
+  /// Set when it was worked out as a percent (shown next to the name).
+  percentBps  Int?
+  addedByName String   @default("")
+  createdAt   DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
 }
 
 /// Money received, typed in by the office. Nothing is charged here.

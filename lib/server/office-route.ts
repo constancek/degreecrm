@@ -15,11 +15,12 @@ export async function officeRoute(fn: (user: StaffActor) => Promise<Response>): 
 }
 
 /** A private file, shown in the browser and never cached by anything shared. */
-export function privateFile(body: Uint8Array, mime: string, filename: string) {
+/** `download`: save it (attachment) instead of opening it in the browser. */
+export function privateFile(body: Uint8Array, mime: string, filename: string, download = false) {
   return new Response(Buffer.from(body), {
     headers: {
       "content-type": mime,
-      "content-disposition": `inline; filename="${filename.replace(/[^\w.\- ]/g, "_")}"`,
+      "content-disposition": `${download ? "attachment" : "inline"}; filename="${filename.replace(/[^\w.\- ]/g, "_")}"`,
       "cache-control": "private, no-store",
       "x-content-type-options": "nosniff",
     },

@@ -10,10 +10,12 @@ import { InvoicePaper } from "@/components/invoices/invoice-paper";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime, formatYmd } from "@/lib/format";
 import { INVOICE_STATE_LABEL, INVOICE_STATE_TONE, PAY_METHOD_LABEL } from "@/lib/invoice-labels";
-import { formatCents } from "@/lib/money";
+import { formatCents, formatRate } from "@/lib/money";
 import { NotFoundError } from "@/lib/services/actor";
 import { easternYmd } from "@/lib/services/dispatch";
-import { contractSummary, getInvoice, listInvoices } from "@/lib/services/invoices";
+import { contractSummary, getInvoice, invoiceAddressChoices, invoiceProducts, invoiceSalespeople, listInvoices } from "@/lib/services/invoices";
+import { applyAdjustmentAction, saveInvoiceDetailsAction } from "../../invoice-actions";
+import { DiscountFields, LateFeeFields, RemoveAdjustment } from "./invoice-adjust";
 import { requireOffice } from "@/lib/session";
 import { SendPanel as MessagePanel } from "@/components/messages/send-panel";
 import { InvoiceEditor } from "./invoice-editor";
@@ -35,6 +37,8 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
   const jobInvoices = await listInvoices(user, { companyId: inv.companyId, jobId: inv.jobId, filter: "all" });
   const contract = contractSummary(inv.job.totalCents, jobInvoices.filter((i) => i.id !== id));
   const editable = inv.status !== "void" && inv.payments.length === 0;
+  const [products, salespeople, addresses] = await Promise.all([editable ? invoiceProducts(user, inv.companyId) : [], invoiceSalespeople(user, inv.companyId), invoiceAddressChoices(user, id)]);
+  const addr = (a: { street: string; unit: string | null; city: string; state: string; zip: string | null }) => [a.street + (a.unit ? ` ${a.unit}` : ""), a.city, [a.state, a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const c = inv.job.customer;
 
   return (
@@ -45,26 +49,108 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
       <div className="mt-1 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{inv.number}</h1>
         <Badge label={INVOICE_STATE_LABEL[inv.state]} tone={INVOICE_STATE_TONE[inv.state]} />
-        <a href={`/invoices/${id}/pdf`} target="_blank" className="text-sm text-brand hover:underline">
-          PDF
-        </a>
       </div>
       <p className="text-sm text-gray-600">{[c?.name, inv.job.number].filter(Boolean).join(", ")}</p>
+      <div aria-label="More actions" role="group" className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        {inv.status !== "void" && (
+          <>
+            <FormDialog button="Apply late fee" title="Apply late fee" action={applyAdjustmentAction.bind(null, id, "late_fee")}>
+              <LateFeeFields balanceCents={inv.balanceCents} />
+            </FormDialog>
+            {inv.balanceCents > 0 && (
+              <FormDialog button="Apply discount" title="Apply discount" action={applyAdjustmentAction.bind(null, id, "discount")}>
+                <DiscountFields balanceCents={inv.balanceCents} />
+              </FormDialog>
+            )}
+          </>
+        )}
+        <a href={`/invoices/${id}/pdf?download=1`} className="btn-secondary">
+          Download PDF
+        </a>
+        {inv.status !== "draft" && (
+          <a href={inv.link} target="_blank" rel="noreferrer" className="btn-secondary">
+            Customer view
+          </a>
+        )}
+      </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0">
           {editable ? (
             <InvoiceEditor
               key={inv.version}
-              inv={{ id, version: inv.version, sent: inv.status === "sent", title: inv.title, issuedOn: inv.issuedOn, dueOn: inv.dueOn, taxCents: inv.taxCents, notes: inv.notes, items: inv.items.map(({ id, description, details, qty, unitCents }) => ({ id, description, details, qty, unitCents })) }}
+              inv={{ id, version: inv.version, sent: inv.status === "sent", title: inv.title, issuedOn: inv.issuedOn, dueOn: inv.dueOn, taxCents: inv.taxCents, taxBps: inv.taxBps, notes: inv.notes, lateFeeCents: inv.lateFeeCents, discountCents: inv.discountCents, items: inv.items.map(({ id, description, details, qty, unitCents, taxable }) => ({ id, description, details, qty, unitCents, taxable })) }}
               contractCents={inv.job.totalCents}
               leftToBillCents={contract.toBillCents}
+              products={products}
             />
           ) : (
             <InvoicePaper inv={inv} />
           )}
         </div>
         <aside className="space-y-4">
+          <section aria-label="Invoice details" className="card p-4 text-sm">
+            <div className="flex items-start justify-between gap-2">
+              <h2 className="font-semibold">Details</h2>
+              {inv.status !== "void" && (
+                <FormDialog button="Edit" title="Invoice details" className="text-sm text-brand hover:underline" action={saveInvoiceDetailsAction.bind(null, id)}>
+                  <label className="block">
+                    <span className="label">Invoice number</span>
+                    <input name="number" className="input" required maxLength={40} defaultValue={inv.number} />
+                  </label>
+                  <label className="block">
+                    <span className="label">Salesperson</span>
+                    <select name="salespersonId" className="input" defaultValue={inv.salespersonId ?? ""}>
+                      <option value="">Nobody</option>
+                      {salespeople.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="label">Address</span>
+                    <select name="propertyId" className="input" defaultValue={inv.propertyId ?? inv.job.propertyId ?? ""}>
+                      {!inv.job.propertyId && <option value="">No address</option>}
+                      {addresses.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {addr(a)}
+                          {a.id === inv.job.propertyId ? " (job address)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </FormDialog>
+              )}
+            </div>
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dt className="text-gray-600">Number</dt>
+              <dd>{inv.number}</dd>
+              <dt className="text-gray-600">Salesperson</dt>
+              <dd>{inv.salesperson?.name ?? "Nobody"}</dd>
+              <dt className="text-gray-600">Address</dt>
+              <dd>{inv.site ? addr(inv.site) : "None"}</dd>
+            </dl>
+          </section>
+          {inv.adjustments.length > 0 && (
+            <section aria-label="Late fees and discounts" className="card p-4 text-sm">
+              <h2 className="font-semibold">Late fees and discounts</h2>
+              <ul className="mt-2 divide-y">
+                {inv.adjustments.map((a) => (
+                  <li key={a.id} className="flex items-start justify-between gap-2 py-2">
+                    <span>
+                      {a.name}
+                      {a.percentBps != null && ` (${formatRate(a.percentBps)})`}: <span className="tabular-nums font-medium">{a.kind === "discount" ? "-" : "+"}{formatCents(a.amountCents, { cents: true })}</span>
+                      {a.note && <span className="block text-gray-600">{a.note}</span>}
+                      <span className="block text-gray-500">{[formatDateTime(a.createdAt), a.addedByName && `by ${a.addedByName}`].filter(Boolean).join(" ")}</span>
+                    </span>
+                    {inv.status !== "void" && <RemoveAdjustment id={id} adjustmentId={a.id} label={`${a.name} of ${formatCents(a.amountCents, { cents: true })}`} />}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {inv.status !== "void" && inv.state !== "paid" && (
             <SendPanel id={id} sent={inv.status === "sent"} link={inv.link} customer={c?.name ?? "the customer"} canText={false} ready={inv.totalCents > 0} />
           )}

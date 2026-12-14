@@ -1,22 +1,24 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { formatCents, lineTotalCents, parseDollars, percentOf } from "@/lib/money";
+import { formatCents, formatRate, lineTotalCents, parseDollars, parseRate, percentOf } from "@/lib/money";
+import { lineTaxCents } from "@/lib/invoice-labels";
 import { saveInvoiceAction } from "../../invoice-actions";
 
-type Inv = { id: string; version: number; sent: boolean; title: string; issuedOn: string; dueOn: string; taxCents: number; notes: string; items: { id: string; description: string; details: string; qty: number; unitCents: number }[] };
-type Line = { key: string; description: string; details: string; qty: string; price: string };
+type Inv = { id: string; version: number; sent: boolean; title: string; issuedOn: string; dueOn: string; taxCents: number; taxBps: number | null; notes: string; lateFeeCents: number; discountCents: number; items: { id: string; description: string; details: string; qty: number; unitCents: number; taxable: boolean }[] };
+type Product = { id: string; name: string; description: string; unitCents: number; taxable: boolean };
+type Line = { key: string; description: string; details: string; qty: string; price: string; taxable: boolean };
 
 let nextKey = 0;
-const blank = (): Line => ({ key: `new-${nextKey++}`, description: "", details: "", qty: "1", price: "" });
+const blank = (): Line => ({ key: `new-${nextKey++}`, description: "", details: "", qty: "1", price: "", taxable: true });
 const show = (cents: number) => (cents ? (cents / 100).toFixed(2) : "");
 /** Blank is zero; null means it isn't a number, so it gets flagged instead of saved as $0. */
 const money = (s: string) => (s.trim() ? parseDollars(s) : 0);
 const quantity = (s: string) => (/^\d+(\.\d+)?$/.test(s.trim()) ? Number(s) : null);
 
-export function InvoiceEditor({ inv, contractCents, leftToBillCents }: { inv: Inv; contractCents: number; leftToBillCents: number }) {
-  const [h, setH] = useState({ title: inv.title, issuedOn: inv.issuedOn, dueOn: inv.dueOn, tax: show(inv.taxCents), notes: inv.notes });
-  const [lines, setLines] = useState<Line[]>(() => (inv.items.length ? inv.items.map((i) => ({ key: i.id, description: i.description, details: i.details, qty: String(i.qty), price: show(i.unitCents) })) : [{ ...blank(), key: "first" }]));
+export function InvoiceEditor({ inv, contractCents, leftToBillCents, products = [] }: { inv: Inv; contractCents: number; leftToBillCents: number; products?: Product[] }) {
+  const [h, setH] = useState({ title: inv.title, issuedOn: inv.issuedOn, dueOn: inv.dueOn, tax: show(inv.taxCents), rate: inv.taxBps == null ? "" : formatRate(inv.taxBps).replace("%", ""), notes: inv.notes });
+  const [lines, setLines] = useState<Line[]>(() => (inv.items.length ? inv.items.map((i) => ({ key: i.id, description: i.description, details: i.details, qty: String(i.qty), price: show(i.unitCents), taxable: i.taxable })) : [{ ...blank(), key: "first" }]));
   const [percent, setPercent] = useState("");
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
@@ -42,14 +44,17 @@ export function InvoiceEditor({ inv, contractCents, leftToBillCents }: { inv: In
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
     setDirty(true);
   };
-  const add = (description: string, cents: number) => {
-    setLines((ls) => [...ls.filter((l) => l.description.trim() || l.price.trim()), { ...blank(), description, price: show(cents) }]);
+  const add = (description: string, cents: number, more: Partial<Line> = {}) => {
+    setLines((ls) => [...ls.filter((l) => l.description.trim() || l.price.trim()), { ...blank(), description, price: show(cents), ...more }]);
     setDirty(true);
     setError("");
   };
   const lineCents = (l: Line) => lineTotalCents({ qty: quantity(l.qty) ?? 0, unitCents: money(l.price) ?? 0 });
   const subtotal = lines.reduce((s, l) => s + lineCents(l), 0);
-  const total = subtotal + (money(h.tax) ?? 0);
+  // A tax rate works the tax out from the taxable lines (the server does the same); no rate = the typed amount.
+  const rateBps = h.rate.trim() ? parseRate(h.rate) : null;
+  const taxCents = h.rate.trim() ? (rateBps == null ? 0 : lineTaxCents(lines.map((l) => ({ qty: quantity(l.qty) ?? 0, unitCents: money(l.price) ?? 0, taxable: l.taxable })), rateBps)) : (money(h.tax) ?? 0);
+  const total = subtotal + taxCents + inv.lateFeeCents - inv.discountCents;
 
   function addPercent() {
     const p = Number(percent);
@@ -59,20 +64,21 @@ export function InvoiceEditor({ inv, contractCents, leftToBillCents }: { inv: In
   }
 
   function save() {
-    const taxCents = money(h.tax);
-    if (taxCents == null) return setError("Sales tax isn't a dollar amount");
-    const items: { description: string; details: string; qty: number; unitCents: number }[] = [];
+    const typedTax = h.rate.trim() ? 0 : money(h.tax);
+    if (typedTax == null) return setError("Sales tax isn't a dollar amount");
+    if (h.rate.trim() && rateBps == null) return setError("The tax rate isn't a percent (like 7.8)");
+    const items: { description: string; details: string; qty: number; unitCents: number; taxable: boolean }[] = [];
     for (const l of lines) {
       const name = l.description.trim() || "A line with no description";
       const unitCents = money(l.price);
       const qty = quantity(l.qty);
       if (unitCents == null) return setError(`${name}: the price isn't a dollar amount`);
       if (qty == null) return setError(`${name}: the quantity isn't a number`);
-      items.push({ description: l.description, details: l.details, qty, unitCents });
+      items.push({ description: l.description, details: l.details, qty, unitCents, taxable: l.taxable });
     }
     setError("");
     start(async () => {
-      const r = await saveInvoiceAction(inv.id, { title: h.title, issuedOn: h.issuedOn, dueOn: h.dueOn, taxCents, notes: h.notes, items }, inv.version);
+      const r = await saveInvoiceAction(inv.id, { title: h.title, issuedOn: h.issuedOn, dueOn: h.dueOn, taxCents: typedTax, taxBps: h.rate.trim() ? rateBps : null, notes: h.notes, items }, inv.version);
       // On success the page reloads this editor with the saved version.
       if ("error" in r) setError(r.error);
       else setDirty(false);
@@ -145,18 +151,68 @@ export function InvoiceEditor({ inv, contractCents, leftToBillCents }: { inv: In
                 value={l.details}
                 onChange={(e) => line(l.key, { details: e.target.value })}
               />
+              {h.rate.trim() && (
+                <label className="col-span-4 flex items-center gap-2 text-sm text-gray-700 sm:col-span-5">
+                  <input type="checkbox" checked={l.taxable} onChange={(e) => line(l.key, { taxable: e.target.checked })} />
+                  Taxable
+                </label>
+              )}
             </li>
           ))}
         </ul>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-          <button type="button" className="btn-secondary" onClick={() => setLines((ls) => [...ls, blank()])}>
-            Add line
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary" onClick={() => setLines((ls) => [...ls, blank()])}>
+              Add line
+            </button>
+            {products.length > 0 && (
+              <select
+                aria-label="Add from products"
+                className="input w-auto"
+                value=""
+                onChange={(e) => {
+                  const p = products.find((x) => x.id === e.target.value);
+                  if (p) add(p.name, p.unitCents, { details: p.description, taxable: p.taxable });
+                }}
+              >
+                <option value="">Add from products…</option>
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({formatCents(p.unitCents, { cents: true })})
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
           <div className="grid grid-cols-[auto_8rem] items-center gap-x-4 gap-y-1.5 text-right text-sm">
+            <span className="text-gray-600">Subtotal</span>
+            <span className="tabular-nums">{formatCents(subtotal, { cents: true })}</span>
+            <label htmlFor="inv-rate" className="text-gray-600">
+              Tax rate (%)
+            </label>
+            <input id="inv-rate" inputMode="decimal" className="input py-1 text-right" placeholder="none" value={h.rate} onChange={(e) => head("rate", e.target.value)} />
             <label htmlFor="inv-tax" className="text-gray-600">
               Sales tax
             </label>
-            <input id="inv-tax" inputMode="decimal" className="input py-1 text-right" placeholder="0.00" value={h.tax} onChange={(e) => head("tax", e.target.value)} />
+            {h.rate.trim() ? (
+              <span id="inv-tax" data-testid="invoice-tax" className="tabular-nums">
+                {formatCents(taxCents, { cents: true })}
+              </span>
+            ) : (
+              <input id="inv-tax" inputMode="decimal" className="input py-1 text-right" placeholder="0.00" value={h.tax} onChange={(e) => head("tax", e.target.value)} />
+            )}
+            {inv.lateFeeCents > 0 && (
+              <>
+                <span className="text-gray-600">Late fees</span>
+                <span className="tabular-nums">{formatCents(inv.lateFeeCents, { cents: true })}</span>
+              </>
+            )}
+            {inv.discountCents > 0 && (
+              <>
+                <span className="text-gray-600">Discounts</span>
+                <span className="tabular-nums">-{formatCents(inv.discountCents, { cents: true })}</span>
+              </>
+            )}
             <span className="font-semibold">Total</span>
             <span data-testid="invoice-total" className="font-semibold tabular-nums">
               {formatCents(total, { cents: true })}

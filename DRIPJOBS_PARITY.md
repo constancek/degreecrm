@@ -98,10 +98,10 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 |---|---|---|---|---|
 | E1 | Invoice list | Status (open, partially paid, paid, offline requested), amount filters, receive payment | List + filters | partial |
 | E2 | New invoice | From a job, or new job + invoice in one step | From a job | partial |
-| E3 | Invoice items | Product, name, qty, price, tax rate per line, description | Description, details, qty, price; one tax amount | partial |
-| E4 | Change invoice number / date / due date / address / salesperson | Yes | Dates; number automatic | partial |
-| E5 | Late fee | $ or %, name, note | None | missing |
-| E6 | Invoice discount | Quick %, amount, name, note | None (credit line by hand) | partial |
+| E3 | Invoice items | Product, name, qty, price, tax rate per line, description | Description, details, qty, price, "Add from products", Taxable per line + invoice tax rate (or a typed tax amount). Tested (invoices.test, invoice-editor.spec) | done |
+| E4 | Change invoice number / date / due date / address / salesperson | Yes | Dates in the editor; Details card edits number (unique), salesperson (company staff) and address (customer's addresses), also after payments. Shown on link + PDF. Tested | done |
+| E5 | Late fee | $ or %, name, note | Apply late fee: fixed or % of what's owed, name, note; allowed after payments; removable unless paid into. Customer link + PDF list it. Tested | done |
+| E6 | Invoice discount | Quick %, amount, name, note | Apply discount: remaining balance, quick 5/10/15/20%, linked % and amount, name, note; never more than owed. Tested; compared with DripJobs' dialog | done |
 | E7 | Payment requests | Request part of the balance by email/text; cancel request | Invoice -> Payment requests: email or text a request for any amount up to the balance ({payment-request-amount}, DripJobs wording), now or later; cancel a scheduled one; "Mark as paid" records the payment for the amount asked (2026-12-14) | have (2026-12-14) |
 | E8 | Payment schedule on invoice | Yes | Percent-of-contract lines | partial |
 | E9 | Receive payment | Date, amount, method, ref #, note, deposit flag, **receipt by email/text** | Typed payments; "Email a receipt" when recording (Receipt Email template, BCC to the receipt address), "Email receipt" on each payment later (2026-12-14). DripJobs receipts are email only too. No deposit flag | partial |
@@ -216,7 +216,7 @@ Rates (paid, not enabled), Google-Translate language picker (needs a paid transl
 3. **Online payments + Acorn** (A14, A15, B9, B14, E10, K11). Part 1 released 2026-12-14 (Stripe Checkout in test mode: settings, invoice Pay, Approve & Pay); part 2 released 2026-12-14 (Acorn widget + Financing list, refunds). Stripe in test mode: Approve & Pay deposit, pay invoice
    by card / ACH, convenience fees, receipts, refunds. Acorn financing on proposals ("From $X/month", Check my rate)
    and a Financing list. **[account: Stripe live keys later; Acorn partner link]**
-4. **Invoices complete** (E). Late fee, invoice discount, custom number, payment requests, statements, credit
+4. **Invoices complete** (E). Part 1 released 2026-12-14 (late fee, discount, tax rate + taxable lines, add from products, editable number / salesperson / address, Download PDF / Customer view). Late fee, invoice discount, custom number, payment requests, statements, credit
    balance, invoice PDF options, open invoices on PDF.
 5. **Contacts, businesses, sales list** (G). Businesses, multi email/phone/address, contact tabs, opt-outs, sales list
    table with saved views, pipeline filters + saved presets, appointment form with event types and confirmations.

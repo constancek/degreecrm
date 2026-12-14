@@ -7,7 +7,7 @@ import { randomToken } from "@/lib/crypto";
 import { clientUrl } from "@/lib/env";
 import { formatYmd } from "@/lib/format";
 import { blockedReason, sendTextAs, textClientFor } from "./messaging";
-import { INVOICE_STATE_LABEL, PAY_METHODS, PAY_METHOD_LABEL, invoiceSums, type InvoiceState } from "@/lib/invoice-labels";
+import { ADJUSTMENT_KINDS, ADJUSTMENT_LABEL, INVOICE_STATE_LABEL, PAY_METHODS, PAY_METHOD_LABEL, invoiceSums, lineTaxCents, type AdjustmentKind, type InvoiceState } from "@/lib/invoice-labels";
 import { formatCents, lineTotalCents } from "@/lib/money";
 import type { Prisma } from "@/generated/prisma/client";
 import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
@@ -28,11 +28,15 @@ export const invoiceLink = (token: string) => `${clientUrl()}/i/${token}`;
 const include = {
   items: { orderBy: { sortOrder: "asc" } },
   payments: { orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }] },
+  adjustments: { orderBy: { createdAt: "asc" } },
+  salesperson: { select: { id: true, name: true, email: true, phone: true } },
+  property: true,
   company: true,
   job: { include: { customer: true, property: true } },
 } satisfies Prisma.InvoiceInclude;
 type Loaded = Prisma.InvoiceGetPayload<{ include: typeof include }>;
-const withSums = (inv: Loaded) => ({ ...inv, ...invoiceSums(inv, today()), link: invoiceLink(inv.token) });
+/** `site` = the address the invoice is for: its own pick, else the job's. */
+const withSums = (inv: Loaded) => ({ ...inv, ...invoiceSums(inv, today()), site: inv.property ?? inv.job.property, link: invoiceLink(inv.token) });
 export type InvoiceView = ReturnType<typeof withSums>;
 
 export async function getInvoice(actor: Actor, id: string) {
@@ -92,8 +96,12 @@ const invoiceInput = z
     issuedOn: ymd,
     dueOn: ymd,
     taxCents: cents,
+    /** Tax rate in basis points (825 = 8.25%) on the taxable lines; null = `taxCents` as typed. */
+    taxBps: z.number().int().min(0, "The tax rate can't be negative").max(2_500, "The tax rate is over 25%").nullable().default(null),
     notes: z.string().trim().max(4000),
-    items: z.array(z.object({ description: z.string().trim().max(1000), details: z.string().trim().max(8000).default(""), qty: z.number().min(0, "Quantity can't be negative").max(1_000_000), unitCents: cents })).max(200, "An invoice can have up to 200 lines"),
+    items: z
+      .array(z.object({ description: z.string().trim().max(1000), details: z.string().trim().max(8000).default(""), qty: z.number().min(0, "Quantity can't be negative").max(1_000_000), unitCents: cents, taxable: z.boolean().default(true) }))
+      .max(200, "An invoice can have up to 200 lines"),
   })
   .refine((v) => v.dueOn >= v.issuedOn, { message: "The due date is before the invoice date", path: ["dueOn"] });
 export type InvoiceInput = z.input<typeof invoiceInput>;
@@ -115,14 +123,115 @@ export async function saveInvoice(actor: Actor, id: string, raw: InvoiceInput, v
     if (inv.version !== version) throw new ValidationError("Someone else changed this invoice while you had it open. Reload the page to see their changes.");
     if (inv.status === "void") throw new ValidationError("This invoice is void");
     if (inv.payments.length) throw new ValidationError("This invoice has payments on it, so it can't be changed. Make another invoice for the difference.");
-    const { title, issuedOn, dueOn, taxCents, notes } = input;
-    const total = items.reduce((s, i) => s + lineTotalCents(i), 0) + taxCents;
+    const { title, issuedOn, dueOn, taxBps, notes } = input;
+    // With a rate the tax is worked out here from the taxable lines; the typed amount is ignored.
+    const taxCents = taxBps == null ? input.taxCents : lineTaxCents(items, taxBps);
+    const total = items.reduce((s, i) => s + lineTotalCents(i), 0) + taxCents + inv.lateFeeCents - inv.discountCents;
     if (inv.status === "sent" && total <= 0) throw new ValidationError("The customer already has this invoice. Void it instead of emptying it.");
+    if (inv.discountCents > 0 && total < 0) throw new ValidationError("The discounts on this invoice are more than its new total. Remove a discount first.");
     await tx.invoiceItem.deleteMany({ where: { invoiceId: id } });
     await tx.invoiceItem.createMany({ data: items.map((i, sortOrder) => ({ ...i, invoiceId: id, sortOrder })) });
-    const saved = await tx.invoice.update({ where: { id }, data: { title, issuedOn, dueOn, taxCents, notes, version: { increment: 1 } } });
+    const saved = await tx.invoice.update({ where: { id }, data: { title, issuedOn, dueOn, taxCents, taxBps, notes, version: { increment: 1 } } });
     if (inv.status === "sent") await recordActivity(tx, actor, { type: "invoice_edited", jobId: inv.jobId, body: `Invoice ${inv.number} changed after sending: ${formatCents(inv.totalCents)} to ${formatCents(total)}` });
     return { version: saved.version };
+  });
+}
+
+const detailsInput = z.object({
+  number: z
+    .string()
+    .trim()
+    .min(1, "The invoice needs a number")
+    .max(40, "Keep the number under 40 characters")
+    .regex(/^[\w#./ -]+$/, "Use letters, numbers, spaces and - # . / only"),
+  salespersonId: z.string().nullable(),
+  propertyId: z.string().nullable(),
+});
+export type InvoiceDetailsInput = z.input<typeof detailsInput>;
+
+/** Number, salesperson and address (DripJobs lets these change after payments; so do we, until it's void). */
+export async function saveInvoiceDetails(actor: Actor, id: string, raw: InvoiceDetailsInput) {
+  const input = detailsInput.parse(raw);
+  const inv = await getInvoice(actor, id);
+  if (inv.status === "void") throw new ValidationError("This invoice is void");
+  if (input.salespersonId && !(await invoiceSalespeople(actor, inv.companyId)).some((u) => u.id === input.salespersonId)) throw new ValidationError("Pick someone who works in this company");
+  let propertyId = input.propertyId;
+  if (propertyId) {
+    const prop = await db.property.findUnique({ where: { id: propertyId } });
+    if (!prop || prop.customerId !== inv.job.customerId) throw new ValidationError("Pick one of this customer's addresses");
+    if (propertyId === inv.job.propertyId) propertyId = null;
+  }
+  if (input.number !== inv.number && (await db.invoice.findUnique({ where: { number: input.number }, select: { id: true } }))) throw new ValidationError(`Another invoice already has the number ${input.number}`);
+  await db.$transaction(async (tx) => {
+    await lock(tx, id);
+    await tx.invoice.update({ where: { id }, data: { number: input.number, salespersonId: input.salespersonId, propertyId, version: { increment: 1 } } });
+    if (input.number !== inv.number) await recordActivity(tx, actor, { type: "invoice_edited", jobId: inv.jobId, body: `Invoice ${inv.number} renumbered to ${input.number}` });
+  });
+}
+
+/** Who can be picked as the salesperson: the owner and office staff of the invoice's company. */
+export async function invoiceSalespeople(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  return db.user.findMany({ where: { active: true, OR: [{ role: "owner" }, { role: "office", companyIds: { has: companyId } }] }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+}
+
+/** The customer's addresses, for the invoice's address picker. */
+export async function invoiceAddressChoices(actor: Actor, id: string) {
+  const inv = await getInvoice(actor, id);
+  if (!inv.job.customerId) return [];
+  return db.property.findMany({ where: { customerId: inv.job.customerId }, orderBy: { createdAt: "asc" }, select: { id: true, street: true, unit: true, city: true, state: true, zip: true } });
+}
+
+/** The company's products and services (Settings -> Products), for "Add from products" in the editor. */
+export async function invoiceProducts(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  return db.catalogItem.findMany({ where: { companyId, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, description: true, unitCents: true, taxable: true } });
+}
+
+const adjustmentInput = z.object({
+  kind: z.enum(ADJUSTMENT_KINDS),
+  /** "fixed": `value` is cents. "percent": `value` is basis points of what's still owed. */
+  type: z.enum(["fixed", "percent"]),
+  value: z.number().int().min(1, "Enter an amount").max(1_000_000_000, "That amount is too large"),
+  name: z.string().trim().max(120),
+  note: z.string().trim().max(1000).default(""),
+});
+export type AdjustmentInput = z.input<typeof adjustmentInput>;
+
+/** Apply Late Fee / Apply Discount. Works on sent invoices that already have payments; a discount can't take off more than is owed. */
+export async function applyAdjustment(actor: Actor, id: string, raw: AdjustmentInput) {
+  const input = adjustmentInput.parse(raw);
+  const kind: AdjustmentKind = input.kind;
+  if (input.type === "percent" && input.value > 10_000) throw new ValidationError("A percent can't be over 100");
+  await getInvoice(actor, id);
+  return db.$transaction(async (tx) => {
+    const inv = await lock(tx, id);
+    if (inv.status === "void") throw new ValidationError("This invoice is void");
+    const base = inv.balanceCents;
+    if (input.type === "percent" && base <= 0) throw new ValidationError("Nothing is owed on this invoice, so there's nothing to take a percent of");
+    const amountCents = input.type === "fixed" ? input.value : Math.round((base * input.value) / 10_000);
+    if (amountCents <= 0) throw new ValidationError("That works out to $0.00");
+    if (kind === "discount" && amountCents > base) throw new ValidationError(`Only ${formatCents(base, { cents: true })} is owed, so the discount can't be more than that`);
+    const name = input.name || ADJUSTMENT_LABEL[kind];
+    const a = await tx.invoiceAdjustment.create({ data: { invoiceId: id, kind, name, note: input.note, amountCents, percentBps: input.type === "percent" ? input.value : null, addedByName: nameOf(actor) } });
+    await tx.invoice.update({ where: { id }, data: { version: { increment: 1 } } });
+    await recordActivity(tx, actor, { type: kind === "late_fee" ? "invoice_late_fee" : "invoice_discount", jobId: inv.jobId, body: `${name} of ${formatCents(amountCents, { cents: true })} ${kind === "late_fee" ? "added to" : "taken off"} invoice ${inv.number}` });
+    return a;
+  });
+}
+
+/** Takes a late fee or discount back off. Refused if payments would then be more than the total. */
+export async function removeAdjustment(actor: Actor, adjustmentId: string) {
+  const a = await db.invoiceAdjustment.findUnique({ where: { id: adjustmentId } });
+  if (!a) throw new NotFoundError("Not found");
+  await getInvoice(actor, a.invoiceId);
+  await db.$transaction(async (tx) => {
+    const inv = await lock(tx, a.invoiceId);
+    if (inv.status === "void") throw new ValidationError("This invoice is void");
+    if (a.kind === "late_fee" && inv.balanceCents - a.amountCents < 0) throw new ValidationError("The customer has already paid part of this fee, so it can't be removed. Refund or credit them instead.");
+    await tx.invoiceAdjustment.delete({ where: { id: adjustmentId } });
+    await tx.invoice.update({ where: { id: inv.id }, data: { version: { increment: 1 } } });
+    await recordActivity(tx, actor, { type: "invoice_edited", jobId: inv.jobId, body: `${a.name} of ${formatCents(a.amountCents, { cents: true })} removed from invoice ${inv.number}` });
   });
 }
 

@@ -79,7 +79,7 @@ export async function moneyReport(actor: Actor, companyId: string, d: Dates) {
 /** What customers owe today, whatever dates the report covers. Service jobs count from the day the work was finished. */
 export async function owedReport(actor: Actor, companyId: string, today = easternYmd(new Date())) {
   ownerOnly(actor);
-  const invoices = await db.invoice.findMany({ where: { companyId, status: "sent" }, include: { items: true, payments: true, job: { include: { customer: true } } } });
+  const invoices = await db.invoice.findMany({ where: { companyId, status: "sent" }, include: { items: true, payments: true, adjustments: true, job: { include: { customer: true } } } });
   const rows = invoices.map((i) => ({ who: i.job.customer?.name ?? i.job.title, what: `Invoice ${i.number}`, href: `/invoices/${i.id}`, dueOn: i.dueOn, amountCents: invoiceSums(i, today).balanceCents }));
   if (companyId === "degree") {
     const [jobs, bills] = await Promise.all([
@@ -167,7 +167,7 @@ export async function contractReport(actor: Actor, companyId: string, d: Dates) 
   ownerOnly(actor);
   const [jobs, invoices] = await Promise.all([
     db.job.findMany({ where: { companyId, createdAt: instants(d), status: { notIn: ["estimating", "cancelled"] } }, select: { totalCents: true } }),
-    db.invoice.findMany({ where: { companyId, status: "sent", issuedOn: between(d) }, include: { items: true, payments: true } }),
+    db.invoice.findMany({ where: { companyId, status: "sent", issuedOn: between(d) }, include: { items: true, payments: true, adjustments: true } }),
   ]);
   return { jobs: jobs.length, contractCents: sum(jobs, (j) => j.totalCents), invoices: invoices.length, billedCents: sum(invoices, (i) => invoiceSums(i, d.to).totalCents) };
 }

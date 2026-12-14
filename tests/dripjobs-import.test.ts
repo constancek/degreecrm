@@ -63,7 +63,7 @@ describe("copy from DripJobs", () => {
     expect(await db.customer.count({ where: { name: "Twin Lead" } })).toBe(1); // the same person twice in DripJobs
     expect(await db.customer.count({ where: { phone: "+15135550102" } })).toBe(1); // matched by phone, not duplicated
 
-    const job = await db.job.findFirstOrThrow({ where: { importRef: "dj-job:1" }, include: { invoices: { include: { items: true, payments: true } } } });
+    const job = await db.job.findFirstOrThrow({ where: { importRef: "dj-job:1" }, include: { invoices: { include: { items: true, payments: true, adjustments: true } } } });
     expect(job).toMatchObject({ companyId: "bulldog", status: "scheduled", totalCents: 1_085_500, customerId: sam.id, leadId: null });
     expect(job.number).toMatch(/^BRG-\d+$/);
     const inv = job.invoices[0]!;

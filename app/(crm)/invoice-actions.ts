@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
-import { createInvoice, deleteDraftInvoice, deleteInvoicePayment, markSent, recordInvoicePayment, saveInvoice, saveInvoiceSettings, textInvoice, voidInvoice, type InvoiceInput, type InvoicePaymentInput } from "@/lib/services/invoices";
+import { applyAdjustment, removeAdjustment, saveInvoiceDetails, createInvoice, deleteDraftInvoice, deleteInvoicePayment, markSent, recordInvoicePayment, saveInvoice, saveInvoiceSettings, textInvoice, voidInvoice, type InvoiceInput, type InvoicePaymentInput } from "@/lib/services/invoices";
 import { emailReceipt } from "@/lib/services/outbound";
 import { removeCompanyLogo, saveCompanyLogo } from "@/lib/services/companies";
 import { requireOffice, type StaffActor } from "@/lib/session";
+import { ValidationError } from "@/lib/services/actor";
 
 async function run(id: string, fn: (user: StaffActor) => Promise<unknown>): Promise<{ error?: string; ok?: string }> {
   const user = await requireOffice();
@@ -103,4 +104,28 @@ export async function removeCompanyLogoAction(companyId: string): Promise<{ erro
     return { error: message(e) };
   }
   revalidatePath("/settings");
+}
+
+/** "12.5" / "12.5%" -> 1250 basis points, 0.01 to 100. */
+function percentBps(raw: string): number {
+  const s = raw.replace(/[%\s]/g, "");
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(s) || Number(s) <= 0 || Number(s) > 100) throw new ValidationError("Enter a percent from 0.01 to 100");
+  return Math.round(Number(s) * 100);
+}
+
+/** Apply Late Fee / Apply Discount. type "percent" reads `percent`, "fixed" reads `amount`. */
+export async function applyAdjustmentAction(id: string, kind: "late_fee" | "discount", _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const s = (k: string) => String(fd.get(k) ?? "");
+  return run(id, (u) => {
+    const type = s("type") === "percent" ? "percent" : "fixed";
+    const value = type === "percent" ? percentBps(s("percent")) : dollars(fd, "amount", "The amount");
+    return applyAdjustment(u, id, { kind, type, value, name: s("name"), note: s("note") });
+  });
+}
+export async function removeAdjustmentAction(id: string, adjustmentId: string) {
+  return run(id, (u) => removeAdjustment(u, adjustmentId));
+}
+export async function saveInvoiceDetailsAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const s = (k: string) => String(fd.get(k) ?? "");
+  return run(id, (u) => saveInvoiceDetails(u, id, { number: s("number"), salespersonId: s("salespersonId") || null, propertyId: s("propertyId") || null }));
 }

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Doc, DocHead, Lines, Md, PartyBox } from "@/components/print/doc-parts";
 import { formatYmd } from "@/lib/format";
 import { PAY_METHOD_LABEL } from "@/lib/invoice-labels";
-import { formatCents, lineTotalCents } from "@/lib/money";
+import { formatCents, formatRate, lineTotalCents } from "@/lib/money";
 import { verifyDocPrint } from "@/lib/pdf";
 import { formatPhone } from "@/lib/phone";
 import { docStyleOf, socialsOf } from "@/lib/company-look";
@@ -29,7 +29,7 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
   const cols = style.invoice.columns;
   const links = style.invoice.links ? docLinks({ website: inv.company.website, socials: socialsOf(inv.company.socials) }) : [];
   const c = inv.job.customer;
-  const p = inv.job.property;
+  const p = inv.site;
   const site = p ? [p.street, [p.city, p.state].filter(Boolean).join(", ") + (p.zip ? ` ${p.zip}` : "")].filter((x) => x.trim()).join("\n") : "";
   const stamp =
     inv.state === "paid" ? ({ text: "Paid", tone: "paid" } as const) : inv.state === "void" ? ({ text: "Void", tone: "void" } as const) : inv.state === "draft" ? ({ text: "Draft", tone: "draft" } as const) : inv.state === "overdue" ? ({ text: "Past due", tone: "overdue" } as const) : undefined;
@@ -43,6 +43,7 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
           ["Invoice #", inv.number],
           ["Invoice date", day(inv.issuedOn)],
           ["Due date", day(inv.dueOn)],
+          ...(inv.salesperson ? [["Salesperson", inv.salesperson.name] as [string, string]] : []),
           ["Balance due", usd(inv.balanceCents), true],
         ]}
         stamp={stamp}
@@ -102,10 +103,19 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
             </tr>
             {inv.taxCents !== 0 && (
               <tr>
-                <td>Sales tax</td>
+                <td>Sales tax{inv.taxBps != null ? ` (${formatRate(inv.taxBps)})` : ""}</td>
                 <td>{usd(inv.taxCents)}</td>
               </tr>
             )}
+            {inv.adjustments.map((a) => (
+              <tr key={a.id}>
+                <td>
+                  {a.name}
+                  {a.percentBps != null ? ` (${formatRate(a.percentBps)})` : ""}
+                </td>
+                <td className={a.kind === "discount" ? "credit" : undefined}>{a.kind === "discount" ? `(${usd(a.amountCents)})` : usd(a.amountCents)}</td>
+              </tr>
+            ))}
             <tr className="total">
               <td>Total</td>
               <td>{usd(inv.totalCents)}</td>

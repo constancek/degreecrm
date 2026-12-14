@@ -25,18 +25,37 @@ export const INVOICE_STATE_TONE: Record<InvoiceState, string> = {
   void: "bg-gray-100 text-gray-600",
 };
 
-type Sums = { status: InvoiceStatus; dueOn: string; taxCents: number; items: { qty: number; unitCents: number }[]; payments: { amountCents: number; refundedCents?: number }[] };
+type Sums = {
+  status: InvoiceStatus;
+  dueOn: string;
+  taxCents: number;
+  items: { qty: number; unitCents: number }[];
+  payments: { amountCents: number; refundedCents?: number }[];
+  adjustments: { kind: string; amountCents: number }[];
+};
 
-/** Total, received, still owed, and where it stands on `today` (YYYY-MM-DD). */
+export const ADJUSTMENT_KINDS = ["late_fee", "discount"] as const;
+export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number];
+export const ADJUSTMENT_LABEL: Record<AdjustmentKind, string> = { late_fee: "Late fee", discount: "Discount" };
+
+/** Sales tax on the taxable lines at `bps` (basis points), rounded to the cent. */
+export function lineTaxCents(items: { qty: number; unitCents: number; taxable: boolean }[], bps: number) {
+  const base = items.reduce((s, i) => s + (i.taxable ? lineTotalCents(i) : 0), 0);
+  return Math.max(0, Math.round((base * bps) / 10_000));
+}
+
+/** Total, received, still owed, and where it stands on `today` (YYYY-MM-DD). Late fees add, discounts take off. */
 export function invoiceSums(inv: Sums, today: string) {
   const subtotalCents = inv.items.reduce((s, i) => s + lineTotalCents(i), 0);
-  const totalCents = subtotalCents + inv.taxCents;
+  const lateFeeCents = inv.adjustments.reduce((s, a) => s + (a.kind === "late_fee" ? a.amountCents : 0), 0);
+  const discountCents = inv.adjustments.reduce((s, a) => s + (a.kind === "discount" ? a.amountCents : 0), 0);
+  const totalCents = subtotalCents + inv.taxCents + lateFeeCents - discountCents;
   // Money refunded through Stripe no longer counts as paid.
   const paidCents = inv.payments.reduce((s, p) => s + p.amountCents - (p.refundedCents ?? 0), 0);
   const balanceCents = inv.status === "void" ? 0 : totalCents - paidCents;
   const state: InvoiceState =
     inv.status !== "sent" ? inv.status : balanceCents <= 0 ? "paid" : inv.dueOn < today ? "overdue" : paidCents > 0 ? "partial" : "sent";
-  return { subtotalCents, totalCents, paidCents, balanceCents, state };
+  return { subtotalCents, lateFeeCents, discountCents, totalCents, paidCents, balanceCents, state };
 }
 
 export const perBilling = (b: PlanBilling) => (b === "monthly" ? "a month" : "a year");

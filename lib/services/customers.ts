@@ -91,7 +91,7 @@ export async function customerMoney(actor: Actor, id: string, today: string) {
   const [jobs, bills] = await Promise.all([
     db.job.findMany({
       where: { companyId: { in: companyIds }, status: { not: "cancelled" }, OR: [{ customerId: id }, { lead: { customerId: id } }] },
-      include: { payments: { where: { status: "succeeded" } }, invoices: { include: { items: true, payments: true } } },
+      include: { payments: { where: { status: "succeeded" } }, invoices: { include: { items: true, payments: true, adjustments: true } } },
     }),
     runsService(actor) ? db.planBill.findMany({ where: { plan: { customerId: id } } }) : Promise.resolve([]),
   ]);

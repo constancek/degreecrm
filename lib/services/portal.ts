@@ -57,7 +57,7 @@ export async function portalByToken(token: string) {
   const [quotes, changeOrders, invoices] = await Promise.all([
     portalQuotes(p.companyId, p.customerId),
     portalChangeOrders(p.companyId, p.customerId),
-    db.invoice.findMany({ where: { companyId: p.companyId, job: { customerId: p.customerId }, status: "sent" }, include: { items: true, payments: true, job: { select: { title: true } } }, orderBy: { sentAt: "desc" } }),
+    db.invoice.findMany({ where: { companyId: p.companyId, job: { customerId: p.customerId }, status: "sent" }, include: { items: true, payments: true, adjustments: true, job: { select: { title: true } } }, orderBy: { sentAt: "desc" } }),
   ]);
   await db.customerPortal.update({ where: { id: p.id }, data: { lastViewedAt: new Date() } });
   return {

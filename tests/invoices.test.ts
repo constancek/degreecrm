@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { createMockQuoClient, setQuoClient } from "@/lib/integrations/quo";
 import { invoiceSums } from "@/lib/invoice-labels";
-import { contractSummary, createInvoice, deleteDraftInvoice, deleteInvoicePayment, getInvoice, invoiceByToken, listInvoices, markSent, recordInvoicePayment, saveInvoice, textInvoice, voidInvoice, type InvoiceInput } from "@/lib/services/invoices";
+import { applyAdjustment, invoiceProducts, invoiceSalespeople, removeAdjustment, saveInvoiceDetails, contractSummary, createInvoice, deleteDraftInvoice, deleteInvoicePayment, getInvoice, invoiceByToken, listInvoices, markSent, recordInvoicePayment, saveInvoice, textInvoice, voidInvoice, type InvoiceInput } from "@/lib/services/invoices";
 import { createRemodelJob, deleteRemodelJob, setRemodelStatus } from "@/lib/services/remodel-jobs";
 import { customerMoney } from "@/lib/services/customers";
 import type { StaffActor } from "@/lib/session";
@@ -33,7 +33,7 @@ async function setup(items = body()) {
 }
 
 describe("invoiceSums", () => {
-  const inv = (over: object = {}) => ({ status: "sent" as const, dueOn: "2026-12-10", taxCents: 100, items: [{ qty: 1.5, unitCents: 1_000 }], payments: [] as { amountCents: number }[], ...over });
+  const inv = (over: object = {}) => ({ status: "sent" as const, dueOn: "2026-12-10", taxCents: 100, items: [{ qty: 1.5, unitCents: 1_000 }], payments: [] as { amountCents: number }[], adjustments: [] as { kind: string; amountCents: number }[], ...over });
   it("works out the state from payments and the due date", () => {
     expect(invoiceSums(inv(), "2026-12-10")).toMatchObject({ totalCents: 1_600, balanceCents: 1_600, state: "sent" });
     expect(invoiceSums(inv(), "2026-12-11").state).toBe("overdue");
@@ -146,5 +146,80 @@ describe("invoices", () => {
       await expect(listInvoices(who, { companyId: "bulldog" })).rejects.toThrow("access");
     }
     expect(await listInvoices(owner, { companyId: "bulldog", filter: "draft" })).toHaveLength(1);
+  });
+
+  it("works out tax from the taxable lines at the invoice's rate", async () => {
+    const { owner, id } = await setup(
+      body({ taxCents: 999, taxBps: 780, items: [{ description: "Cabinets", qty: 1, unitCents: 100_000 }, { description: "Labor", qty: 1, unitCents: 50_000, taxable: false }] }),
+    );
+    const inv = await getInvoice(owner, id);
+    expect(inv).toMatchObject({ taxBps: 780, taxCents: 7_800, subtotalCents: 150_000, totalCents: 157_800 });
+    expect(inv.items.map((i) => i.taxable)).toEqual([true, false]);
+    // No rate: the typed amount stands.
+    await saveInvoice(owner, id, body({ taxCents: 1_234, taxBps: null }), inv.version);
+    expect(await getInvoice(owner, id)).toMatchObject({ taxBps: null, taxCents: 1_234 });
+    await expect(saveInvoice(owner, id, body({ taxBps: 3_000 }), inv.version + 1)).rejects.toThrow("over 25%");
+  });
+
+  it("applies late fees and discounts on a sent invoice that already has payments", async () => {
+    const { owner, id, job } = await setup();
+    await markSent(owner, id);
+    await recordInvoicePayment(owner, id, pay(100_000));
+    // Fixed late fee, default name.
+    await applyAdjustment(owner, id, { kind: "late_fee", type: "fixed", value: 5_000, name: "" });
+    let inv = await getInvoice(owner, id);
+    expect(inv).toMatchObject({ lateFeeCents: 5_000, totalCents: 305_000, balanceCents: 205_000 });
+    expect(inv.adjustments[0]).toMatchObject({ name: "Late fee", kind: "late_fee", percentBps: null });
+    // 10% discount works off what's still owed.
+    await applyAdjustment(owner, id, { kind: "discount", type: "percent", value: 1_000, name: "Loyal customer", note: "Thanks" });
+    inv = await getInvoice(owner, id);
+    expect(inv.adjustments[1]).toMatchObject({ name: "Loyal customer", amountCents: 20_500, percentBps: 1_000, note: "Thanks" });
+    expect(inv).toMatchObject({ discountCents: 20_500, totalCents: 284_500, balanceCents: 184_500 });
+    await expect(applyAdjustment(owner, id, { kind: "discount", type: "fixed", value: 184_501, name: "" })).rejects.toThrow("can't be more than that");
+    await expect(applyAdjustment(owner, id, { kind: "discount", type: "percent", value: 10_001, name: "" })).rejects.toThrow("over 100");
+    const acts = await db.activity.findMany({ where: { jobId: job.id, type: { in: ["invoice_late_fee", "invoice_discount"] } } });
+    expect(acts).toHaveLength(2);
+    // Removing the discount puts it back on what's owed.
+    await removeAdjustment(owner, inv.adjustments[1]!.id);
+    expect((await getInvoice(owner, id)).balanceCents).toBe(205_000);
+    // A late fee the customer has paid into can't be removed.
+    await recordInvoicePayment(owner, id, pay(205_000));
+    await expect(removeAdjustment(owner, inv.adjustments[0]!.id)).rejects.toThrow("already paid part of this fee");
+    expect((await getInvoice(owner, id)).state).toBe("paid");
+  });
+
+  it("a discount on a draft counts in the editor's total check", async () => {
+    const { owner, id } = await setup();
+    await applyAdjustment(owner, id, { kind: "discount", type: "fixed", value: 250_000, name: "" });
+    const inv = await getInvoice(owner, id);
+    expect(inv.totalCents).toBe(50_000);
+    await expect(saveInvoice(owner, id, body({ items: [{ description: "Deposit", qty: 1, unitCents: 100_000 }] }), inv.version)).rejects.toThrow("more than its new total");
+  });
+
+  it("changes the number, salesperson and address, even after payments", async () => {
+    const { owner, id, job } = await setup();
+    await markSent(owner, id);
+    await recordInvoicePayment(owner, id, pay(1_000));
+    const office = await makeUser("office", "sam@x.test", ["bulldog"]);
+    const other = await makeUser("office", "deg@x.test", ["degree"]);
+    expect((await invoiceSalespeople(owner, "bulldog")).map((u) => u.name).sort()).toEqual(["o", "sam"]);
+    const prop = await db.property.create({ data: { customerId: job.customerId!, street: "4 Elm St", city: "Mason", state: "OH", zip: "45040" } });
+    await saveInvoiceDetails(office, id, { number: "BRG-INV-9001", salespersonId: office.id, propertyId: prop.id });
+    const inv = await getInvoice(owner, id);
+    expect(inv).toMatchObject({ number: "BRG-INV-9001", salespersonId: office.id, propertyId: prop.id });
+    expect(inv.site?.street).toBe("4 Elm St");
+    await expect(saveInvoiceDetails(office, id, { number: "BRG-INV-9001", salespersonId: other.id, propertyId: null })).rejects.toThrow("works in this company");
+    const second = await createInvoice(owner, job.id);
+    await expect(saveInvoiceDetails(owner, second.id, { number: "BRG-INV-9001", salespersonId: null, propertyId: null })).rejects.toThrow("already has the number");
+    await expect(saveInvoiceDetails(owner, second.id, { number: "bad<number>", salespersonId: null, propertyId: null })).rejects.toThrow("Use letters");
+    const stranger = await db.customer.create({ data: { name: "Someone Else" } });
+    const theirs = await db.property.create({ data: { customerId: stranger.id, street: "1 Other Rd", city: "Mason", state: "OH" } });
+    await expect(saveInvoiceDetails(owner, second.id, { number: second.number, salespersonId: null, propertyId: theirs.id })).rejects.toThrow("this customer's addresses");
+  });
+
+  it("lists the company's active products for the editor", async () => {
+    const owner = await makeUser("owner", "o@x.test");
+    await db.catalogItem.createMany({ data: [{ companyId: "bulldog", name: "Vanity", unitCents: 45_000, taxable: true }, { companyId: "bulldog", name: "Old", active: false }, { companyId: "degree", name: "Filter" }] });
+    expect((await invoiceProducts(owner, "bulldog")).map((p) => p.name)).toEqual(["Vanity"]);
   });
 });

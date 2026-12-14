@@ -1,6 +1,6 @@
 import { formatYmd } from "@/lib/format";
 import { PAY_METHOD_LABEL } from "@/lib/invoice-labels";
-import { formatCents, lineTotalCents } from "@/lib/money";
+import { formatCents, formatRate, lineTotalCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import type { InvoiceView } from "@/lib/services/invoices";
 
@@ -8,7 +8,7 @@ const usd = (c: number) => formatCents(c, { cents: true });
 
 /** The invoice as the customer sees it. Used on their private link and, once it can't be edited, in the office. */
 export function InvoicePaper({ inv }: { inv: InvoiceView }) {
-  const p = inv.job.property;
+  const p = inv.site;
   return (
     <section className="card p-5 text-sm sm:p-8" aria-label={`Invoice ${inv.number}`}>
       <div className="flex flex-wrap justify-between gap-4">
@@ -29,6 +29,12 @@ export function InvoicePaper({ inv }: { inv: InvoiceView }) {
           <dd>{formatYmd(inv.issuedOn)}</dd>
           <dt className="text-gray-600">Due</dt>
           <dd className={inv.state === "overdue" ? "font-semibold text-red-700" : ""}>{formatYmd(inv.dueOn)}</dd>
+          {inv.salesperson && (
+            <>
+              <dt className="text-gray-600">Salesperson</dt>
+              <dd>{inv.salesperson.name}</dd>
+            </>
+          )}
         </dl>
       </div>
       <div className="mt-6">
@@ -57,12 +63,11 @@ export function InvoicePaper({ inv }: { inv: InvoiceView }) {
         ))}
       </ul>
       <dl className="mt-3 space-y-1">
-        {inv.taxCents > 0 && (
-          <>
-            <Row k="Subtotal" v={usd(inv.subtotalCents)} />
-            <Row k="Sales tax" v={usd(inv.taxCents)} />
-          </>
-        )}
+        {(inv.taxCents > 0 || inv.adjustments.length > 0) && <Row k="Subtotal" v={usd(inv.subtotalCents)} />}
+        {inv.taxCents > 0 && <Row k={inv.taxBps != null ? `Sales tax (${formatRate(inv.taxBps)})` : "Sales tax"} v={usd(inv.taxCents)} />}
+        {inv.adjustments.map((a) => (
+          <Row key={a.id} k={`${a.name}${a.percentBps != null ? ` (${formatRate(a.percentBps)})` : ""}`} v={a.kind === "discount" ? `-${usd(a.amountCents)}` : usd(a.amountCents)} />
+        ))}
         <Row k="Total" v={usd(inv.totalCents)} bold />
         {inv.payments.map((x) => (
           <Row key={x.id} k={`Received ${formatYmd(x.paidOn)} (${PAY_METHOD_LABEL[x.method]})`} v={`-${usd(x.amountCents)}`} />
