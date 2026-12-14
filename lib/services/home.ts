@@ -31,16 +31,35 @@ export async function homeSummary(actor: Actor, company: CompanyRow, today: stri
     return { kind: "service" as const, visits, waiting, unread, inProgress, newLeads, money };
   }
 
-  const [openJobs, inProgress, openPos, money] = await Promise.all([
+  const me = actor.kind === "user" ? actor.id : null;
+  const [openJobs, openJobCount, inProgress, openPos, money, scheduleToday, appointments, tasksDue] = await Promise.all([
     db.job.findMany({
       where: { companyId: company.id, leadId: null, status: { notIn: ["completed", "cancelled"] } },
       include: { customer: { select: { name: true } } },
       orderBy: [{ startDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
       take: 8,
     }),
+    db.job.count({ where: { companyId: company.id, leadId: null, status: { notIn: ["completed", "cancelled"] } } }),
     jobsInProgress,
     db.purchaseOrder.count({ where: { companyId: company.id, status: { notIn: ["cancelled", "received"] } } }),
     owed,
+    db.jobEvent.findMany({
+      where: { companyId: company.id, startDate: { lte: today }, endDate: { gte: today } },
+      include: { job: { select: { id: true, number: true, title: true, customer: { select: { name: true } } } } },
+      orderBy: [{ startTime: "asc" }],
+      take: 20,
+    }),
+    db.deal.findMany({
+      where: { companyId: company.id, appointmentAt: { gte: easternMidnight(today), lt: easternMidnight(addDaysYmd(today, 1)) } },
+      include: { customer: { select: { name: true } } },
+      orderBy: { appointmentAt: "asc" },
+    }),
+    db.task.findMany({
+      where: { companyId: company.id, doneAt: null, dueOn: { lte: today }, OR: [{ assignedToId: me }, { assignedToId: null }] },
+      include: { deal: { select: { id: true, title: true } }, job: { select: { id: true, number: true } } },
+      orderBy: [{ dueOn: "asc" }, { createdAt: "asc" }],
+      take: 10,
+    }),
   ]);
-  return { kind: "remodel" as const, openJobs, inProgress, openPos, money };
+  return { kind: "remodel" as const, openJobs, openJobCount, inProgress, openPos, money, scheduleToday, appointments, tasksDue };
 }

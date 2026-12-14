@@ -167,3 +167,23 @@ export async function workOrder(actor: Actor, jobId: string) {
     photos: job.files.map((f) => ({ id: f.id, name: f.name, contentType: f.contentType })),
   };
 }
+
+/** DripJobs "Work Orders": live jobs with their next day on the schedule and who's on it. */
+export async function workOrderList(actor: Actor, companyId: string, today: string) {
+  requireCompany(actor, companyId);
+  const jobs = await db.job.findMany({
+    where: { companyId, leadId: null, status: { in: ["scheduled", "in_progress", "on_hold"] } },
+    include: {
+      customer: { select: { name: true } },
+      property: { select: { street: true, city: true } },
+      events: { where: { endDate: { gte: today } }, orderBy: [{ startDate: "asc" }, { startTime: "asc" }], take: 1 },
+      _count: { select: { events: true, files: { where: { onWorkOrder: true } } } },
+    },
+    take: 500,
+  });
+  const crew = await db.worker.findMany({ where: { companyIds: { has: companyId } }, select: { id: true, firstName: true, lastName: true } });
+  const crewName = new Map(crew.map((c) => [c.id, `${c.firstName} ${c.lastName}`.trim()]));
+  return jobs
+    .map((j) => ({ ...j, next: j.events[0] ? { ...j.events[0], crew: j.events[0].crewIds.map((id) => crewName.get(id) ?? "Former crew") } : null }))
+    .sort((a, b) => (a.next?.startDate ?? a.startDate ?? "9999").localeCompare(b.next?.startDate ?? b.startDate ?? "9999"));
+}

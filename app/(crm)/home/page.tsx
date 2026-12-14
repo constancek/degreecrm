@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JOB_EVENT_LABEL } from "@/lib/services/job-schedule";
 import Link from "next/link";
 import { companyScope } from "@/lib/company-scope";
 import { formatCents } from "@/lib/money";
@@ -38,8 +39,8 @@ export default async function HomePage() {
           </>
         ) : (
           <>
-            <Tile label="Open jobs" value={String(h.openJobs.length)} href="/jobs" />
-            <Tile label="In progress" value={String(h.inProgress)} href="/jobs?show=in_progress" />
+            <Tile label="Open jobs" value={String(h.openJobCount)} sub={h.inProgress ? `${h.inProgress} in progress` : undefined} href="/jobs" />
+            <Tile label="Tasks due" value={String(h.tasksDue.length === 10 ? "10+" : h.tasksDue.length)} href="/tasks" alert={h.tasksDue.some((t) => t.dueOn! < today)} />
             <Tile label="Open purchase orders" value={String(h.openPos)} href="/purchase-orders" />
             {h.money && <Tile label="Owed to you" value={formatCents(h.money.totalCents)} sub={h.money.late ? `${h.money.late} late` : undefined} href="/invoices" alert={h.money.late > 0} />}
           </>
@@ -72,6 +73,29 @@ export default async function HomePage() {
         </div>
       ) : (
         <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <Panel title="Today on the job schedule" link={{ href: "/schedule", label: "Job schedule" }}>
+            {h.scheduleToday.length === 0 && h.appointments.length === 0 ? (
+              <Empty text="Nothing on the schedule today." />
+            ) : (
+              <>
+                {h.appointments.map((d) => (
+                  <Row key={d.id} href={`/sales/${d.id}`} title={`${clock(d.appointmentAt!)} · ${d.customer.name}`} sub={[d.appointmentType || "Appointment", d.title, d.appointmentWith && `with ${d.appointmentWith}`].filter(Boolean).join(" · ")} />
+                ))}
+                {h.scheduleToday.map((e) => (
+                  <Row key={e.id} href={`/jobs/${e.job.id}?tab=schedule`} title={`${e.startTime ? `${e.startTime} · ` : ""}${e.title || e.job.title}`} sub={[JOB_EVENT_LABEL[e.type], e.job.number, e.job.customer?.name].filter(Boolean).join(" · ")} />
+                ))}
+              </>
+            )}
+          </Panel>
+          <Panel title="Tasks due" link={{ href: "/tasks", label: "All tasks" }}>
+            {h.tasksDue.length === 0 ? (
+              <Empty text="Nothing due. Nice." />
+            ) : (
+              h.tasksDue.map((t) => (
+                <Row key={t.id} href={t.deal ? `/sales/${t.deal.id}?tab=tasks` : t.job ? `/jobs/${t.job.id}?tab=tasks` : "/tasks"} title={t.title} sub={[t.dueOn! < today ? `Overdue (${formatYmd(t.dueOn!)})` : "Today", t.deal?.title, t.job?.number].filter(Boolean).join(" · ")} />
+              ))
+            )}
+          </Panel>
           <Panel title="Open jobs" link={{ href: "/jobs", label: "All jobs" }}>
             {h.openJobs.length === 0 ? (
               <Empty text="No open jobs." />

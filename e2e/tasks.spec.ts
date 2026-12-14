@@ -37,6 +37,12 @@ test("Bulldog tasks: add one from the Tasks page about a job, see it on the job,
   await expect(todayList.getByRole("link", { name: new RegExp(`Deck ${stamp}`) })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/tasks.png`, fullPage: true });
 
+  // Home shows it under Tasks due.
+  await page.goto("/home");
+  await expect(page.getByRole("region", { name: "Tasks due" }).getByRole("link", { name: new RegExp(`Order boards ${stamp}`) })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/home-bulldog.png`, fullPage: true });
+  await page.goto("/tasks");
+
   // On the job's Tasks tab; tick it off there.
   await todayList.getByRole("link", { name: new RegExp(`Deck ${stamp}`) }).click();
   await page.getByRole("link", { name: "Tasks (1)" }).click();

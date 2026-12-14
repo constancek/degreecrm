@@ -92,6 +92,10 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   after a successful signature (before, the "Approved" message sat behind the open window).
 - Bulldog Tasks (/tasks, menu Sales -> Tasks): to-dos grouped Overdue / Today / Coming up / No due date, My tasks (mine +
   anyone's) or Everyone's, Done list; Tasks tabs on deals and jobs; adding/finishing one notes it in the deal's/job's history.
+- Bulldog Appointments (/appointments: deals with an appointment, coming up / past 60 days, by day) and Work orders
+  (/work-orders: live jobs, soonest next scheduled day first, crew, link to each printable work order).
+- Bulldog Home: today's job-schedule days and deal appointments, tasks due (mine + anyone's), and the Open jobs tile now
+  counts all open jobs (it stopped at 8 before).
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

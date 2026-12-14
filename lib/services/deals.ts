@@ -222,3 +222,15 @@ export async function jobsOnOpenDeals(companyId: string) {
   const rows = await db.deal.findMany({ where: { companyId, stage: { not: "won" }, job: { status: "estimating" } }, select: { jobId: true } });
   return new Set(rows.map((r) => r.jobId!));
 }
+
+/** DripJobs "Appointments": deals with an appointment, coming up (from the start of today, Eastern) or in the last 60 days. */
+export async function dealAppointments(actor: Actor, companyId: string, when: "upcoming" | "past", todayStart: Date) {
+  requireCompany(actor, companyId);
+  const since = new Date(todayStart.getTime() - 60 * 86_400_000);
+  return db.deal.findMany({
+    where: { companyId, appointmentAt: when === "upcoming" ? { gte: todayStart } : { lt: todayStart, gte: since } },
+    include: { customer: { select: { id: true, name: true, phone: true } }, property: { select: { street: true, city: true } } },
+    orderBy: { appointmentAt: when === "upcoming" ? "asc" : "desc" },
+    take: 300,
+  });
+}
