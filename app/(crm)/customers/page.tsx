@@ -7,6 +7,7 @@ import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { formatPhone } from "@/lib/phone";
 import { listCustomers } from "@/lib/services/customers";
 import { createCustomerAction } from "../customer-actions";
+import { ContactTable } from "./contact-table";
 import { CustomerFields } from "./customer-fields";
 
 export const metadata: Metadata = { title: "Customers" };
@@ -17,6 +18,35 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
   const q = String(sp.q ?? "");
   const tag = String(sp.tag ?? "");
   const rows = await listCustomers(user, { companyKind: current.kind, companyId: current.id, q, tag });
+
+  if (current.kind === "remodel") {
+    const source = String(sp.source ?? "");
+    return (
+      <div className="w-full px-4 py-5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-medium text-gray-900">
+            Contact List <span className="text-sm font-normal text-gray-500">({rows.length === 300 ? "first 300" : rows.length} contacts)</span>
+          </h1>
+          <div className="flex flex-wrap justify-end gap-2">
+            {user.role === "owner" && (
+              <>
+                <Link href="/customers/import" className="btn bg-slate-500 text-white hover:bg-slate-600">
+                  Import
+                </Link>
+                <a href={`/customers/export${q || tag ? `?${new URLSearchParams({ ...(q ? { q } : {}), ...(tag ? { tag } : {}) })}` : ""}`} className="btn bg-slate-500 text-white hover:bg-slate-600">
+                  Export
+                </a>
+              </>
+            )}
+            <FormDialog button="+ Add Contact" title="Add customer" submit="Add customer" className="btn-primary" wide defaultOpen={sp.new === "1"} action={createCustomerAction}>
+              <CustomerFields />
+            </FormDialog>
+          </div>
+        </div>
+        <ContactTable rows={rows} q={q} source={source} tag={tag} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-6xl p-4">

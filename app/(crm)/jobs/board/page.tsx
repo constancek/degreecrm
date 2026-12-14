@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { companyScope } from "@/lib/company-scope";
 import { easternYmd } from "@/lib/services/dispatch";
-import { formatYmd } from "@/lib/format";
+import { formatYmd, initials, timeAgo } from "@/lib/format";
+import * as I from "@/components/ui/icons";
 import { JOB_STATUS_LABEL, type RemodelStatus } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
 import { remodelBoard } from "@/lib/services/remodel-jobs";
@@ -28,12 +29,12 @@ export default async function JobsBoardPage() {
   const onBoard = jobs.filter((j) => j.status !== "completed" || j.balanceCents > 0);
   const total = onBoard.reduce((s, j) => s + j.totalCents, 0);
   return (
-    <div className="flex min-h-0 flex-1 flex-col p-4">
+    <div className="flex min-h-0 flex-1 flex-col px-4 py-5 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Jobs pipeline</h1>
+          <h1 className="text-2xl font-semibold text-gray-900">Jobs pipeline</h1>
           <p className="mt-0.5 text-sm text-gray-600">
-            Jobs: <span className="font-semibold text-gray-900">{onBoard.length}</span>
+            Total jobs: <span className="font-semibold text-gray-900">{onBoard.length}</span>
             <span className="mx-2 text-gray-300">|</span>
             Total value: <span className="font-semibold text-gray-900">{formatCents(total)}</span>
           </p>
@@ -61,28 +62,49 @@ export default async function JobsBoardPage() {
               <div className="mt-3 flex flex-1 flex-col gap-3 rounded-lg border border-gray-200 bg-gray-100/60 p-3">
                 {cards.length === 0 && <p className="py-10 text-center text-sm text-gray-500">No jobs</p>}
                 {cards.map((j) => (
-                  <article key={j.id} className="card p-4">
+                  <article key={j.id} className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
                     <Link href={`/jobs/${j.id}`} className="font-semibold text-gray-900 hover:text-brand hover:underline">
                       {j.title}
                     </Link>
-                    <p className="text-xs text-gray-500">{[j.number, j.street].filter(Boolean).join(" · ")}</p>
-                    <div className="mt-3 rounded-md bg-gray-50 px-3 py-2">
+                    <p className="flex justify-between gap-2 text-xs text-gray-500">
+                      <span>{[j.source, j.number].filter(Boolean).join(" · ")}</span>
+                      <span className="shrink-0">Updated {timeAgo(j.updatedAt)}</span>
+                    </p>
+                    <div className="mt-3 rounded-md bg-gray-50 px-3 py-2.5">
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-lg font-semibold tabular-nums">{formatCents(j.balanceCents)}</span>
-                        {j.totalCents > 0 && <span className="text-xs text-gray-500">of {formatCents(j.totalCents)}</span>}
+                        <span className="text-lg font-semibold tabular-nums">{formatCents(j.balanceCents, { cents: true })}</span>
+                        {j.totalCents > 0 && <span className="text-xs text-gray-500">of {formatCents(j.totalCents, { cents: true })}</span>}
                       </div>
-                      <p className="text-xs text-gray-600">{j.totalCents === 0 ? "No contract price yet" : j.balanceCents === 0 ? "Paid in full" : j.paidCents > 0 ? "Balance · partly paid" : "Balance"}</p>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="text-xs text-gray-600">{j.totalCents === 0 ? "No contract price yet" : j.balanceCents === 0 ? "Paid in full" : j.paidCents > 0 ? "Partially paid" : "Balance"}</p>
+                        {j.invoice && (
+                          <Link href={`/invoices/${j.invoice.id}`} className="text-xs font-medium text-brand underline">
+                            Invoice {j.invoice.number}
+                          </Link>
+                        )}
+                      </div>
                     </div>
-                    <p className="mt-2 text-sm text-gray-700">{j.startDate ? `${formatYmd(j.startDate)}${j.endDate ? ` – ${formatYmd(j.endDate)}` : ""}` : <span className="text-amber-700">Not scheduled</span>}</p>
-                    {j.itemsToCome > 0 && (
-                      <p className="text-sm text-gray-700">
-                        Materials: {j.itemsToCome} item{j.itemsToCome === 1 ? "" : "s"} not here yet
+                    <p className="mt-3 flex items-center gap-2 text-sm text-gray-700">
+                      <I.CalendarIcon className="size-4 text-gray-400" />
+                      {j.startDate ? `${formatYmd(j.startDate)}${j.endDate ? ` – ${formatYmd(j.endDate)}` : ""}` : <span className="text-brand">Pending schedule</span>}
+                    </p>
+                    {j.street && (
+                      <p className="mt-1 flex items-center gap-2 text-sm text-gray-700">
+                        <I.MapPinIcon className="size-4 text-gray-400" /> {j.street}
                       </p>
                     )}
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
+                    {j.itemsToCome > 0 && (
+                      <p className="mt-1 flex items-center gap-2 text-sm text-gray-700">
+                        <I.CartIcon className="size-4 text-gray-400" /> {j.itemsToCome} item{j.itemsToCome === 1 ? "" : "s"} not here yet
+                      </p>
+                    )}
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3 text-sm">
                       {j.customer ? (
-                        <Link href={`/customers/${j.customer.id}`} className="truncate text-sm text-gray-700 hover:underline">
-                          {j.customer.name}
+                        <Link href={`/customers/${j.customer.id}`} className="flex min-w-0 items-center gap-2 text-gray-700 hover:underline">
+                          <span aria-hidden className="text-[11px] font-bold text-brand">
+                            {initials(j.customer.name)}
+                          </span>
+                          <span className="truncate">{j.customer.name}</span>
                         </Link>
                       ) : (
                         <span />
@@ -93,7 +115,7 @@ export default async function JobsBoardPage() {
                 ))}
               </div>
               <p className="mt-2 flex justify-between px-1 text-sm text-gray-600">
-                <span>Value</span>
+                <span>Total revenue:</span>
                 <span className="font-medium tabular-nums">{formatCents(cards.reduce((s, j) => s + j.totalCents, 0))}</span>
               </p>
             </section>

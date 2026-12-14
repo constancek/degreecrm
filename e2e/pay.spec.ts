@@ -30,6 +30,8 @@ test("log crew work and costs on a job, tick off a checklist, record the pay, do
   await page.getByLabel("Contract price ($)").fill("1000");
   await page.getByRole("button", { name: "Create job" }).click();
   await expect(page.getByRole("heading", { name: `Bath job ${stamp}` })).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Job sections" });
+  await tabs.getByRole("link", { name: /^Checklist/ }).click();
   await page.getByLabel("Add a saved checklist").selectOption(`Bath ${stamp}`);
   await page.getByLabel("Demo", { exact: true }).check();
   await expect(page.getByText("1 of 2 done")).toBeVisible();
@@ -37,6 +39,7 @@ test("log crew work and costs on a job, tick off a checklist, record the pay, do
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("1 of 3 done")).toBeVisible();
 
+  await tabs.getByRole("link", { name: /^Crew work/ }).click();
   await page.getByRole("button", { name: "Log work" }).click();
   const d = page.getByRole("dialog");
   await d.getByLabel("Who").selectOption(`Pat Pay${stamp}`);
@@ -45,6 +48,7 @@ test("log crew work and costs on a job, tick off a checklist, record the pay, do
   await expect(d.getByText("Total $300.00")).toBeVisible();
   await d.getByRole("button", { name: "Save work" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await tabs.getByRole("link", { name: /^Other costs/ }).click();
   await page.getByRole("button", { name: "Add cost" }).click();
   await d.getByLabel("What for").selectOption("permit");
   await d.getByLabel("Amount ($)").fill("50.25");

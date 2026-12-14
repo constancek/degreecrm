@@ -5,7 +5,10 @@ import { JobInvoices } from "@/components/ops/job-invoices";
 import { JobPoList, MissingMaterials } from "@/components/ops/job-pos";
 import { ChecklistCard, ExpenseCard, WorkCard } from "@/components/ops/job-work";
 import { Badge } from "@/components/ui/badge";
-import { formatDateTime, formatYmd } from "@/lib/format";
+import { formatDateTime, formatYmd, timeAgo } from "@/lib/format";
+import { leadSourceOf } from "@/lib/customer-source";
+import * as I from "@/components/ui/icons";
+import { MoveJob } from "../board/move-job";
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
@@ -45,13 +48,17 @@ function remodelSteps(job: { id: string; status: string; totalCents: number }, l
     };
   });
   const paid = job.totalCents > 0 && sums.billedCents > 0 && sums.owedCents === 0 && sums.toBillCents === 0;
-  steps.push({ key: "invoiced", label: "Invoiced", done: sums.billedCents > 0, note: sums.billedCents > 0 && sums.toBillCents > 0 ? `${formatCents(sums.toBillCents)} left to bill` : undefined, action: { kind: "anchor", href: "#invoices" } });
-  steps.push({ key: "paid", label: "Paid", done: paid, note: sums.owedCents > 0 ? `Owed ${formatCents(sums.owedCents)}` : paid ? "Paid in full" : undefined, action: sums.owedCents > 0 ? { kind: "anchor", href: "#invoices" } : undefined });
+  steps.push({ key: "invoiced", label: "Invoiced", done: sums.billedCents > 0, note: sums.billedCents > 0 && sums.toBillCents > 0 ? `${formatCents(sums.toBillCents)} left to bill` : undefined, action: { kind: "anchor", href: "?tab=invoices" } });
+  steps.push({ key: "paid", label: "Paid", done: paid, note: sums.owedCents > 0 ? `Owed ${formatCents(sums.owedCents)}` : paid ? "Paid in full" : undefined, action: sums.owedCents > 0 ? { kind: "anchor", href: "?tab=invoices" } : undefined });
   return steps;
 }
 
 /** Bulldog: a remodel job with its materials and money. */
-export async function RemodelJob({ user, id }: { user: StaffActor; id: string }) {
+export type JobTab = "invoices" | "pos" | "checklist" | "crew" | "costs" | "notes";
+const JOB_TABS: JobTab[] = ["invoices", "pos", "checklist", "crew", "costs", "notes"];
+export const jobTab = (v: unknown): JobTab => (JOB_TABS.includes(v as JobTab) ? (v as JobTab) : "invoices");
+
+export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: string; tab: JobTab }) {
   const job = await getRemodelJob(user, id).catch((e) => {
     if (e instanceof NotFoundError) notFound();
     throw e;
@@ -72,20 +79,37 @@ export async function RemodelJob({ user, id }: { user: StaffActor; id: string })
   const address = p ? `${p.street}, ${p.city}, ${p.state} ${p.zip ?? ""}`.trim() : "";
   const c = job.customer;
 
+  const sums = contractSummary(job.totalCents, invoices);
+  const source = leadSourceOf(c.notes);
+  const tasksDone = tasks.filter((t) => t.doneAt).length;
+  const TABS: [JobTab, string, string][] = [
+    ["invoices", `Invoices / Payments (${invoices.length})`, "bg-orange-50"],
+    ["pos", `Purchase orders (${pos.length})`, "bg-emerald-50"],
+    ["checklist", `Checklist (${tasksDone}/${tasks.length})`, "bg-sky-50"],
+    ["crew", `Crew work (${costs.work.length})`, "bg-violet-50"],
+    ["costs", `Other costs (${costs.expenses.length})`, "bg-lime-50"],
+    ["notes", `Notes (${log.length})`, "bg-rose-50"],
+  ];
+
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 p-4">
-      <div>
-        <nav aria-label="Breadcrumb" className="text-sm text-gray-500">
-          <Link href="/jobs" className="text-brand hover:underline">
-            Jobs
-          </Link>
-          {" › "}
-          {job.number}
-        </nav>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-semibold tracking-tight">{job.title}</h1>
-          <Badge label={JOB_STATUS_LABEL[job.status]} tone={JOB_STATUS_TONE[job.status]} />
-          <div className="flex gap-2 sm:ml-auto">
+    <div className="grid w-full flex-1 lg:grid-cols-[340px_1fr]">
+      <aside aria-label="Job details" className="space-y-5 border-gray-200 p-5 lg:border-r">
+        <div>
+          <nav aria-label="Breadcrumb" className="text-sm text-gray-500">
+            <Link href="/jobs/board" className="text-brand hover:underline">
+              Jobs
+            </Link>
+            {" › "}
+            {job.number}
+          </nav>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{job.title}</h1>
+            <Badge label={JOB_STATUS_LABEL[job.status]} tone={JOB_STATUS_TONE[job.status]} />
+          </div>
+          <p className="mt-0.5 text-sm text-gray-500">
+            {job.number} · Updated {timeAgo(job.updatedAt)}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
             <EditJobButton
               jobId={job.id}
               number={job.number ?? job.title}
@@ -106,89 +130,151 @@ export async function RemodelJob({ user, id }: { user: StaffActor; id: string })
                 notes: job.notes,
               }}
             />
+            <NewPoButton jobId={job.id} />
           </div>
         </div>
-        <p className="text-sm text-gray-600">
-          {job.number} ·{" "}
-          <Link href={`/customers/${c.id}`} className="underline">
-            {c.name}
-          </Link>
-          {address && ` · ${address}`}
-          {c.phone && (
-            <>
-              {" · "}
-              <a href={`tel:${c.phone}`} className="underline">
-                {formatPhone(c.phone)}
+
+        <section aria-labelledby="contact-info">
+          <h2 id="contact-info" className="text-sm font-semibold text-gray-900">
+            Contact information
+          </h2>
+          <div className="mt-2 divide-y divide-gray-200 rounded-lg border border-gray-200 bg-gray-50/60 text-sm">
+            <div className="space-y-1.5 p-3">
+              <Link href={`/customers/${c.id}`} className="flex items-center gap-2 text-brand hover:underline">
+                <I.UserIcon className="size-4 text-gray-400" /> {c.name}
+              </Link>
+              {source && <div className="pl-6 text-gray-600">{source}</div>}
+            </div>
+            {(c.email || c.phone) && (
+              <div className="space-y-1.5 p-3">
+                {c.email && (
+                  <a href={`mailto:${c.email}`} className="flex items-center gap-2 break-all text-brand hover:underline">
+                    <I.MailIcon className="size-4 shrink-0 text-gray-400" /> {c.email}
+                  </a>
+                )}
+                {c.phone && (
+                  <a href={`tel:${c.phone}`} className="flex items-center gap-2 text-brand hover:underline">
+                    <I.Phone className="size-4 text-gray-400" /> {formatPhone(c.phone)}
+                  </a>
+                )}
+              </div>
+            )}
+            {address && (
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-start gap-2 p-3 text-brand hover:underline"
+              >
+                <I.MapPinIcon className="mt-0.5 size-4 shrink-0 text-gray-400" /> {address}
               </a>
-            </>
-          )}
-        </p>
-        {c.doNotService && <p className="text-sm font-medium text-red-700">This customer is marked do not service{c.doNotServiceReason && `: ${c.doNotServiceReason}`}</p>}
-        {(job.startDate || job.endDate) && (
-          <p className="text-sm text-gray-600">
-            {[job.startDate && `Starts ${formatYmd(job.startDate)}`, job.endDate && `target finish ${formatYmd(job.endDate)}`].filter(Boolean).join(", ")}
-          </p>
-        )}
-      </div>
-      {job.status !== "cancelled" && <JobProgress steps={remodelSteps(job, log, contractSummary(job.totalCents, invoices))} />}
-
-      <dl className="card grid grid-cols-2 gap-x-6 gap-y-3 p-4 text-sm md:grid-cols-4">
-        <Figure label="Contract price" value={job.totalCents ? formatCents(job.totalCents) : "Not set"} />
-        <Figure
-          label="On purchase orders"
-          value={formatCents(committedCents, { cents: true })}
-          note={job.materialsBudgetCents ? `${over ? `${formatCents(committedCents - job.materialsBudgetCents)} over the ` : "of "}${formatCents(job.materialsBudgetCents)} budget` : "No budget set"}
-          warn={over}
-        />
-        <Figure label="Paid to vendors" value={formatCents(paidCents, { cents: true })} note={unpaidCents > 0 ? `${formatCents(unpaidCents, { cents: true })} unpaid` : undefined} />
-        <Figure label="Items not here yet" value={String(openItems.length)} />
-      </dl>
-
-      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-4">
-          <ChecklistCard jobId={job.id} tasks={tasks.map((t) => ({ id: t.id, title: t.title, dueOn: t.dueOn, done: Boolean(t.doneAt), doneByName: t.doneByName }))} templates={templates.map(({ id, name }) => ({ id, name }))} today={today} />
-          <div id="invoices" className="scroll-mt-20">
-            <JobInvoices jobId={job.id} invoices={invoices} sums={contractSummary(job.totalCents, invoices)} />
+            )}
           </div>
-          <JobPoList pos={pos} action={<NewPoButton jobId={job.id} />} />
-          <MissingMaterials items={openItems} />
-          <WorkCard jobId={job.id} work={costs.work} crew={crew} today={today} />
-          <ExpenseCard jobId={job.id} expenses={costs.expenses} today={today} />
+          {c.doNotService && <p className="mt-2 text-sm font-medium text-red-700">This customer is marked do not service{c.doNotServiceReason && `: ${c.doNotServiceReason}`}</p>}
+        </section>
+
+        <section aria-labelledby="job-info" className="border-t border-gray-200 pt-4 text-sm">
+          <h2 id="job-info" className="font-semibold text-gray-900">
+            Job info
+          </h2>
+          <dl className="mt-2 space-y-1">
+            <Row label="Job start date" value={job.startDate ? formatYmd(job.startDate) : "Not set"} />
+            <Row label="Job end date" value={job.endDate ? formatYmd(job.endDate) : "Not set"} />
+            <Row label="Contract price" value={job.totalCents ? formatCents(job.totalCents) : "Not set"} />
+            <Row
+              label="On purchase orders"
+              value={formatCents(committedCents, { cents: true })}
+              note={job.materialsBudgetCents ? `${over ? `${formatCents(committedCents - job.materialsBudgetCents)} over the ` : "of "}${formatCents(job.materialsBudgetCents)} budget` : "No budget set"}
+              warn={over}
+            />
+            <Row label="Paid to vendors" value={formatCents(paidCents, { cents: true })} note={unpaidCents > 0 ? `${formatCents(unpaidCents, { cents: true })} unpaid` : undefined} />
+            <Row label="Items not here yet" value={String(openItems.length)} />
+          </dl>
+        </section>
+
+        <JobCostCard costs={costs} priceLabel="Contract price" />
+        {user.role === "owner" && <DeleteJobButton jobId={job.id} name={job.title} poCount={pos.length} />}
+      </aside>
+
+      <section aria-label="Job work" className="min-w-0 space-y-4 p-5">
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
+          <div>
+            <div className="text-sm text-gray-500">Current stage</div>
+            <div className="mt-1 flex items-center gap-3">
+              <span className="text-xl font-semibold text-gray-900">{JOB_STATUS_LABEL[job.status]}</span>
+              {job.status !== "cancelled" && <MoveJob jobId={job.id} title={job.title} status={job.status as RemodelStatus} />}
+            </div>
+          </div>
+          <div className="text-sm text-gray-500 sm:ml-auto">Updated {timeAgo(job.updatedAt)}</div>
         </div>
-        <aside className="space-y-4">
-          <JobCostCard costs={costs} priceLabel="Contract price" />
-          {job.notes && (
+        {job.status !== "cancelled" && <JobProgress steps={remodelSteps(job, log, sums)} />}
+
+        <nav aria-label="Job sections" className="flex flex-wrap gap-2">
+          {TABS.map(([key, label, tone]) => (
+            <Link
+              key={key}
+              href={key === "invoices" ? `/jobs/${job.id}` : `/jobs/${job.id}?tab=${key}`}
+              aria-current={tab === key ? "page" : undefined}
+              className={`rounded-full border-2 px-4 py-1.5 text-sm whitespace-nowrap text-gray-800 ${tone} ${tab === key ? "border-brand font-semibold" : "border-transparent hover:border-gray-300"}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+
+        {tab === "invoices" && (
+          <div id="invoices" className="scroll-mt-20">
+            <JobInvoices jobId={job.id} invoices={invoices} sums={sums} />
+          </div>
+        )}
+        {tab === "pos" && (
+          <>
+            <JobPoList pos={pos} action={<NewPoButton jobId={job.id} />} />
+            <MissingMaterials items={openItems} />
+          </>
+        )}
+        {tab === "checklist" && (
+          <ChecklistCard jobId={job.id} tasks={tasks.map((t) => ({ id: t.id, title: t.title, dueOn: t.dueOn, done: Boolean(t.doneAt), doneByName: t.doneByName }))} templates={templates.map(({ id, name }) => ({ id, name }))} today={today} />
+        )}
+        {tab === "crew" && <WorkCard jobId={job.id} work={costs.work} crew={crew} today={today} />}
+        {tab === "costs" && <ExpenseCard jobId={job.id} expenses={costs.expenses} today={today} />}
+        {tab === "notes" && (
+          <>
+            {job.notes && (
+              <section className="card p-4">
+                <h2 className="font-semibold">Job notes</h2>
+                <p className="mt-1 text-sm whitespace-pre-line text-gray-700">{job.notes}</p>
+              </section>
+            )}
             <section className="card p-4">
-              <h2 className="font-semibold">Notes</h2>
-              <p className="mt-1 text-sm whitespace-pre-line text-gray-700">{job.notes}</p>
+              <h2 className="font-semibold">Activity</h2>
+              {log.length === 0 && <p className="mt-2 text-sm text-gray-600">Nothing yet.</p>}
+              <ul className="mt-2 space-y-3 text-sm">
+                {log.map((a) => (
+                  <li key={a.id}>
+                    {a.body}
+                    <div className="text-xs text-gray-500">
+                      {a.user?.name ?? "System"} · {formatDateTime(a.createdAt)}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </section>
-          )}
-          <section className="card p-4">
-            <h2 className="font-semibold">Activity</h2>
-            <ul className="mt-2 max-h-96 space-y-2 overflow-y-auto text-sm">
-              {log.map((a) => (
-                <li key={a.id}>
-                  {a.body}
-                  <div className="text-xs text-gray-500">
-                    {a.user?.name ?? "System"} · {formatDateTime(a.createdAt)}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-          {user.role === "owner" && <DeleteJobButton jobId={job.id} name={job.title} poCount={pos.length} />}
-        </aside>
-      </div>
+          </>
+        )}
+      </section>
     </div>
   );
 }
 
-function Figure({ label, value, note, warn }: { label: string; value: string; note?: string; warn?: boolean }) {
+function Row({ label, value, note, warn }: { label: string; value: string; note?: string; warn?: boolean }) {
   return (
-    <div>
+    <div className="flex justify-between gap-3">
       <dt className="text-gray-600">{label}</dt>
-      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-      {note && <dd className={warn ? "text-red-700" : "text-gray-500"}>{note}</dd>}
+      <dd className="text-right font-medium tabular-nums">
+        {value}
+        {note && <div className={`text-xs font-normal ${warn ? "text-red-700" : "text-gray-500"}`}>{note}</div>}
+      </dd>
     </div>
   );
 }

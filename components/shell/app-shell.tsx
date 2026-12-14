@@ -118,6 +118,68 @@ export function AppShell({
     setDrawer(false);
   }
 
+  const remodel = theme === "remodel";
+  const navList = (narrow: boolean) => (
+      <nav aria-label="Main" className="mt-2 flex-1 overflow-y-auto px-3 pb-3">
+      {groups.map((group, gi) => (
+        <div
+          key={gi}
+          className={`py-2 ${gi > 0 && (remodel || !group.title) ? "border-t border-gray-200" : ""}`}
+        >
+          {group.title &&
+            (narrow ? (
+              gi > 0 && <hr className="mx-2 mb-2 border-gray-200" />
+            ) : (
+              <p aria-hidden className={`px-3 pt-1 pb-1.5 text-xs tracking-wider uppercase ${remodel ? "font-medium text-gray-500" : "font-semibold text-gray-400"}`}>
+                {group.title}
+              </p>
+            ))}
+          <ul className="space-y-0.5" aria-label={group.title}>
+            {group.items.map((n) => {
+              const active = n.href === current;
+              return (
+                <li key={n.href}>
+                  <Link
+                    href={n.href}
+                    aria-current={active ? "page" : undefined}
+                    title={narrow ? n.label : undefined}
+                    className={`flex items-center gap-3 rounded-md px-3 py-2 text-[15px] transition pointer-coarse:py-3 ${narrow ? "justify-center px-0" : ""} ${active ? (remodel ? "bg-brand/80 text-white" : "bg-brand/10 font-medium text-gray-900") : remodel ? "text-[#2d3748] hover:bg-brand/5" : "text-gray-700 hover:bg-gray-100"}`}
+                  >
+                    <span className="relative">
+                      <Icon
+                        name={n.icon}
+                        className={`size-5 ${active ? (remodel ? "text-white" : "text-brand") : remodel ? "text-[#2d3748]" : "text-gray-500"}`}
+                      />
+                      {narrow && !!n.badge && (
+                        <span className="absolute -top-1 -right-1 size-2 rounded-full bg-red-500" />
+                      )}
+                    </span>
+                    {narrow ? (
+                      <span className="sr-only">{n.label}</span>
+                    ) : (
+                      n.label
+                    )}
+                    {!!n.badge && (
+                      <>
+                        {" "}
+                        <span
+                          className={`ml-auto rounded-full bg-red-500 px-1.5 text-xs font-semibold text-white ${narrow ? "sr-only" : ""}`}
+                        >
+                          {n.badge}
+                          <span className="sr-only"> unread</span>
+                        </span>
+                      </>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+
   const sidebar = (narrow: boolean) => (
     <div className="flex h-full flex-col">
       <div
@@ -158,64 +220,7 @@ export function AppShell({
 
       {create.length > 0 && <CreateMenu items={create} narrow={narrow} />}
 
-      <nav aria-label="Main" className="mt-2 flex-1 overflow-y-auto px-3 pb-3">
-        {groups.map((group, gi) => (
-          <div
-            key={gi}
-            className={`py-2 ${gi > 0 && !group.title ? "border-t border-gray-200" : ""}`}
-          >
-            {group.title &&
-              (narrow ? (
-                gi > 0 && <hr className="mx-2 mb-2 border-gray-200" />
-              ) : (
-                <p aria-hidden className="px-3 pt-1 pb-1.5 text-xs font-semibold tracking-wider text-gray-400 uppercase">
-                  {group.title}
-                </p>
-              ))}
-            <ul className="space-y-0.5" aria-label={group.title}>
-              {group.items.map((n) => {
-                const active = n.href === current;
-                return (
-                  <li key={n.href}>
-                    <Link
-                      href={n.href}
-                      aria-current={active ? "page" : undefined}
-                      title={narrow ? n.label : undefined}
-                      className={`flex items-center gap-3 rounded-md px-3 py-2 text-[15px] transition pointer-coarse:py-3 ${narrow ? "justify-center px-0" : ""} ${active ? (theme === "remodel" ? "bg-brand/85 font-medium text-white" : "bg-brand/10 font-medium text-gray-900") : "text-gray-700 hover:bg-gray-100"}`}
-                    >
-                      <span className="relative">
-                        <Icon
-                          name={n.icon}
-                          className={`size-5 ${active ? (theme === "remodel" ? "text-white" : "text-brand") : "text-gray-500"}`}
-                        />
-                        {narrow && !!n.badge && (
-                          <span className="absolute -top-1 -right-1 size-2 rounded-full bg-red-500" />
-                        )}
-                      </span>
-                      {narrow ? (
-                        <span className="sr-only">{n.label}</span>
-                      ) : (
-                        n.label
-                      )}
-                      {!!n.badge && (
-                        <>
-                          {" "}
-                          <span
-                            className={`ml-auto rounded-full bg-red-500 px-1.5 text-xs font-semibold text-white ${narrow ? "sr-only" : ""}`}
-                          >
-                            {n.badge}
-                            <span className="sr-only"> unread</span>
-                          </span>
-                        </>
-                      )}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </nav>
+      {navList(narrow)}
 
       <div className="border-t border-gray-200 bg-gray-50 px-3 py-3">
         <Link
@@ -256,6 +261,87 @@ export function AppShell({
       </div>
     </div>
   );
+
+  if (remodel) {
+    const remodelSidebar = (narrow: boolean) => (
+      <div className="flex h-full flex-col">
+        <div className={`flex items-center gap-3 border-b border-gray-200 px-4 py-3 ${narrow ? "justify-center px-2" : ""}`}>
+          <span
+            aria-hidden
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+            style={{ backgroundColor: company.color }}
+            title={company.name}
+          >
+            {initials(company.name)}
+          </span>
+          {!narrow && <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-gray-900">{company.name}</span>}
+          <button
+            type="button"
+            onClick={() => setCollapsed(!narrow)}
+            className="icon-btn hidden lg:inline-flex"
+            aria-label={narrow ? "Open the menu" : "Shrink the menu"}
+            title={narrow ? "Open the menu" : "Shrink the menu"}
+          >
+            <I.CollapseIcon className={`size-5 ${narrow ? "rotate-180" : ""}`} />
+          </button>
+        </div>
+        {create.length > 0 && (
+          <div className="pt-3">
+            <CreateMenu items={create} narrow={narrow} />
+          </div>
+        )}
+        {navList(narrow)}
+        <Link
+          href="/settings"
+          aria-current={isActive(pathname, "/settings") ? "page" : undefined}
+          title={narrow ? "Settings" : undefined}
+          className={`flex items-center gap-3 bg-slate-700 px-5 py-3.5 text-[15px] text-white hover:bg-slate-800 ${narrow ? "justify-center px-0" : ""}`}
+        >
+          <I.GearIcon className="size-5" />
+          {narrow ? <span className="sr-only">Settings</span> : "Settings"}
+        </Link>
+      </div>
+    );
+    return (
+      <div className="flex min-h-full flex-1 flex-col bg-white text-[#2d3748]" data-theme={theme}>
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-gray-200 bg-white pr-3 sm:pr-5 print:hidden">
+          <button type="button" className="icon-btn ml-2 lg:hidden" aria-label="Open the menu" onClick={() => setDrawer(true)}>
+            <I.MenuIcon className="size-6" />
+          </button>
+          <div className={`hidden shrink-0 px-4 lg:block ${collapsed ? "w-[72px] px-2" : "w-60"}`}>{!collapsed && switcher}</div>
+          {searchable && (
+            <form action="/search" role="search" className="relative w-full max-w-xs">
+              <I.SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-gray-400" />
+              <input
+                name="q"
+                type="search"
+                aria-label="Search records"
+                placeholder="Search customers, jobs, invoices…"
+                key={pathname}
+                className="h-10 w-full rounded-full border border-slate-200 bg-slate-50 pr-4 pl-10 text-sm placeholder:text-gray-400 focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/20 focus:outline-none"
+              />
+            </form>
+          )}
+          <UserMenu user={user} color={company.color} logout={logout} />
+        </header>
+        <div className="flex flex-1">
+          <aside className={`sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 border-r border-gray-200 bg-white transition-[width] lg:block print:hidden ${collapsed ? "w-[72px]" : "w-60"}`}>
+            {remodelSidebar(collapsed)}
+          </aside>
+          {drawer && (
+            <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+              <button type="button" aria-label="Close the menu" className="absolute inset-0 bg-black/30" onClick={() => setDrawer(false)} />
+              <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl">
+                {switcher && <div className="border-b border-gray-200 p-3">{switcher}</div>}
+                <div className="min-h-0 flex-1">{remodelSidebar(false)}</div>
+              </div>
+            </div>
+          )}
+          <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-full flex-1" data-theme={theme}>
@@ -357,7 +443,7 @@ function CreateMenu({
         aria-haspopup="menu"
         aria-label={narrow ? "Create" : undefined}
         onClick={() => setOpen(!open)}
-        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-brand text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark pointer-coarse:h-11"
+        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-brand in-data-[theme=remodel]:rounded-lg text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark pointer-coarse:h-11"
       >
         <I.Plus className="size-4" />
         {!narrow && "Create"}
@@ -381,6 +467,44 @@ function CreateMenu({
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+/** Bulldog's top-right user button: name and initials, opens Sign out. */
+function UserMenu({ user, color, logout }: { user: { name: string; role: string }; color: string; logout: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative ml-auto">
+      <button type="button" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)} className="flex items-center gap-2 rounded-full py-1 pr-2 pl-1 hover:bg-gray-100">
+        <span aria-hidden className="flex size-8 items-center justify-center rounded-full text-xs font-semibold text-white" style={{ backgroundColor: color }}>
+          {initials(user.name)}
+        </span>
+        <span className="hidden text-sm font-medium text-gray-800 sm:inline">{user.name}</span>
+        <I.ChevronDown className="size-4 text-gray-500" />
+      </button>
+      {open && (
+        <div role="menu" aria-label="Account" className="absolute top-11 right-0 z-50 w-52 rounded-lg border border-gray-200 bg-white py-1.5 shadow-lg">
+          <p className="px-4 py-1.5 text-xs text-gray-500 capitalize">{user.role}</p>
+          <form action={logout}>
+            <button role="menuitem" className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-800 hover:bg-gray-100">
+              <I.LogoutIcon className="size-4" /> Sign out
+            </button>
+          </form>
+        </div>
       )}
     </div>
   );

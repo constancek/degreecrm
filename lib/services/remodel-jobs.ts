@@ -1,6 +1,7 @@
 // Remodel (Bulldog) jobs: added by the office, numbered BRG-1001…, no lead or Degree estimate behind them.
 // Because there is no lead, none of Degree's texts, pipeline stages, reminders or QuickBooks invoices apply.
 
+import { leadSourceOf } from "@/lib/customer-source";
 import { z } from "zod";
 import { db, type Tx } from "@/lib/db";
 import { invoiceSums } from "@/lib/invoice-labels";
@@ -192,9 +193,9 @@ export async function remodelBoard(actor: Actor, companyId: string, today: strin
   const jobs = await db.job.findMany({
     where: { companyId, leadId: null, status: { not: "cancelled" } },
     include: {
-      customer: { select: { id: true, name: true } },
+      customer: { select: { id: true, name: true, notes: true } },
       property: { select: { street: true, city: true } },
-      invoices: { include: { items: { select: { qty: true, unitCents: true } }, payments: { select: { amountCents: true } } } },
+      invoices: { orderBy: { createdAt: "desc" }, include: { items: { select: { qty: true, unitCents: true } }, payments: { select: { amountCents: true } } } },
       purchaseOrders: { where: { status: { not: "cancelled" } }, include: { items: { select: { status: true } } } },
     },
     orderBy: [{ startDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
@@ -209,7 +210,10 @@ export async function remodelBoard(actor: Actor, companyId: string, today: strin
       number: j.number,
       title: j.title,
       status: j.status,
-      customer: j.customer,
+      customer: j.customer && { id: j.customer.id, name: j.customer.name },
+      source: leadSourceOf(j.customer?.notes),
+      /** The newest invoice that went out, for the card's link. */
+      invoice: ((i) => (i ? { id: i.id, number: i.number } : null))(j.invoices.find((i) => i.status === "sent")),
       street: j.property?.street ?? null,
       startDate: j.startDate,
       endDate: j.endDate,

@@ -83,12 +83,43 @@ export default async function CustomerPage({
     activity: "bg-amber-50",
   };
 
+  const editDialog = (
+    <FormDialog
+      button="Edit"
+      title={`Edit ${c.name}`}
+      wide
+      action={updateCustomerAction.bind(null, id)}
+    >
+      <CustomerFields
+        c={{
+          name: c.name,
+          phone: formatPhone(c.phone),
+          email: c.email ?? "",
+          type: c.type,
+          notes: c.notes ?? "",
+          tags: c.tags.join(", "),
+          billTo: c.billTo,
+          referredBy: c.referredBy,
+          doNotService: c.doNotService,
+          doNotServiceReason: c.doNotServiceReason,
+        }}
+      />
+    </FormDialog>
+  );
+  const [first, ...rest] = c.name.trim().split(/\s+/);
+
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 lg:grid-cols-[1fr_340px]">
+    <div
+      className={
+        bulldogLook
+          ? "grid w-full gap-4 px-4 py-5 sm:px-6"
+          : "mx-auto grid w-full max-w-6xl gap-4 p-4 lg:grid-cols-[1fr_340px]"
+      }
+    >
       {bulldogLook && (
         <section
           aria-label="Money"
-          className="grid gap-3 sm:grid-cols-3 lg:col-span-2"
+          className="grid gap-4 sm:grid-cols-3"
         >
           <div className="rounded-lg border border-brand/30 bg-brand/10 p-4">
             <div className="text-xs font-medium tracking-wide text-gray-600 uppercase">
@@ -135,11 +166,6 @@ export default async function CustomerPage({
             ))}
           </div>
         </div>
-        {bulldogLook && (
-          <p className="-mt-2 text-sm text-gray-500">
-            Customer since {formatYmd(easternYmd(c.createdAt))}
-          </p>
-        )}
         {c.doNotService && (
           <p
             role="status"
@@ -159,12 +185,16 @@ export default async function CustomerPage({
         >
           {(
             [
-              ["profile", "Profile", 0],
-              ["work", "Jobs and leads", jobs.length + leads.length],
-              ...(service
+              ["profile", bulldogLook ? "Information" : "Profile", 0],
+              [
+                "work",
+                bulldogLook ? "Jobs" : "Jobs and leads",
+                bulldogLook ? jobs.length : jobs.length + leads.length,
+              ],
+              ...(service && !bulldogLook
                 ? ([["plans", "Service plans", plans.length]] as const)
                 : []),
-              ["activity", "Activity", 0],
+              ["activity", bulldogLook ? "Notes" : "Activity", bulldogLook ? activity.length : 0],
             ] as const
           ).map(([key, label, count]) => (
             <Link
@@ -182,7 +212,8 @@ export default async function CustomerPage({
               }
             >
               {label}
-              {count > 0 && (
+              {bulldogLook && key !== "profile" && ` (${count})`}
+              {!bulldogLook && count > 0 && (
                 <span className="ml-1.5 rounded-full bg-gray-100 px-1.5 text-xs text-gray-600">
                   {count}
                 </span>
@@ -296,7 +327,90 @@ export default async function CustomerPage({
           </section>
         )}
 
+        {bulldogLook && tab === "profile" && (
+          <>
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-gray-600">
+                Customer since {formatYmd(easternYmd(c.createdAt))}
+              </p>
+              {editDialog}
+            </div>
+            <section className="rounded-lg border border-gray-200 bg-gray-50/50 p-5">
+              <h2 className="flex items-center gap-3 border-b border-gray-200 pb-3 text-base font-medium">
+                <span aria-hidden className="flex size-7 items-center justify-center rounded-md bg-brand/10 text-brand">●</span>
+                Personal Information
+              </h2>
+              <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                {(
+                  [
+                    ["First name", first ?? ""],
+                    ["Last name", rest.join(" ")],
+                    ["Email", c.email ?? ""],
+                    ["Phone", c.phone ?? ""],
+                    ...(c.referredBy ? [["Referred by", c.referredBy]] : []),
+                  ] as [string, string][]
+                ).map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-xs font-medium tracking-wide text-gray-500 uppercase">{k}</dt>
+                    <dd className="mt-1 break-all text-gray-900">
+                      {k === "Email" && v ? (
+                        <a href={`mailto:${v}`} className="text-brand hover:underline">{v}</a>
+                      ) : k === "Phone" && v ? (
+                        <a href={`tel:${v}`} className="text-brand hover:underline">{formatPhone(v)}</a>
+                      ) : (
+                        v || "—"
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {c.notes && (
+                <div className="mt-4 text-sm">
+                  <div className="text-xs font-medium tracking-wide text-gray-500 uppercase">Notes</div>
+                  <p className="mt-1 break-words whitespace-pre-line">{c.notes}</p>
+                </div>
+              )}
+            </section>
+            <section className="rounded-lg border border-gray-200 bg-gray-50/50 p-5">
+              <h2 className="flex items-center gap-3 border-b border-gray-200 pb-3 text-base font-medium">
+                <span aria-hidden className="flex size-7 items-center justify-center rounded-md bg-emerald-100 text-emerald-700">⌂</span>
+                Addresses
+              </h2>
+              <div className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+                <div className="space-y-3">
+                  {c.properties.length === 0 && <p className="text-gray-500">No address yet.</p>}
+                  {c.properties.map((p, i) => (
+                    <div key={p.id}>
+                      <div className="font-medium">
+                        {i === 0 ? "Job address" : "Other address"}{" "}
+                        <a
+                          className="ml-1 text-xs text-brand hover:underline"
+                          target="_blank"
+                          rel="noreferrer"
+                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatAddress(p))}`}
+                        >
+                          View map
+                        </a>
+                      </div>
+                      <div className="mt-1">{formatAddress(p)}</div>
+                      {p.notes && <div className="text-gray-600">Access: {p.notes}</div>}
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <div className="font-medium">Billing address</div>
+                  {c.billTo ? (
+                    <div className="mt-1 whitespace-pre-line">{c.billTo}</div>
+                  ) : (
+                    <div className="mt-1 text-gray-500 italic">Same as job address</div>
+                  )}
+                </div>
+              </div>
+            </section>
+          </>
+        )}
         {tab === "profile" &&
+          !bulldogLook &&
           c.properties.map((p) => (
             <section key={p.id} className="card p-4">
               <h2 className="font-semibold">{formatAddress(p)}</h2>
@@ -552,30 +666,10 @@ export default async function CustomerPage({
         </section>
         {tab === "profile" && (
           <>
-            <section className="card space-y-3 p-4 text-sm">
+            <section className="card space-y-3 p-4 text-sm" hidden={bulldogLook}>
               <div className="flex items-center justify-between">
                 <h2 className="font-semibold">Details</h2>
-                <FormDialog
-                  button="Edit"
-                  title={`Edit ${c.name}`}
-                  wide
-                  action={updateCustomerAction.bind(null, id)}
-                >
-                  <CustomerFields
-                    c={{
-                      name: c.name,
-                      phone: formatPhone(c.phone),
-                      email: c.email ?? "",
-                      type: c.type,
-                      notes: c.notes ?? "",
-                      tags: c.tags.join(", "),
-                      billTo: c.billTo,
-                      referredBy: c.referredBy,
-                      doNotService: c.doNotService,
-                      doNotServiceReason: c.doNotServiceReason,
-                    }}
-                  />
-                </FormDialog>
+                {!bulldogLook && editDialog}
               </div>
               <Reach phone={c.phone} email={c.email} />
               {c.phone && runsService(user) && (

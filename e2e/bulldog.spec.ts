@@ -28,6 +28,11 @@ test("switch to Bulldog, add a job, fill in a purchase order, see it on the job"
   await page.getByRole("dialog", { name: next }).getByRole("button", { name: next }).click();
   await expect(page.locator("h1 + span").first()).toHaveText(next);
   await expect(progress).toContainText(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun), /);
+  // The job page: contact panel on the left, stage and pill tabs on the right.
+  await expect(page.getByRole("complementary", { name: "Job details" }).getByRole("heading", { name: "Contact information" })).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Job sections" });
+  await expect(tabs.getByRole("link", { name: /^Invoices \/ Payments/ })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: /^Notes/ }).click();
   await expect(page.getByText(`Status changed to ${next}`)).toBeVisible();
 
   await page.getByRole("button", { name: "New PO" }).click();
@@ -50,12 +55,14 @@ test("switch to Bulldog, add a job, fill in a purchase order, see it on the job"
 
   await page.getByRole("link", { name: `← ${name}` }).click();
   await expect(page.getByText("$34.75 over the $100 budget")).toBeVisible();
+  await tabs.getByRole("link", { name: "Purchase orders (1)" }).click();
   await expect(page.getByText("2 ea · Cabinet box")).toBeVisible();
 
   await page.getByRole("button", { name: "Edit job" }).click();
   await page.getByRole("dialog").getByLabel("Status").selectOption("on_hold");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await tabs.getByRole("link", { name: /^Notes/ }).click();
   await expect(page.getByText("Status changed to On hold")).toBeVisible();
 
   // Jobs pipeline: the job sits in On hold; "Move to" puts it in another column.

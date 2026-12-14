@@ -71,6 +71,20 @@ test("a customer's record, equipment, a service plan and a Bulldog job", async (
   await expect(money).toContainText("Lifetime revenue");
   await expect(money).toContainText("0 open");
   await expect(page.getByText(/^Customer since /)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Personal Information" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Addresses" })).toBeVisible();
+  await expect(page.getByText("12 Oak St, Cincinnati")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Customer sections" }).getByRole("link", { name: "Jobs (1)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add equipment" })).toHaveCount(0);
+
+  // Bulldog's contact list: a table with a source filter, and a CSV export for the owner.
+  await page.goto("/customers?q=" + stamp);
+  await expect(page.getByRole("heading", { name: /^Contact List/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(name) })).toContainText("Homeowner");
+  const csv = await (await page.request.get(`/customers/export?q=${stamp}`)).text();
+  expect(csv.split("\r\n")[0]).toBe("Name,Email,Phone,Type,Source,Street,Unit,City,State,Zip,Tags,Customer since");
+  expect(csv).toContain(`${name},,`);
+  expect(csv).toContain("12 Oak St");
   if (shots) await page.screenshot({ path: `${shots}/customer-bulldog.png`, fullPage: true });
   await switchCompany(page, "Degree", customerUrl);
 

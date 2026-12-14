@@ -7,8 +7,15 @@
 }
 /* Bulldog: a purple accent, set on the app frame when Bulldog is the company in use. */
 [data-theme="remodel"] {
-  --color-brand: #6a4ce0;
-  --color-brand-dark: #5638c9;
+  --color-brand: #685ae8;
+  --color-brand-dark: #5446d4;
+}
+/* Bulldog pages: headings in Montserrat, square-ish buttons, as in the remodeling CRM the office used before. */
+[data-theme="remodel"] :is(h1, h2) {
+  font-family: var(--font-montserrat), var(--font-inter), sans-serif;
+}
+[data-theme="remodel"] :is(.btn, .btn-primary, .btn-secondary) {
+  border-radius: 0.5rem;
 }
 
 @theme inline {
