@@ -12,10 +12,11 @@ async function main() {
   if (process.env.VERCEL_ENV === "production") throw new Error("Refusing to seed production");
 
   await db.$transaction([
-    db.company.updateMany({ data: { goalCollectedCents: null, goalSoldCents: null, hiddenStages: [], docStyle: {}, proposalPage: {}, socials: {}, website: "", reviewUrl: "", heroPath: null, aboutPhotoPath: null, testEmails: [], testPhones: [], emailFrom: "", replyEmail: "", bccOnReceipt: "", notifyOff: [] } }),
+    db.company.updateMany({ data: { goalCollectedCents: null, goalSoldCents: null, hiddenStages: [], docStyle: {}, proposalPage: {}, socials: {}, website: "", reviewUrl: "", heroPath: null, aboutPhotoPath: null, testEmails: [], testPhones: [], emailFrom: "", replyEmail: "", bccOnReceipt: "", notifyOff: [], payments: {} } }),
     db.companyDocument.deleteMany(),
     db.messageTemplate.deleteMany(),
     db.outboundMessage.deleteMany(),
+    db.paymentCheckout.deleteMany(),
     db.notifyPref.deleteMany(),
     db.company.updateMany({ where: { kind: "remodel" }, data: { costingIncludesTax: true, sendMode: "test" } }),
     db.company.updateMany({ where: { kind: "service" }, data: { costingIncludesTax: false, sendMode: "live" } }),

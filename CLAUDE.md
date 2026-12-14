@@ -228,6 +228,11 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   per company; the bell honours both. Seed and test reset clear these. Part 2: kinds `payment_request` (an invoice; `OutboundMessage.amountCents` fills {payment-request-amount}
   as it goes; `markRequestPaid` records the payment, `paidPaymentId`), `receipt` (an InvoicePayment, email only, BCC `bccOnReceipt`;
   `emailReceipt` never throws, logs a failed row) and `change_order_accepted` (accepted change orders).
+- Online payments (2026-12-14, Bulldog): services/online-payments.ts + lib/integrations/stripe.ts (REST, no SDK; live key refused
+  unless STRIPE_ALLOW_LIVE=1; MOCK_INTEGRATIONS=1 = stand-in checkout at /api/dev/stripe-checkout/<id>). `Company.payments`
+  (lib/payment-options.ts: fees, alternative payment, deposit/invoice defaults), `Quote.payOptions` / `Invoice.payOptions` (null =
+  defaults), `Invoice.quoteId` = a proposal's deposit invoice (Approve & Pay). `PaymentCheckout` = one Stripe session; `syncCheckout`
+  (customer's return + /api/webhooks/stripe) records the InvoicePayment once (`feeCents`, `checkoutId`) and emails the receipt.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

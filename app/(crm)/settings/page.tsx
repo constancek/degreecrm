@@ -1,3 +1,5 @@
+import { PaymentSettingsForm } from "@/components/payments/payment-settings";
+import { paymentSettings } from "@/lib/services/online-payments";
 import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -301,6 +303,19 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   }
 
   if (section === "dripjobs") return <DripJobsImport />;
+
+  if (section === "payments") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const values = await Promise.all(companies.map((c) => paymentSettings(user, c.id)));
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-gray-600">How customers pay deposits and invoices online. Customers pay on Stripe&apos;s secure page; each payment is recorded on the invoice and a receipt is emailed.</p>
+        {companies.map((c, i) => (
+          <PaymentSettingsForm key={c.id} companyId={c.id} name={c.name} settings={values[i]!.settings} stripe={values[i]!.stripe} payInstructions={values[i]!.payInstructions} />
+        ))}
+      </div>
+    );
+  }
 
   if (section === "email") {
     const companies = await listCompanies(user);

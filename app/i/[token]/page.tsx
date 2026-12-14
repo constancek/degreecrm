@@ -2,14 +2,22 @@ import type { Metadata } from "next";
 import { iconsFor } from "@/lib/app-icons";
 import { InvoicePaper } from "@/components/invoices/invoice-paper";
 import { invoiceByToken, markInvoiceViewed } from "@/lib/services/invoices";
+import { PayBox } from "@/components/payments/pay-box";
+import { CheckoutNote } from "@/components/payments/checkout-note";
+import { checkoutOutcome, payChoices } from "@/lib/services/online-payments";
+import { payInvoiceAction } from "./actions";
 
 // Bulldog customers: Bulldog's tab icon and name, not Degree's.
 export const metadata: Metadata = { title: { absolute: "Invoice | Bulldog Remodel Group" }, referrer: "no-referrer", icons: iconsFor("remodel") };
 
 /** A customer's invoice, by private link. Shows nothing for drafts or unknown links. */
-export default async function CustomerInvoicePage({ params }: PageProps<"/i/[token]">) {
+export default async function CustomerInvoicePage({ params, searchParams }: PageProps<"/i/[token]">) {
   const { token } = await params;
-  const inv = await invoiceByToken(token);
+  const { checkout } = await searchParams;
+  let inv = await invoiceByToken(token);
+  // Back from Stripe: record what was paid before showing the balance.
+  const outcome = inv ? await checkoutOutcome(typeof checkout === "string" ? checkout : undefined, [inv.id]) : null;
+  if (outcome?.status === "paid") inv = await invoiceByToken(token);
   if (!inv) {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5">
@@ -19,8 +27,10 @@ export default async function CustomerInvoicePage({ params }: PageProps<"/i/[tok
     );
   }
   await markInvoiceViewed(inv.id);
+  const choices = inv.status === "sent" && inv.balanceCents > 0 ? await payChoices(inv, "invoice") : null;
   return (
     <main className="mx-auto w-full max-w-2xl space-y-4 p-4 sm:py-10">
+      {outcome && <CheckoutNote outcome={outcome} />}
       {inv.state === "paid" && (
         <p role="status" className="rounded-md bg-emerald-50 p-3 font-medium text-emerald-900">
           Paid in full. Thank you.
@@ -31,6 +41,7 @@ export default async function CustomerInvoicePage({ params }: PageProps<"/i/[tok
           This invoice was cancelled. You don&apos;t owe anything on it.
         </p>
       )}
+      {choices && (choices.methods.length > 0 || choices.alt) && <PayBox title="Pay this invoice" choices={choices} action={payInvoiceAction.bind(null, token)} />}
       <InvoicePaper inv={inv} />
       <a href={`/i/${token}/pdf`} className="btn-secondary inline-flex">
         Download PDF

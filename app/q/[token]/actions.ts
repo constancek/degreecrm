@@ -29,3 +29,13 @@ export async function rejectQuoteAction(token: string, reason: string) {
 export async function changesQuoteAction(token: string, text: string) {
   return run(token, () => requestQuoteChanges(token, text));
 }
+
+export async function payDepositAction(token: string, _prev: { error?: string; ok?: string } | undefined, fd: FormData) {
+  try {
+    const { startDepositCheckout } = await import("@/lib/services/online-payments");
+    const url = await startDepositCheckout(token, { method: fd.get("method") === "ach" ? "ach" : "card", amount: String(fd.get("amount") ?? "") });
+    return { ok: url };
+  } catch (err) {
+    return { error: message(err) };
+  }
+}

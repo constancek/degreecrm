@@ -1,3 +1,5 @@
+import { PayOptionsForm } from "@/components/payments/payment-settings";
+import { payOptionsOf, paymentSettingsOf } from "@/lib/payment-options";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -393,6 +395,15 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
               <p className="text-xs text-gray-500">Comes off before tax. A percent follows what the customer picks. Leave it blank to remove the discount.</p>
             </FormDialog>
           </div>
+        )}
+        {!ro && q.totals.depositCents > 0 && (
+          <details className="mt-3 border-t pt-3">
+            <summary className="cursor-pointer text-sm font-medium">How the customer can pay the deposit</summary>
+            <p className="mt-2 text-sm text-gray-600">After approving, the customer sees a Pay your deposit box with these choices (Settings -&gt; Payments sets the fees).</p>
+            <div className="mt-2">
+              <PayOptionsForm what={{ quoteId: id }} path={`/quotes/${id}`} value={payOptionsOf(q.payOptions, paymentSettingsOf(q.company.payments).deposit)} own={Boolean(q.payOptions)} deposit />
+            </div>
+          </details>
         )}
       </section>
 

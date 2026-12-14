@@ -19,6 +19,7 @@ export const SETTINGS_SECTIONS = [
   { key: "taxes", label: "Sales tax", owner: true },
   { key: "terms", label: "Terms and conditions", owner: true },
   { key: "email", label: "Email and texting", owner: true },
+  { key: "payments", label: "Payments", owner: true },
   { key: "templates", label: "Message templates", owner: true },
   { key: "alerts", label: "Notifications", owner: false },
   { key: "texts", label: "Automatic texts", owner: true, href: "/settings/texts" },

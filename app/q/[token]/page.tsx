@@ -8,13 +8,18 @@ import { clientQuote, markQuoteViewed, quoteByToken } from "@/lib/services/quote
 import { proposalBrand } from "@/lib/company-look";
 import { companyLook, listCompanyDocuments } from "@/lib/services/company-look";
 import { CustomerQuote } from "./quote-client";
+import { PayBox } from "@/components/payments/pay-box";
+import { CheckoutNote } from "@/components/payments/checkout-note";
+import { checkoutOutcome, depositChoices, depositInvoiceIds } from "@/lib/services/online-payments";
+import { payDepositAction } from "./actions";
 
 // Bulldog customers: Bulldog's tab icon and name, not Degree's.
 export const metadata: Metadata = { title: { absolute: "Proposal | Bulldog Remodel Group" }, referrer: "no-referrer", icons: iconsFor("remodel") };
 
 /** A customer's proposal, by private link. Shows nothing for drafts or unknown links. */
-export default async function CustomerQuotePage({ params }: PageProps<"/q/[token]">) {
+export default async function CustomerQuotePage({ params, searchParams }: PageProps<"/q/[token]">) {
   const { token } = await params;
+  const { checkout } = await searchParams;
   const q = await quoteByToken(token);
   if (!q) {
     return (
@@ -25,6 +30,10 @@ export default async function CustomerQuotePage({ params }: PageProps<"/q/[token
     );
   }
   await markQuoteViewed(q.id);
+  // Approve & Pay: the deposit's Pay box once approved; back from Stripe, record it first.
+  const depositIds = q.status === "accepted" ? await depositInvoiceIds(q.id) : [];
+  const outcome = depositIds.length ? await checkoutOutcome(typeof checkout === "string" ? checkout : undefined, depositIds) : null;
+  const deposit = q.status === "accepted" ? await depositChoices(q.id) : null;
   const changes = q.status === "accepted" ? await customerChangeOrders(q.id) : [];
   const accepted = changes.filter((c) => c.status === "accepted");
   const base = q.acceptedTotalCents ?? 0;
@@ -34,6 +43,8 @@ export default async function CustomerQuotePage({ params }: PageProps<"/q/[token
   return (
     <div className="min-h-screen bg-gray-100">
       <main className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:py-8">
+        {outcome && <CheckoutNote outcome={outcome} />}
+        {deposit?.choices && (deposit.choices.methods.length > 0 || deposit.choices.alt) && <PayBox title="Pay your deposit" choices={deposit.choices} action={payDepositAction.bind(null, token)} fixedAmount />}
         <CustomerQuote q={clientQuote(q)} token={token} brand={brand} />
         {changes.length > 0 && (
           <section aria-labelledby="co-heading" className="rounded-xl bg-white p-5 shadow-sm">

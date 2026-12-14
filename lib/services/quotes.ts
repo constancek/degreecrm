@@ -684,6 +684,7 @@ async function approve(tx: Tx, actor: Actor, q: QuoteView, choice: { packageId: 
         issuedOn,
         dueOn: issuedOn,
         createdByName: "Proposal approval",
+        quoteId: q.id,
         items: { create: [{ sortOrder: 0, description: q.depositCents !== null ? `Deposit on proposal ${q.number}` : `Deposit (${formatPct(q.depositBps)}) on proposal ${q.number}`, qty: 1, unitCents: totals.depositCents }] },
       },
     });

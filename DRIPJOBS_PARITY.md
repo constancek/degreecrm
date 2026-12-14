@@ -32,7 +32,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | A11 | Tax rate per proposal | Editable | Editable | have |
 | A12 | Display toggles | Qty only, hide bottom total, hide top deposit, hide bottom deposit, allow reject, allow change requests | Same | have |
 | A13 | Countersign | Toggle + signatory; company default signatory | Countersign switch + who signs (builder Settings tab), Countersign button after approval, printed on the PDF; company default in Settings -> Proposal page | have (2026-12-14) |
-| A14 | Deposit payment options | Accept card, waive card fee, accept ACH, waive ACH fee, allow alternative payment | Nothing charged; pay instructions text | missing **[account: Stripe]** |
+| A14 | Deposit payment options | Accept card, waive card fee, accept ACH, waive ACH fee, allow alternative payment | Proposal Totals -> "How the customer can pay the deposit": card, waive card fee, ACH, waive ACH fee, alternative payment, or the Settings defaults (2026-12-14) | have (2026-12-14; Stripe test keys needed to try it for real) |
 | A15 | Financing widget | Acorn "From $X/month" on proposal; Financing list with application status | Degree only | missing **[account: Acorn]** |
 | A16 | Expiration date | Per proposal | Per proposal + default days | have |
 | A17 | Salesperson | Per proposal | Per proposal | have |
@@ -62,7 +62,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | B6 | Company documents | Insurance, warranty, workers' comp, license, W-9, misc, custom categories | Settings -> Proposal page -> Company documents (insurance, warranty, workers' comp, license, W-9, other); customers open them from every proposal | have (2026-12-14) |
 | B7 | Pick package + options | Yes | Yes | have |
 | B8 | Approve & sign | Drawn signature, "OK - I Agree" | Drawn or typed | have |
-| B9 | Approve & Pay | Pays deposit by card/ACH right after signing | Shows pay instructions | missing **[account: Stripe]** |
+| B9 | Approve & Pay | Pays deposit by card/ACH right after signing | After signing, "Pay your deposit" on the proposal link: Stripe Checkout by card / ACH (fee shown), or the alternative payment; the deposit invoice opens and the payment is recorded with a receipt (2026-12-14) | have (2026-12-14; Stripe test keys needed) |
 | B10 | Reject with reason | Yes | Yes | have |
 | B11 | Request changes | Message to the office | Yes | have |
 | B12 | Change orders on the proposal page | Pending + accepted change orders, approve change order, "Create additional change request" | Linked change orders shown; approve on its own page | partial |
@@ -105,7 +105,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | E7 | Payment requests | Request part of the balance by email/text; cancel request | Invoice -> Payment requests: email or text a request for any amount up to the balance ({payment-request-amount}, DripJobs wording), now or later; cancel a scheduled one; "Mark as paid" records the payment for the amount asked (2026-12-14) | have (2026-12-14) |
 | E8 | Payment schedule on invoice | Yes | Percent-of-contract lines | partial |
 | E9 | Receive payment | Date, amount, method, ref #, note, deposit flag, **receipt by email/text** | Typed payments; "Email a receipt" when recording (Receipt Email template, BCC to the receipt address), "Email receipt" on each payment later (2026-12-14). DripJobs receipts are email only too. No deposit flag | partial |
-| E10 | Online pay | Card / ACH, convenience fee, waive fee per invoice, alternative payment instructions | Pay instructions only | missing **[account: Stripe]** |
+| E10 | Online pay | Card / ACH, convenience fee, waive fee per invoice, alternative payment instructions | "Pay this invoice" on the invoice link: any amount up to the balance, card / ACH through Stripe Checkout with the fee on top, alternative payment button; recorded once Stripe says paid (ACH after it clears), fee kept on the payment, receipt emailed; per-invoice choices on the office invoice page (2026-12-14) | have (2026-12-14; Stripe test keys needed) |
 | E11 | Mark as paid / void / delete / attachments | Yes | Void; payments; no attachments | partial |
 | E12 | QuickBooks sync | Sync invoice | Degree only | not copying (owner, 2026-12-14: no QuickBooks for Bulldog) |
 | E13 | Customer invoice page | Items, payments, pay buttons, language | Items, payments, PDF | partial |
@@ -191,7 +191,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | K8 | My profile | Google Calendar sync (appointments, jobs), notifications by email/text, 2-step sign-in, email signature | Google sign-in + calendar | partial |
 | K9 | Card labels | Name, pipeline, colour | Same | have |
 | K10 | Integrations | QuickBooks, CompanyCam, Routemize, Angi leads webhook, Zapier, Quo | Quo, Google, MCP (Claude) | partial **[decision: which]** |
-| K11 | Payments settings | Stripe connect, card/ACH fees, alternative payments + instructions, defaults for proposals and invoices, currency | Pay instructions | missing **[account: Stripe]** |
+| K11 | Payments settings | Stripe connect, card/ACH fees, alternative payments + instructions, defaults for proposals and invoices, currency | Settings -> Payments: Stripe status (test / live / not connected), card fee %, ACH fee % + cap, alternative payment button name + proposal / financing instructions, deposit and invoice defaults, USD (2026-12-14). Keys go in the app settings, not a Stripe login button | partial **[account: Stripe keys]** |
 
 ## L. Not copying (unless you ask)
 DJ Academy (training), DripJobs billing, Brand Finder (pulls brand from website), AI deal assistant (paid), Production

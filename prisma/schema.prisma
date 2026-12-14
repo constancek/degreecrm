@@ -74,6 +74,8 @@ model Company {
   /// Reply-to for customer emails; BCC copy of payment receipts.
   replyEmail         String            @default("")
   bccOnReceipt       String            @default("")
+  /// Settings -> Payments (lib/payment-options.ts PaymentSettings): card / ACH fees, alternative payment, defaults.
+  payments           Json              @default("{}")
   /// Staff notification events switched off for the whole company (DripJobs Settings -> Notifications).
   notifyOff          String[]          @default([])
   messageTemplates   MessageTemplate[]
@@ -1449,13 +1451,18 @@ model Invoice {
   viewedAt      DateTime?
   voidedAt      DateTime?
   createdByName String        @default("")
+  /// How the customer may pay online (lib/payment-options.ts PayOptions); null = Settings -> Payments defaults.
+  payOptions    Json?
+  /// The proposal this is the deposit invoice of (Approve & Pay).
+  quoteId       String?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  company  Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  job      Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  items    InvoiceItem[]
-  payments InvoicePayment[]
+  company   Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  job       Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  items     InvoiceItem[]
+  payments  InvoicePayment[]
+  checkouts PaymentCheckout[]
 
   /// e.g. dj-invoice:552437 when copied in from DripJobs.
   importRef String? @unique
@@ -1489,6 +1496,10 @@ model InvoicePayment {
   /// Check number, confirmation…
   reference   String           @default("")
   addedByName String           @default("")
+  /// Convenience fee the customer paid on top (online payments); not part of the invoice.
+  feeCents    Int              @default(0)
+  /// Online payments: the PaymentCheckout it came from.
+  checkoutId  String?          @unique
   createdAt   DateTime         @default(now())
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
@@ -1824,6 +1835,8 @@ model Quote {
   terms              String      @default("")
   /// true = this proposal has its own terms (kept when sent); false = Settings -> Proposals terms are copied on when sent.
   customTerms        Boolean     @default(false)
+  /// How the customer may pay the deposit (lib/payment-options.ts PayOptions); null = Settings -> Payments defaults.
+  payOptions         Json?
   /// Goes up with every edit.
   version            Int         @default(1)
   sentAt             DateTime?
@@ -2509,4 +2522,25 @@ model NotifyPref {
   text   Boolean @default(false)
 
   @@unique([userId, event])
+}
+
+/// One online payment attempt (Stripe Checkout) on an invoice. The payment is recorded once Stripe says it's paid.
+model PaymentCheckout {
+  id          String   @id @default(cuid())
+  companyId   String
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  /// Stripe Checkout Session id (cs_test_… / mock_…).
+  sessionId   String   @unique
+  /// card | ach
+  method      String
+  amountCents Int
+  feeCents    Int      @default(0)
+  /// open | processing (bank payment on its way) | paid | failed | expired
+  status      String   @default("open")
+  paymentId   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([invoiceId, createdAt])
 }
