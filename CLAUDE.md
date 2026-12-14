@@ -154,6 +154,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   work in. `checkServiceable` blocks new work for do-not-service customers. Techs reach equipment only where they have a visit.
 - services/deals.ts (Bulldog only): the sales pipeline (/sales). A `Deal` is not a Lead and never fires Degree's texts, stage
   moves or QuickBooks. "Create estimate" makes a linked Estimating job; "Won" turns it (or a new job) into a Scheduled job.
+- services/quotes.ts (Bulldog only): proposals at /quotes, customer link go.<host>/q/<token>. Totals only from
+  `quoteTotals` (lib/quote-math.ts; pure, shared by builder, customer page, PDF and signature hash). Only draft/sent
+  proposals change (`edit`); approval locks the row, sets the job Scheduled + its total, wins the deal, drafts a deposit invoice.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

@@ -11,6 +11,10 @@ import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
 import { db } from "@/lib/db";
 import * as I from "@/components/ui/icons";
 import { MoveJob } from "../board/move-job";
+import { ActionButton } from "@/components/ui/action-button";
+import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
+import { quotesForJob } from "@/lib/services/quotes";
+import { newJobQuoteAction } from "../../quote-actions";
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
@@ -56,8 +60,8 @@ function remodelSteps(job: { id: string; status: string; totalCents: number }, l
 }
 
 /** Bulldog: a remodel job with its materials and money. */
-export type JobTab = "invoices" | "pos" | "checklist" | "crew" | "costs" | "notes";
-const JOB_TABS: JobTab[] = ["invoices", "pos", "checklist", "crew", "costs", "notes"];
+export type JobTab = "proposals" | "invoices" | "pos" | "checklist" | "crew" | "costs" | "notes";
+const JOB_TABS: JobTab[] = ["proposals", "invoices", "pos", "checklist", "crew", "costs", "notes"];
 export const jobTab = (v: unknown): JobTab => (JOB_TABS.includes(v as JobTab) ? (v as JobTab) : "invoices");
 
 export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: string; tab: JobTab }) {
@@ -75,6 +79,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
     listChecklistTemplates(user, job.companyId),
     listInvoices(user, { companyId: job.companyId, jobId: id, filter: "all" }),
   ]);
+  const quotes = await quotesForJob(user, job.companyId, id);
   const today = easternYmd(new Date());
   const { committedCents, paidCents, unpaidCents, openItems } = summarizePos(pos);
   const over = job.materialsBudgetCents > 0 && committedCents > job.materialsBudgetCents;
@@ -86,6 +91,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
   const source = leadSourceOf(c.notes);
   const tasksDone = tasks.filter((t) => t.doneAt).length;
   const TABS: [JobTab, string, string][] = [
+    ["proposals", `Proposals (${quotes.length})`, "bg-amber-50"],
     ["invoices", `Invoices / Payments (${invoices.length})`, "bg-orange-50"],
     ["pos", `Purchase orders (${pos.length})`, "bg-emerald-50"],
     ["checklist", `Checklist (${tasksDone}/${tasks.length})`, "bg-sky-50"],
@@ -234,6 +240,32 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
           ))}
         </nav>
 
+        {tab === "proposals" && (
+          <section aria-label="Proposals" className="card space-y-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Proposals</h2>
+              <ActionButton className="btn-primary" action={newJobQuoteAction.bind(null, job.companyId, job.id)}>
+                New proposal
+              </ActionButton>
+            </div>
+            {quotes.length === 0 && <p className="text-sm text-gray-600">No proposals on this job yet.</p>}
+            <ul className="divide-y divide-gray-100">
+              {quotes.map((q) => (
+                <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span>
+                    <Link href={`/quotes/${q.id}`} className="font-medium text-brand hover:underline">
+                      {q.number} · {q.displayName || job.title}
+                    </Link>
+                    <span className="ml-2">
+                      <Badge label={q.expired ? "Expired" : QUOTE_STATUS_LABEL[q.status]} tone={QUOTE_STATUS_TONE[q.status]} />
+                    </span>
+                  </span>
+                  <span className="font-semibold tabular-nums">{formatCents(q.acceptedTotalCents ?? q.totals.totalCents, { cents: true })}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {tab === "invoices" && (
           <div id="invoices" className="scroll-mt-20">
             <JobInvoices jobId={job.id} invoices={invoices} sums={sums} />

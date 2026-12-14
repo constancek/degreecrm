@@ -38,9 +38,11 @@ test("Bulldog sales pipeline: new lead, appointment, estimate, won into a job", 
   await card.getByRole("combobox", { name: `Move ${title}` }).selectOption("on_hold");
   await expect(page.getByRole("region", { name: "On Hold" }).getByRole("article").filter({ hasText: title })).toBeVisible();
 
-  // Create estimate: an Estimating job linked to the deal, kept off the jobs board.
+  // Create proposal: a draft proposal on an Estimating job linked to the deal, kept off the jobs board.
   await page.getByRole("region", { name: "On Hold" }).getByRole("link", { name: title }).click();
-  await page.getByRole("button", { name: "Create estimate" }).click();
+  await page.getByRole("button", { name: "Create proposal" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Proposal BRG-P-\d+$/ })).toBeVisible();
+  await page.getByRole("link", { name: /^Job BRG-\d+$/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   await expect(page.locator("h1 + span").first()).toHaveText("Estimating");
   await expect(page.getByText("From the deal")).toBeVisible();
@@ -51,7 +53,8 @@ test("Bulldog sales pipeline: new lead, appointment, estimate, won into a job", 
   await page.goto("/sales");
   await page.getByRole("link", { name: title }).click();
   await page.getByRole("navigation", { name: "Deal sections" }).getByRole("link", { name: /^Proposals/ }).click();
-  await expect(page.getByText(/BRG-\d+ · /)).toBeVisible();
+  await expect(page.getByText(/^BRG-\d+ · /)).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Proposal BRG-P-/ })).toContainText("Draft");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/sales-deal.png`, fullPage: true });
   page.once("dialog", (x) => x.accept());
   await page.getByRole("button", { name: "Won: make it a job" }).click();

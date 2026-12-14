@@ -46,18 +46,27 @@ model Company {
   payInstructions  String      @default("")
   /// Days until a new invoice is due.
   invoiceDueDays   Int         @default(7)
+  /// Bulldog proposals: terms printed on every proposal (markdown), default sales tax and deposit, days until a proposal expires (0 = never).
+  quoteTerms       String      @default("")
+  quoteTaxBps      Int         @default(0)
+  quoteDepositBps  Int         @default(5000)
+  quoteExpiresDays Int         @default(30)
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
-  jobs           Job[]
-  deals          Deal[]
-  purchaseOrders PurchaseOrder[]
-  agreements     WorkerAgreement[]
-  workEntries    WorkEntry[]
-  crewPayments   CrewPayment[]
-  jobExpenses    JobExpense[]
-  checklists     ChecklistTemplate[]
-  invoices       Invoice[]
+  jobs             Job[]
+  deals            Deal[]
+  quotes           Quote[]
+  quoteTemplates   QuoteTemplate[]
+  catalogItems     CatalogItem[]
+  sectionTemplates QuoteSectionTemplate[]
+  purchaseOrders   PurchaseOrder[]
+  agreements       WorkerAgreement[]
+  workEntries      WorkEntry[]
+  crewPayments     CrewPayment[]
+  jobExpenses      JobExpense[]
+  checklists       ChecklistTemplate[]
+  invoices         Invoice[]
 }
 
 /// Last number handed out per sequence ("job_bulldog", "po").
@@ -256,6 +265,8 @@ model Activity {
   jobId      String?
   /// Bulldog sales deal this row is about.
   dealId     String?
+  /// Bulldog proposal this row is about (its job is in jobId).
+  quoteId    String?
   /// Null for system / client actions.
   userId     String?
   createdAt  DateTime @default(now())
@@ -274,6 +285,7 @@ model Activity {
   @@index([customerId, createdAt])
   @@index([jobId, createdAt])
   @@index([dealId, createdAt])
+  @@index([quoteId, createdAt])
 }
 
 /// Outbound notifications queue (Discord now; more channels later) so an outage never blocks the app.
@@ -698,6 +710,7 @@ model Job {
   tasks          JobTask[]
   invoices       Invoice[]
   deal           Deal?
+  quotes         Quote[]
 
   /// e.g. dj-job:<id> when copied in from DripJobs. Stops double imports.
   importRef String? @unique
@@ -1563,4 +1576,216 @@ model Deal {
 
   @@index([companyId, stage])
   @@index([customerId])
+}
+
+enum QuoteStatus {
+  draft
+  sent
+  accepted
+  rejected
+  archived
+}
+
+/// A Bulldog proposal (DripJobs-style): line items, optional packages and add-ons, sections, terms, e-signature.
+/// It belongs to a remodel job in Estimating. Separate from Degree's Proposal on purpose.
+model Quote {
+  id                 String      @id @default(cuid())
+  companyId          String
+  jobId              String
+  /// BRG-P-1001…
+  number             String      @unique
+  /// Private link go.<host>/q/<token>. Works once sent.
+  token              String      @unique
+  status             QuoteStatus @default(draft)
+  displayName        String      @default("")
+  /// YYYY-MM-DD; null = no expiry.
+  expiresOn          String?
+  salesperson        String      @default("")
+  taxRateBps         Int         @default(0)
+  depositBps         Int         @default(5000)
+  discountCents      Int         @default(0)
+  discountLabel      String      @default("")
+  showSchedule       Boolean     @default(false)
+  showSchedulePct    Boolean     @default(false)
+  quantityOnly       Boolean     @default(false)
+  hideTotal          Boolean     @default(false)
+  hideTopDeposit     Boolean     @default(false)
+  hideBottomDeposit  Boolean     @default(false)
+  allowReject        Boolean     @default(true)
+  allowChanges       Boolean     @default(true)
+  /// Shown on the proposal; crew and company notes stay inside.
+  clientNote         String      @default("")
+  crewNote           String      @default("")
+  companyNote        String      @default("")
+  /// Terms text, copied from Settings when the proposal is sent (so later edits don't change what was signed).
+  terms              String      @default("")
+  /// Goes up with every edit.
+  version            Int         @default(1)
+  sentAt             DateTime?
+  firstViewedAt      DateTime?
+  lastViewedAt       DateTime?
+  viewCount          Int         @default(0)
+  acceptedAt         DateTime?
+  acceptedPackageId  String?
+  acceptedOptionIds  String[]    @default([])
+  acceptedTotalCents Int?
+  /// drawn | typed | staff (approved without signature by the office)
+  signatureMethod    String?
+  typedSignature     String?
+  signatureImagePath String?
+  signerName         String?
+  signerEmail        String?
+  signerIp           String?
+  signerAgent        String?
+  /// sha256 of what was agreed.
+  contentHash        String?
+  rejectedAt         DateTime?
+  rejectReason       String      @default("")
+  createdByName      String      @default("")
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  /// e.g. dj-proposal:3594622 when copied in from DripJobs.
+  importRef          String?     @unique
+
+  company    Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  job        Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  items      QuoteItem[]
+  packages   QuotePackage[]
+  sections   QuoteSection[]
+  milestones QuoteMilestone[]
+  files      QuoteFile[]
+
+  @@index([companyId, status])
+  @@index([jobId])
+}
+
+/// Choices the customer picks one of (Good / Better / Best…). Items not in any package come with every package.
+model QuotePackage {
+  id              String   @id @default(cuid())
+  quoteId         String
+  name            String
+  description     String   @default("")
+  /// Typed price (pre-tax); null = add up its items.
+  priceCents      Int?
+  taxManual       Boolean  @default(true)
+  hideNotIncluded Boolean  @default(false)
+  sortOrder       Int
+  createdAt       DateTime @default(now())
+
+  quote Quote       @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  items QuoteItem[]
+
+  @@index([quoteId])
+}
+
+model QuoteItem {
+  id          String   @id @default(cuid())
+  quoteId     String
+  packageId   String?
+  name        String
+  description String   @default("")
+  qty         Float    @default(1)
+  unit        String   @default("ea")
+  unitCents   Int      @default(0)
+  taxable     Boolean  @default(true)
+  /// The customer can tick it on; not in the total until they do.
+  optional    Boolean  @default(false)
+  /// Text only, no price.
+  textOnly    Boolean  @default(false)
+  sortOrder   Int
+  createdAt   DateTime @default(now())
+
+  quote   Quote         @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  package QuotePackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+
+  @@index([quoteId])
+}
+
+model QuoteSection {
+  id        String   @id @default(cuid())
+  quoteId   String
+  title     String
+  body      String   @default("")
+  sortOrder Int
+  createdAt DateTime @default(now())
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId])
+}
+
+/// Payments between the deposit and the final balance, as a share of the total.
+model QuoteMilestone {
+  id         String @id @default(cuid())
+  quoteId    String
+  label      String
+  percentBps Int
+  sortOrder  Int
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId])
+}
+
+model QuoteFile {
+  id          String   @id @default(cuid())
+  quoteId     String
+  name        String
+  blobPath    String
+  contentType String
+  size        Int
+  /// Shown on the customer's proposal page.
+  shared      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId])
+}
+
+/// A saved proposal to start new ones from: items, packages, sections, deposit and display settings.
+model QuoteTemplate {
+  id        String   @id @default(cuid())
+  companyId String
+  name      String
+  isDefault Boolean  @default(false)
+  active    Boolean  @default(true)
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model QuoteSectionTemplate {
+  id        String   @id @default(cuid())
+  companyId String
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+/// Bulldog's products and services, picked when adding a proposal line.
+model CatalogItem {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  description String   @default("")
+  unit        String   @default("ea")
+  unitCents   Int      @default(0)
+  taxable     Boolean  @default(true)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  importRef   String?  @unique
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, active])
 }

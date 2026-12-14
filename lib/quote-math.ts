@@ -1,0 +1,114 @@
+// Bulldog proposal totals. Pure (no database), so the builder, the customer's page, the PDF and the
+// signature fingerprint all add up the same way.
+
+import { lineTotalCents } from "./money";
+
+export type QuoteMathItem = { id: string; packageId: string | null; qty: number; unitCents: number; taxable: boolean; optional: boolean; textOnly: boolean };
+export type QuoteMathPackage = { id: string; priceCents: number | null; taxManual: boolean };
+export type QuoteMathInput = {
+  taxRateBps: number;
+  depositBps: number;
+  discountCents: number;
+  items: QuoteMathItem[];
+  packages: QuoteMathPackage[];
+  milestones: { label: string; percentBps: number }[];
+};
+export type QuoteChoice = { packageId?: string | null; optionIds?: string[] };
+
+export const QUOTE_STATUS_LABEL = { draft: "Draft", sent: "Pending", accepted: "Approved", rejected: "Rejected", archived: "Archived" } as const;
+export const QUOTE_STATUS_TONE = {
+  draft: "bg-gray-100 text-gray-700",
+  sent: "bg-amber-100 text-amber-800",
+  accepted: "bg-emerald-100 text-emerald-800",
+  rejected: "bg-red-100 text-red-800",
+  archived: "bg-gray-200 text-gray-600",
+} as const;
+
+export const itemCents = (i: Pick<QuoteMathItem, "qty" | "unitCents" | "textOnly">) => (i.textOnly ? 0 : lineTotalCents(i));
+
+/** Which package counts: the chosen one if it exists, else the first. Null when there are no packages. */
+export function packageOf(q: Pick<QuoteMathInput, "packages">, packageId?: string | null) {
+  return q.packages.find((p) => p.id === packageId) ?? q.packages[0] ?? null;
+}
+
+/** Items that come with this choice (not optional): the ones in no package, plus the chosen package's. */
+export function includedItems<T extends QuoteMathItem>(items: T[], packageId: string | null) {
+  return items.filter((i) => !i.optional && (i.packageId === null || i.packageId === packageId));
+}
+
+/** Optional add-ons the customer can tick with this package. */
+export function optionalItems<T extends QuoteMathItem>(items: T[], packageId: string | null) {
+  return items.filter((i) => i.optional && !i.textOnly && (i.packageId === null || i.packageId === packageId));
+}
+
+export function quoteTotals(q: QuoteMathInput, choice: QuoteChoice = {}) {
+  const pkg = packageOf(q, choice.packageId);
+  const pkgId = pkg?.id ?? null;
+  let subtotal = 0;
+  let taxable = 0;
+  for (const i of includedItems(q.items, pkgId)) {
+    // A package with a typed price replaces the sum of its own lines.
+    if (pkg && i.packageId === pkg.id && pkg.priceCents !== null) continue;
+    const c = itemCents(i);
+    subtotal += c;
+    if (i.taxable) taxable += c;
+  }
+  if (pkg && pkg.priceCents !== null) {
+    subtotal += pkg.priceCents;
+    if (pkg.taxManual) taxable += pkg.priceCents;
+  }
+  const chosen = new Set(choice.optionIds ?? []);
+  let optionsCents = 0;
+  for (const i of optionalItems(q.items, pkgId)) {
+    if (!chosen.has(i.id)) continue;
+    const c = itemCents(i);
+    subtotal += c;
+    optionsCents += c;
+    if (i.taxable) taxable += c;
+  }
+  const discount = Math.min(Math.max(q.discountCents, 0), subtotal);
+  // The discount lowers the taxed part in proportion.
+  const taxBase = subtotal > 0 ? (taxable * (subtotal - discount)) / subtotal : 0;
+  const tax = Math.round((taxBase * q.taxRateBps) / 10_000);
+  const total = subtotal - discount + tax;
+  const deposit = Math.round((total * q.depositBps) / 10_000);
+  let left = total - deposit;
+  const schedule: { label: string; percentBps: number; cents: number }[] = [{ label: "Deposit", percentBps: q.depositBps, cents: deposit }];
+  for (const m of q.milestones) {
+    const cents = Math.min(Math.round((total * m.percentBps) / 10_000), left);
+    left -= cents;
+    schedule.push({ label: m.label, percentBps: m.percentBps, cents });
+  }
+  schedule.push({ label: "Remaining balance", percentBps: Math.max(0, 10_000 - q.depositBps - q.milestones.reduce((s, m) => s + m.percentBps, 0)), cents: left });
+  return { packageId: pkgId, subtotalCents: subtotal, optionsCents, discountCents: discount, taxCents: tax, totalCents: total, depositCents: deposit, balanceCents: total - deposit, schedule, optionIds: [...chosen].filter((id) => optionalItems(q.items, pkgId).some((i) => i.id === id)) };
+}
+export type QuoteTotals = ReturnType<typeof quoteTotals>;
+
+export const formatPct = (bps: number) => `${(bps / 100).toFixed(bps % 100 ? 2 : 0)}%`;
+
+/** What the customer's page (and the office's preview) is drawn from. Plain data, safe to send to the browser. */
+export type ClientQuote = {
+  number: string;
+  title: string;
+  status: "draft" | "sent" | "accepted" | "rejected" | "archived";
+  expired: boolean;
+  date: string;
+  expiresOn: string | null;
+  company: { name: string; phone: string; color: string; payInstructions: string };
+  customer: { name: string; email: string; phone: string };
+  address: string;
+  taxRateBps: number;
+  depositBps: number;
+  discountCents: number;
+  discountLabel: string;
+  flags: { showSchedule: boolean; showSchedulePct: boolean; quantityOnly: boolean; hideTotal: boolean; hideTopDeposit: boolean; hideBottomDeposit: boolean; allowReject: boolean; allowChanges: boolean };
+  packages: { id: string; name: string; description: string; priceCents: number | null; taxManual: boolean; hideNotIncluded: boolean }[];
+  items: (QuoteMathItem & { name: string; description: string; unit: string })[];
+  sections: { id: string; title: string; body: string }[];
+  milestones: { label: string; percentBps: number }[];
+  clientNote: string;
+  terms: string;
+  files: { id: string; name: string; contentType: string }[];
+  accepted: { packageId: string | null; optionIds: string[]; signerName: string; method: string; at: string; hasImage: boolean } | null;
+  rejected: { at: string; reason: string } | null;
+};

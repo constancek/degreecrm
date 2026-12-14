@@ -19,6 +19,7 @@ import { listCompanies } from "@/lib/services/companies";
 import { TeamSettings } from "./team-settings";
 import { CrewSettings } from "./crew-settings";
 import { InvoiceSettings } from "./invoice-settings";
+import { ProposalSettings } from "./proposal-settings";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -91,6 +92,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <p className="text-sm text-gray-600">Degree of Comfort invoices come from QuickBooks; these settings are for Bulldog&apos;s own invoices.</p>
         {companies.map((c) => (
           <InvoiceSettings key={c.id} companyId={c.id} name={c.name} payInstructions={c.payInstructions} dueDays={c.invoiceDueDays} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "proposals") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-gray-600">Defaults for new Bulldog proposals. The terms are copied onto each proposal when it is sent, so changing them here doesn&apos;t change proposals already out.</p>
+        {companies.map((c) => (
+          <ProposalSettings key={c.id} companyId={c.id} name={c.name} terms={c.quoteTerms} taxBps={c.quoteTaxBps} depositBps={c.quoteDepositBps} expiresDays={c.quoteExpiresDays} />
         ))}
       </div>
     );

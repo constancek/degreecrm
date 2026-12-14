@@ -1,0 +1,887 @@
+// Bulldog proposals (DripJobs-style): the builder, sending, and the customer's approval by private link.
+// A proposal belongs to a remodel job in Estimating. Nothing here charges a card or texts anyone unless the
+// office presses "Text link"; approving makes the job Scheduled, wins its deal and drafts the deposit invoice.
+
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { db, type Tx } from "@/lib/db";
+import { randomToken } from "@/lib/crypto";
+import { clientUrl } from "@/lib/env";
+import { getBlobStore } from "@/lib/integrations/blob";
+import { getQuoClientFrom } from "@/lib/integrations/quo";
+import { formatCents } from "@/lib/money";
+import { normalizeEmail } from "@/lib/phone";
+import { formatPct, itemCents, quoteTotals, type ClientQuote } from "@/lib/quote-math";
+import type { Prisma } from "@/generated/prisma/client";
+import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
+import { recordActivity } from "./activity";
+import { nextNumber, requireCompany } from "./companies";
+import { checkServiceable, getCustomer } from "./customers";
+import { easternYmd } from "./dispatch";
+import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
+
+const nameOf = (a: Actor) => (a.kind === "user" ? a.name : a.label);
+const cents = z.number().int().min(0, "Amounts can't be negative").max(2_000_000_000, "That amount is too large");
+const bps = (what: string) => z.number().int().min(0, `${what} can't be negative`).max(10_000, `${what} can't be over 100%`);
+const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const today = () => easternYmd(new Date());
+const plusDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+export const quoteLink = (token: string) => `${clientUrl()}/q/${token}`;
+
+const include = {
+  items: { orderBy: { sortOrder: "asc" } },
+  packages: { orderBy: { sortOrder: "asc" } },
+  sections: { orderBy: { sortOrder: "asc" } },
+  milestones: { orderBy: { sortOrder: "asc" } },
+  files: { orderBy: { createdAt: "asc" } },
+  company: true,
+  job: { include: { customer: true, property: true, deal: { select: { id: true, title: true, stage: true } } } },
+} satisfies Prisma.QuoteInclude;
+type Loaded = Prisma.QuoteGetPayload<{ include: typeof include }>;
+
+function view(q: Loaded) {
+  const totals = quoteTotals(q, q.status === "accepted" ? { packageId: q.acceptedPackageId, optionIds: q.acceptedOptionIds } : {});
+  const expired = q.status === "sent" && Boolean(q.expiresOn && q.expiresOn < today());
+  return { ...q, totals, expired, link: quoteLink(q.token), editable: q.status === "draft" || q.status === "sent" };
+}
+export type QuoteView = ReturnType<typeof view>;
+
+/** The customer-facing data (no internal notes, no crew notes, only shared files). */
+export function clientQuote(q: QuoteView, opts: { preview?: boolean } = {}): ClientQuote {
+  const c = q.job.customer;
+  const p = q.job.property;
+  return {
+    number: q.number,
+    title: q.displayName || q.job.title,
+    status: q.status,
+    expired: q.expired,
+    date: easternYmd(q.sentAt ?? q.createdAt),
+    expiresOn: q.expiresOn,
+    company: { name: q.company.name, phone: q.company.phone, color: q.company.color, payInstructions: q.company.payInstructions },
+    customer: { name: c?.name ?? "", email: c?.email ?? "", phone: c?.phone ?? "" },
+    address: p ? [p.street, p.unit, p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "",
+    taxRateBps: q.taxRateBps,
+    depositBps: q.depositBps,
+    discountCents: q.discountCents,
+    discountLabel: q.discountLabel,
+    flags: { showSchedule: q.showSchedule, showSchedulePct: q.showSchedulePct, quantityOnly: q.quantityOnly, hideTotal: q.hideTotal, hideTopDeposit: q.hideTopDeposit, hideBottomDeposit: q.hideBottomDeposit, allowReject: q.allowReject, allowChanges: q.allowChanges },
+    packages: q.packages.map((x) => ({ id: x.id, name: x.name, description: x.description, priceCents: x.priceCents, taxManual: x.taxManual, hideNotIncluded: x.hideNotIncluded })),
+    items: q.items.map((i) => ({ id: i.id, packageId: i.packageId, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly })),
+    sections: q.sections.map((x) => ({ id: x.id, title: x.title, body: x.body })),
+    milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps })),
+    clientNote: q.clientNote,
+    // A draft shows today's terms from Settings (what sending would copy on).
+    terms: q.status === "draft" || opts.preview && !q.terms ? q.company.quoteTerms : q.terms,
+    files: q.files.filter((f) => f.shared).map((f) => ({ id: f.id, name: f.name, contentType: f.contentType })),
+    accepted: q.status === "accepted" && q.acceptedAt ? { packageId: q.acceptedPackageId, optionIds: q.acceptedOptionIds, signerName: q.signerName ?? "", method: q.signatureMethod ?? "", at: q.acceptedAt.toISOString(), hasImage: Boolean(q.signatureImagePath) } : null,
+    rejected: q.status === "rejected" && q.rejectedAt ? { at: q.rejectedAt.toISOString(), reason: q.rejectReason } : null,
+  };
+}
+
+async function load(actor: Actor, id: string) {
+  const q = await db.quote.findUnique({ where: { id }, include });
+  if (!q || !canWorkIn(actor, q.companyId)) throw new NotFoundError("Proposal not found");
+  return view(q);
+}
+export const getQuote = load;
+
+/** Locks the row so two edits (or an edit and the customer's approval) can't cross. */
+async function lock(tx: Tx, id: string) {
+  await tx.$queryRaw`SELECT "id" FROM "Quote" WHERE "id" = ${id} FOR UPDATE`;
+  return view(await tx.quote.findUniqueOrThrow({ where: { id }, include }));
+}
+
+/** Runs an edit: only drafts and sent (pending) proposals change. Keeps the estimate's price on the job in step. */
+async function edit<T>(actor: Actor, id: string, what: string, fn: (tx: Tx, q: QuoteView) => Promise<T>): Promise<T> {
+  await load(actor, id);
+  return db.$transaction(async (tx) => {
+    const q = await lock(tx, id);
+    if (!q.editable) throw new ValidationError(q.status === "accepted" ? "This proposal is approved, so it can't change. Duplicate it to make a new one." : `This proposal is ${q.status}. Duplicate it to make a new one.`);
+    const out = await fn(tx, q);
+    await tx.quote.update({ where: { id }, data: { version: { increment: 1 } } });
+    const after = await lock(tx, id);
+    if (after.job.status === "estimating") await tx.job.update({ where: { id: after.jobId }, data: { totalCents: after.totals.totalCents } });
+    if (q.status === "sent" && what) await recordActivity(tx, actor, { type: "quote_edited", jobId: q.jobId, quoteId: id, body: `${what} after sending` });
+    return out;
+  });
+}
+
+async function remodelCompany(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  const company = await db.company.findUnique({ where: { id: companyId } });
+  if (!company || company.kind !== "remodel") throw new ValidationError("Proposals here are for the remodeling company");
+  return company;
+}
+
+// ---------- templates (what a new proposal starts from) ----------
+
+const templateData = z.object({
+  depositBps: z.number().int().optional(),
+  taxRateBps: z.number().int().optional(),
+  clientNote: z.string().optional(),
+  settings: z.record(z.string(), z.boolean()).optional(),
+  packages: z.array(z.object({ key: z.string(), name: z.string(), description: z.string(), priceCents: z.number().int().nullable(), taxManual: z.boolean(), hideNotIncluded: z.boolean() })).default([]),
+  items: z.array(z.object({ packageKey: z.string().nullable(), name: z.string(), description: z.string(), qty: z.number(), unit: z.string(), unitCents: z.number().int(), taxable: z.boolean(), optional: z.boolean(), textOnly: z.boolean() })).default([]),
+  sections: z.array(z.object({ title: z.string(), body: z.string() })).default([]),
+  milestones: z.array(z.object({ label: z.string(), percentBps: z.number().int() })).default([]),
+});
+type TemplateData = z.infer<typeof templateData>;
+const SETTING_KEYS = ["showSchedule", "showSchedulePct", "quantityOnly", "hideTotal", "hideTopDeposit", "hideBottomDeposit", "allowReject", "allowChanges"] as const;
+export type QuoteSettingKey = (typeof SETTING_KEYS)[number];
+
+function snapshot(q: QuoteView): TemplateData {
+  return {
+    depositBps: q.depositBps,
+    taxRateBps: q.taxRateBps,
+    clientNote: q.clientNote,
+    settings: Object.fromEntries(SETTING_KEYS.map((k) => [k, q[k]])),
+    packages: q.packages.map((p) => ({ key: p.id, name: p.name, description: p.description, priceCents: p.priceCents, taxManual: p.taxManual, hideNotIncluded: p.hideNotIncluded })),
+    items: q.items.map((i) => ({ packageKey: i.packageId, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly })),
+    sections: q.sections.map((s) => ({ title: s.title, body: s.body })),
+    milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps })),
+  };
+}
+
+async function fill(tx: Tx, quoteId: string, data: TemplateData) {
+  const keys = new Map<string, string>();
+  for (const [sortOrder, p] of data.packages.entries()) {
+    const row = await tx.quotePackage.create({ data: { quoteId, sortOrder, name: p.name, description: p.description, priceCents: p.priceCents, taxManual: p.taxManual, hideNotIncluded: p.hideNotIncluded } });
+    keys.set(p.key, row.id);
+  }
+  await tx.quoteItem.createMany({ data: data.items.map((i, sortOrder) => ({ quoteId, sortOrder, packageId: i.packageKey ? (keys.get(i.packageKey) ?? null) : null, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly })) });
+  await tx.quoteSection.createMany({ data: data.sections.map((s, sortOrder) => ({ quoteId, sortOrder, ...s })) });
+  await tx.quoteMilestone.createMany({ data: data.milestones.map((m, sortOrder) => ({ quoteId, sortOrder, ...m })) });
+  const settings = Object.fromEntries(Object.entries(data.settings ?? {}).filter(([k]) => (SETTING_KEYS as readonly string[]).includes(k)));
+  await tx.quote.update({
+    where: { id: quoteId },
+    data: { ...settings, ...(data.depositBps !== undefined ? { depositBps: data.depositBps } : {}), ...(data.taxRateBps !== undefined ? { taxRateBps: data.taxRateBps } : {}), ...(data.clientNote ? { clientNote: data.clientNote } : {}) },
+  });
+}
+
+// ---------- create / list ----------
+
+const newQuoteInput = z.object({
+  jobId: z.string().optional(),
+  customerId: z.string().optional(),
+  title: z.string().trim().max(200).optional(),
+  templateId: z.string().optional(),
+  /** A new customer, when no customerId: found by phone/email first, like the sales pipeline does. */
+  newCustomer: z
+    .object({ name: z.string().trim().min(1, "Enter the customer's name").max(200), phone: z.string().trim().max(40), email: z.string().trim().max(200), street: z.string().trim().max(200), city: z.string().trim().max(100), state: z.string().trim().max(2), zip: z.string().trim().max(10) })
+    .optional(),
+});
+export type NewQuoteInput = z.input<typeof newQuoteInput>;
+
+/** A new proposal, on an existing job or a new Estimating job for the customer. Starts from a template when given (or the default one). */
+export async function createQuote(actor: Actor, companyId: string, raw: NewQuoteInput) {
+  const input = newQuoteInput.parse(raw);
+  const company = await remodelCompany(actor, companyId);
+  let jobId = input.jobId;
+  if (jobId) {
+    const job = await db.job.findUnique({ where: { id: jobId } });
+    if (!job || job.companyId !== companyId) throw new NotFoundError("Job not found");
+    if (job.customerId) await checkServiceable(actor, job.customerId);
+  } else if (input.customerId) {
+    const customer = await getCustomer(actor, input.customerId);
+    await checkServiceable(actor, customer.id);
+  } else if (!input.newCustomer) throw new ValidationError("Pick the customer");
+  const template = input.templateId
+    ? await db.quoteTemplate.findFirst({ where: { id: input.templateId, companyId } })
+    : await db.quoteTemplate.findFirst({ where: { companyId, isDefault: true, active: true } });
+  if (input.templateId && !template) throw new NotFoundError("Template not found");
+  return db.$transaction(async (tx) => {
+    if (!jobId) {
+      let customerId = input.customerId;
+      if (!customerId) {
+        const n = input.newCustomer!;
+        const made = await findOrCreateCustomer(tx, actor, { name: n.name, phone: n.phone || undefined, email: n.email || undefined, type: "residential" });
+        if (made.doNotService) throw new ValidationError(`${made.name} is marked do not service`);
+        if (n.street) await findOrCreateProperty(tx, made.id, { street: n.street, unit: undefined, city: n.city || undefined, state: n.state || undefined, zip: n.zip || undefined, county: undefined, notes: undefined });
+        customerId = made.id;
+      }
+      const customer = await tx.customer.findUniqueOrThrow({ where: { id: customerId }, include: { properties: { orderBy: { createdAt: "asc" }, take: 1 } } });
+      const number = `${company.jobPrefix}-${await nextNumber(tx, `job_${companyId}`)}`;
+      const job = await tx.job.create({
+        data: { companyId, number, customerId: customer.id, propertyId: customer.properties[0]?.id ?? null, title: input.title || template?.name || `${customer.name} project`, status: "estimating", totalCents: 0, depositCents: 0 },
+      });
+      await recordActivity(tx, actor, { type: "job_created", jobId: job.id, body: `Job ${number} created for a new proposal` });
+      jobId = job.id;
+    }
+    const quote = await tx.quote.create({
+      data: {
+        companyId,
+        jobId,
+        number: `${company.jobPrefix}-P-${await nextNumber(tx, `quote_${companyId}`)}`,
+        token: randomToken(),
+        salesperson: nameOf(actor),
+        taxRateBps: company.quoteTaxBps,
+        depositBps: company.quoteDepositBps,
+        expiresOn: company.quoteExpiresDays > 0 ? plusDays(today(), company.quoteExpiresDays) : null,
+        createdByName: nameOf(actor),
+      },
+    });
+    if (template) await fill(tx, quote.id, templateData.parse(template.data));
+    await recordActivity(tx, actor, { type: "quote_created", jobId, quoteId: quote.id, body: `Proposal ${quote.number} started${template ? ` from the template "${template.name}"` : ""}` });
+    const deal = await tx.deal.findUnique({ where: { jobId } });
+    if (deal && (deal.stage === "cold" || deal.stage === "warm" || deal.stage === "estimate_requested" || deal.stage === "estimate_scheduled")) {
+      await tx.deal.update({ where: { id: deal.id }, data: { stage: "in_draft" } });
+      await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: "Stage changed to In Draft" });
+    }
+    return quote;
+  });
+}
+
+/** From the sales pipeline: the deal's estimate job (made if needed) gets a new proposal. */
+export async function createDealQuote(actor: Actor, dealId: string) {
+  const deal = await db.deal.findUnique({ where: { id: dealId } });
+  if (!deal || !canWorkIn(actor, deal.companyId)) throw new NotFoundError("Deal not found");
+  if (deal.stage === "won") throw new ValidationError("This deal is already a job");
+  let jobId = deal.jobId;
+  if (!jobId) {
+    const { createDealEstimate } = await import("./deals");
+    jobId = (await createDealEstimate(actor, dealId)).id;
+  }
+  return createQuote(actor, deal.companyId, { jobId });
+}
+
+export type QuoteFilter = "open" | "all" | "draft" | "sent" | "accepted" | "rejected" | "archived";
+
+export async function listQuotes(actor: Actor, opts: { companyId: string; filter?: QuoteFilter; q?: string; jobId?: string }) {
+  await remodelCompany(actor, opts.companyId);
+  const filter = opts.filter ?? "all";
+  const q = opts.q?.trim();
+  const has = (s: string) => ({ contains: s, mode: "insensitive" as const });
+  const rows = await db.quote.findMany({
+    where: {
+      companyId: opts.companyId,
+      ...(opts.jobId ? { jobId: opts.jobId } : {}),
+      ...(filter === "open" ? { status: { in: ["draft", "sent"] } } : filter === "all" ? { status: { not: "archived" } } : { status: filter }),
+      ...(q ? { OR: [{ number: has(q) }, { displayName: has(q) }, { job: { title: has(q) } }, { job: { number: has(q) } }, { job: { customer: { name: has(q) } } }] } : {}),
+    },
+    include,
+    orderBy: { createdAt: "desc" },
+    take: 1000,
+  });
+  return rows.map(view);
+}
+
+/** The Bulldog job page and deal page list these. */
+export const quotesForJob = (actor: Actor, companyId: string, jobId: string) => listQuotes(actor, { companyId, jobId, filter: "all" });
+
+// ---------- header ----------
+
+const metaInput = z.object({
+  displayName: z.string().trim().max(200),
+  expiresOn: z.string().trim().refine((v) => v === "" || isDate(v), "Pick a date"),
+  salesperson: z.string().trim().max(200),
+});
+export async function saveQuoteMeta(actor: Actor, id: string, raw: z.input<typeof metaInput>) {
+  const input = metaInput.parse(raw);
+  await edit(actor, id, "", (tx) => tx.quote.update({ where: { id }, data: { ...input, expiresOn: input.expiresOn || null } }));
+}
+
+// ---------- line items ----------
+
+const itemInput = z.object({
+  name: z.string().trim().min(1, "Give the item a name").max(200),
+  description: z.string().trim().max(20_000),
+  qty: z.number().min(0, "Quantity can't be negative").max(1_000_000),
+  unit: z.string().trim().max(20),
+  unitCents: cents,
+  taxable: z.boolean(),
+  optional: z.boolean(),
+  textOnly: z.boolean(),
+  packageId: z.string().nullable(),
+  saveToCatalog: z.boolean().default(false),
+});
+export type QuoteItemInput = z.input<typeof itemInput>;
+
+export async function saveQuoteItem(actor: Actor, quoteId: string, itemId: string | null, raw: QuoteItemInput) {
+  const input = itemInput.parse(raw);
+  const { saveToCatalog, ...data } = input;
+  if (data.textOnly) Object.assign(data, { unitCents: 0, qty: 1, optional: false });
+  return edit(actor, quoteId, itemId ? `"${data.name}" changed` : `"${data.name}" added`, async (tx, q) => {
+    if (data.packageId && !q.packages.some((p) => p.id === data.packageId)) throw new ValidationError("That package isn't on this proposal");
+    if (saveToCatalog && !data.textOnly) await tx.catalogItem.create({ data: { companyId: q.companyId, name: data.name, description: data.description, unit: data.unit || "ea", unitCents: data.unitCents, taxable: data.taxable } });
+    if (itemId) {
+      const { count } = await tx.quoteItem.updateMany({ where: { id: itemId, quoteId }, data: { ...data, unit: data.unit || "ea" } });
+      if (!count) throw new NotFoundError("Item not found");
+      return itemId;
+    }
+    const row = await tx.quoteItem.create({ data: { ...data, unit: data.unit || "ea", quoteId, sortOrder: q.items.length ? Math.max(...q.items.map((i) => i.sortOrder)) + 1 : 0 } });
+    return row.id;
+  });
+}
+
+export async function deleteQuoteItem(actor: Actor, quoteId: string, itemId: string) {
+  await edit(actor, quoteId, "A line was removed", async (tx) => {
+    const { count } = await tx.quoteItem.deleteMany({ where: { id: itemId, quoteId } });
+    if (!count) throw new NotFoundError("Item not found");
+  });
+}
+
+export async function duplicateQuoteItem(actor: Actor, quoteId: string, itemId: string) {
+  await edit(actor, quoteId, "A line was copied", async (tx, q) => {
+    const i = q.items.find((x) => x.id === itemId);
+    if (!i) throw new NotFoundError("Item not found");
+    await tx.quoteItem.updateMany({ where: { quoteId, sortOrder: { gt: i.sortOrder } }, data: { sortOrder: { increment: 1 } } });
+    await tx.quoteItem.create({ data: { quoteId, packageId: i.packageId, name: `${i.name} (copy)`.slice(0, 200), description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, sortOrder: i.sortOrder + 1 } });
+  });
+}
+
+/** Up or down one place. */
+export async function moveQuoteItem(actor: Actor, quoteId: string, itemId: string, dir: "up" | "down") {
+  await edit(actor, quoteId, "", async (tx, q) => {
+    const idx = q.items.findIndex((x) => x.id === itemId);
+    const other = q.items[dir === "up" ? idx - 1 : idx + 1];
+    if (idx < 0) throw new NotFoundError("Item not found");
+    if (!other) return;
+    const me = q.items[idx]!;
+    await tx.quoteItem.update({ where: { id: me.id }, data: { sortOrder: other.sortOrder } });
+    await tx.quoteItem.update({ where: { id: other.id }, data: { sortOrder: me.sortOrder } });
+  });
+}
+
+export async function setItemPackage(actor: Actor, quoteId: string, itemId: string, packageId: string | null) {
+  await edit(actor, quoteId, "A line moved between packages", async (tx, q) => {
+    if (packageId && !q.packages.some((p) => p.id === packageId)) throw new ValidationError("That package isn't on this proposal");
+    const { count } = await tx.quoteItem.updateMany({ where: { id: itemId, quoteId }, data: { packageId } });
+    if (!count) throw new NotFoundError("Item not found");
+  });
+}
+
+// ---------- packages ----------
+
+const packageInput = z.object({
+  name: z.string().trim().min(1, "Name the package").max(120),
+  description: z.string().trim().max(500),
+  priceCents: cents.nullable(),
+  taxManual: z.boolean(),
+  hideNotIncluded: z.boolean(),
+});
+export type QuotePackageInput = z.input<typeof packageInput>;
+
+export async function saveQuotePackage(actor: Actor, quoteId: string, packageId: string | null, raw: QuotePackageInput) {
+  const input = packageInput.parse(raw);
+  await edit(actor, quoteId, `Package "${input.name}" ${packageId ? "changed" : "added"}`, async (tx, q) => {
+    if (packageId) {
+      const { count } = await tx.quotePackage.updateMany({ where: { id: packageId, quoteId }, data: input });
+      if (!count) throw new NotFoundError("Package not found");
+    } else {
+      if (q.packages.length >= 6) throw new ValidationError("A proposal can have up to 6 packages");
+      await tx.quotePackage.create({ data: { ...input, quoteId, sortOrder: q.packages.length } });
+    }
+  });
+}
+
+/** Its lines stay on the proposal, as lines that come with every package. */
+export async function deleteQuotePackage(actor: Actor, quoteId: string, packageId: string) {
+  await edit(actor, quoteId, "A package was removed", async (tx) => {
+    await tx.quoteItem.updateMany({ where: { quoteId, packageId }, data: { packageId: null } });
+    const { count } = await tx.quotePackage.deleteMany({ where: { id: packageId, quoteId } });
+    if (!count) throw new NotFoundError("Package not found");
+  });
+}
+
+// ---------- discount, settings, notes ----------
+
+export async function setQuoteDiscount(actor: Actor, quoteId: string, raw: { discountCents: number; discountLabel: string }) {
+  const input = z.object({ discountCents: cents, discountLabel: z.string().trim().max(120) }).parse(raw);
+  await edit(actor, quoteId, input.discountCents ? `Discount set to ${formatCents(input.discountCents)}` : "Discount removed", (tx) => tx.quote.update({ where: { id: quoteId }, data: input }));
+}
+
+const settingsInput = z.object({
+  depositBps: bps("The deposit"),
+  taxRateBps: bps("The tax rate"),
+  milestones: z.array(z.object({ label: z.string().trim().min(1, "Name each payment").max(80), percentBps: bps("A payment").min(1, "Each payment needs a percent") })).max(10, "Up to 10 payments"),
+  flags: z.object(Object.fromEntries(SETTING_KEYS.map((k) => [k, z.boolean()])) as Record<QuoteSettingKey, z.ZodBoolean>),
+});
+export type QuoteSettingsInput = z.input<typeof settingsInput>;
+
+export async function saveQuoteSettings(actor: Actor, quoteId: string, raw: QuoteSettingsInput) {
+  const input = settingsInput.parse(raw);
+  if (input.depositBps + input.milestones.reduce((s, m) => s + m.percentBps, 0) > 10_000) throw new ValidationError("The deposit and payments add up to more than 100%");
+  await edit(actor, quoteId, "Payment and display settings changed", async (tx) => {
+    await tx.quote.update({ where: { id: quoteId }, data: { depositBps: input.depositBps, taxRateBps: input.taxRateBps, ...input.flags } });
+    await tx.quoteMilestone.deleteMany({ where: { quoteId } });
+    await tx.quoteMilestone.createMany({ data: input.milestones.map((m, sortOrder) => ({ ...m, quoteId, sortOrder })) });
+  });
+}
+
+export async function saveQuoteNotes(actor: Actor, quoteId: string, raw: { clientNote: string; crewNote: string; companyNote: string }) {
+  const s = z.string().trim().max(10_000);
+  const input = z.object({ clientNote: s, crewNote: s, companyNote: s }).parse(raw);
+  // Crew and company notes are internal, so they can change even after approval.
+  const q = await load(actor, quoteId);
+  if (!q.editable && input.clientNote !== q.clientNote) throw new ValidationError("The note to the customer can't change once the proposal is decided");
+  await db.$transaction(async (tx) => {
+    await tx.quote.update({ where: { id: quoteId }, data: input });
+    await recordActivity(tx, actor, { type: "quote_notes", jobId: q.jobId, quoteId, body: "Notes changed" });
+  });
+}
+
+// ---------- sections ----------
+
+const sectionInput = z.object({ title: z.string().trim().min(1, "Give the section a title").max(200), body: z.string().trim().max(50_000), saveAsTemplate: z.boolean().default(false) });
+export type QuoteSectionInput = z.input<typeof sectionInput>;
+
+export async function saveQuoteSection(actor: Actor, quoteId: string, sectionId: string | null, raw: QuoteSectionInput) {
+  const { saveAsTemplate, ...input } = sectionInput.parse(raw);
+  await edit(actor, quoteId, `Section "${input.title}" ${sectionId ? "changed" : "added"}`, async (tx, q) => {
+    if (saveAsTemplate) await tx.quoteSectionTemplate.create({ data: { companyId: q.companyId, ...input } });
+    if (sectionId) {
+      const { count } = await tx.quoteSection.updateMany({ where: { id: sectionId, quoteId }, data: input });
+      if (!count) throw new NotFoundError("Section not found");
+    } else await tx.quoteSection.create({ data: { ...input, quoteId, sortOrder: q.sections.length ? Math.max(...q.sections.map((s) => s.sortOrder)) + 1 : 0 } });
+  });
+}
+
+export async function deleteQuoteSection(actor: Actor, quoteId: string, sectionId: string) {
+  await edit(actor, quoteId, "A section was removed", async (tx) => {
+    const { count } = await tx.quoteSection.deleteMany({ where: { id: sectionId, quoteId } });
+    if (!count) throw new NotFoundError("Section not found");
+  });
+}
+
+export async function moveQuoteSection(actor: Actor, quoteId: string, sectionId: string, dir: "up" | "down") {
+  await edit(actor, quoteId, "", async (tx, q) => {
+    const idx = q.sections.findIndex((x) => x.id === sectionId);
+    const other = q.sections[dir === "up" ? idx - 1 : idx + 1];
+    if (idx < 0) throw new NotFoundError("Section not found");
+    if (!other) return;
+    const me = q.sections[idx]!;
+    await tx.quoteSection.update({ where: { id: me.id }, data: { sortOrder: other.sortOrder } });
+    await tx.quoteSection.update({ where: { id: other.id }, data: { sortOrder: me.sortOrder } });
+  });
+}
+
+export async function listSectionTemplates(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  return db.quoteSectionTemplate.findMany({ where: { companyId }, orderBy: { title: "asc" } });
+}
+
+export async function deleteSectionTemplate(actor: Actor, id: string) {
+  const t = await db.quoteSectionTemplate.findUnique({ where: { id } });
+  if (!t || !canWorkIn(actor, t.companyId)) throw new NotFoundError("Section template not found");
+  await db.quoteSectionTemplate.delete({ where: { id } });
+}
+
+// ---------- files ----------
+
+const MAX_FILE = 15 * 1024 * 1024;
+const FILE_TYPES = /^(image\/(png|jpeg|gif|webp|heic|heif)|application\/pdf)$/;
+
+export async function addQuoteFile(actor: Actor, quoteId: string, file: { name: string; type: string; bytes: Buffer }) {
+  if (!file.bytes.length) throw new ValidationError("Pick a file");
+  if (file.bytes.length > MAX_FILE) throw new ValidationError("Files can be up to 15 MB");
+  if (!FILE_TYPES.test(file.type)) throw new ValidationError("Photos and PDFs only");
+  const q = await load(actor, quoteId);
+  const blobPath = `quotes/${q.id}/${randomToken(8)}-${file.name.replace(/[^\w.-]+/g, "_").slice(-80)}`;
+  await getBlobStore().put(blobPath, file.bytes, file.type);
+  await db.$transaction(async (tx) => {
+    await tx.quoteFile.create({ data: { quoteId, name: file.name.slice(0, 200), blobPath, contentType: file.type, size: file.bytes.length } });
+    await recordActivity(tx, actor, { type: "quote_file", jobId: q.jobId, quoteId, body: `File added: ${file.name}` });
+  });
+}
+
+export async function setQuoteFileShared(actor: Actor, quoteId: string, fileId: string, shared: boolean) {
+  await load(actor, quoteId);
+  const { count } = await db.quoteFile.updateMany({ where: { id: fileId, quoteId }, data: { shared } });
+  if (!count) throw new NotFoundError("File not found");
+}
+
+export async function deleteQuoteFile(actor: Actor, quoteId: string, fileId: string) {
+  const q = await load(actor, quoteId);
+  const f = q.files.find((x) => x.id === fileId);
+  if (!f) throw new NotFoundError("File not found");
+  await db.quoteFile.delete({ where: { id: fileId } });
+  await getBlobStore().del(f.blobPath);
+  await recordActivity(db, actor, { type: "quote_file", jobId: q.jobId, quoteId, body: `File removed: ${f.name}` });
+}
+
+/** Staff download; customers get shared files of sent proposals through quoteFileByToken. */
+export async function quoteFile(actor: Actor, quoteId: string, fileId: string) {
+  const q = await load(actor, quoteId);
+  const f = q.files.find((x) => x.id === fileId);
+  if (!f) throw new NotFoundError("File not found");
+  return { file: f, blob: await getBlobStore().get(f.blobPath) };
+}
+
+// ---------- sending ----------
+
+function checkReady(q: QuoteView) {
+  if (q.status !== "draft" && q.status !== "sent") throw new ValidationError(`This proposal is ${q.status}`);
+  if (q.totals.totalCents <= 0 && !q.packages.some((p) => p.priceCents !== null)) throw new ValidationError("Add at least one line with a price first");
+}
+
+/** Opens the private link (copies today's terms onto the proposal). Moves its deal to Proposal Sent. Sends nothing. */
+export async function markQuoteSent(actor: Actor, id: string) {
+  await load(actor, id);
+  return db.$transaction(async (tx) => {
+    const q = await lock(tx, id);
+    checkReady(q);
+    if (q.status === "draft") {
+      await tx.quote.update({ where: { id }, data: { status: "sent", sentAt: new Date(), terms: q.company.quoteTerms } });
+      await recordActivity(tx, actor, { type: "quote_sent", jobId: q.jobId, quoteId: id, body: `Proposal ${q.number} for ${formatCents(q.totals.totalCents)} is ready for the customer` });
+      const deal = await tx.deal.findUnique({ where: { jobId: q.jobId } });
+      if (deal && deal.stage !== "won" && deal.stage !== "proposal_sent") {
+        await tx.deal.update({ where: { id: deal.id }, data: { stage: "proposal_sent" } });
+        await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: "Stage changed to Proposal Sent" });
+      }
+    }
+    return { link: q.link };
+  });
+}
+
+/** Texts the link from Bulldog's own number. Only when the office presses it. */
+export async function textQuote(actor: Actor, id: string) {
+  const q = await load(actor, id);
+  const c = q.job.customer;
+  if (!c?.phone) throw new ValidationError("This customer has no phone number. Copy the link instead.");
+  if (c.smsOptOut) throw new ValidationError("This customer asked not to get texts. Copy the link and send it another way.");
+  const quo = getQuoClientFrom(q.company.textFrom);
+  if (!quo) throw new ValidationError(`${q.company.shortName} has no texting number in Settings yet. Copy the link instead.`);
+  checkReady(q);
+  await markQuoteSent(actor, id);
+  try {
+    await quo.sendText({ to: c.phone, content: `Hi ${c.name.split(" ")[0]}, here is your proposal from ${q.company.name}: ${q.link}` });
+  } catch (e) {
+    console.error("[quote text]", e);
+    throw new ValidationError("The text didn't go through. Copy the link and send it yourself.");
+  }
+  await recordActivity(db, actor, { type: "quote_texted", jobId: q.jobId, quoteId: id, body: `Proposal ${q.number} texted to ${c.name}` });
+}
+
+// ---------- approval ----------
+
+function agreementHash(q: QuoteView, choice: { packageId: string | null; optionIds: string[] }, totals: ReturnType<typeof quoteTotals>) {
+  const canonical = JSON.stringify({
+    quote: q.id,
+    number: q.number,
+    version: q.version,
+    package: choice.packageId ? q.packages.find((p) => p.id === choice.packageId)?.name : null,
+    items: q.items.map((i) => [i.packageId, i.name, i.description, i.qty, i.unit, i.unitCents, i.taxable, i.optional, i.textOnly, choice.optionIds.includes(i.id)]),
+    totals: [totals.subtotalCents, totals.discountCents, totals.taxCents, totals.totalCents, totals.depositCents],
+    sections: q.sections.map((s) => [s.title, s.body]),
+    terms: q.terms,
+  });
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
+/** Approval effects shared by the customer's signature and the office's "Approve without signature". */
+async function approve(tx: Tx, actor: Actor, q: QuoteView, choice: { packageId: string | null; optionIds: string[] }, signature: Prisma.QuoteUpdateInput) {
+  const totals = quoteTotals(q, choice);
+  await tx.quote.update({
+    where: { id: q.id },
+    data: { ...signature, status: "accepted", acceptedAt: new Date(), acceptedPackageId: totals.packageId, acceptedOptionIds: totals.optionIds, acceptedTotalCents: totals.totalCents, contentHash: agreementHash(q, { packageId: totals.packageId, optionIds: totals.optionIds }, totals) },
+  });
+  const pkg = q.packages.find((p) => p.id === totals.packageId);
+  await recordActivity(tx, actor, { type: "quote_accepted", jobId: q.jobId, quoteId: q.id, customerId: q.job.customerId, body: `Proposal ${q.number} approved${pkg ? ` (${pkg.name})` : ""} for ${formatCents(totals.totalCents)}` });
+  // The job now has a price and is ready to schedule.
+  const job = await tx.job.findUniqueOrThrow({ where: { id: q.jobId } });
+  await tx.job.update({ where: { id: q.jobId }, data: { totalCents: totals.totalCents, depositCents: totals.depositCents, ...(job.status === "estimating" || job.status === "cancelled" ? { status: "scheduled" } : {}) } });
+  if (job.status === "estimating" || job.status === "cancelled") await recordActivity(tx, actor, { type: "job_status", jobId: q.jobId, body: "Status changed to Scheduled", data: { why: "proposal approved" } });
+  const deal = await tx.deal.findUnique({ where: { jobId: q.jobId } });
+  if (deal && deal.stage !== "won") {
+    await tx.deal.update({ where: { id: deal.id }, data: { stage: "won", wonAt: new Date() } });
+    await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: "Stage changed to Won (proposal approved)" });
+  }
+  // A draft deposit invoice for the office to check and send. Nothing goes to the customer from here.
+  if (totals.depositCents > 0) {
+    const number = `${q.company.jobPrefix}-INV-${await nextNumber(tx, `invoice_${q.companyId}`)}`;
+    const issuedOn = today();
+    await tx.invoice.create({
+      data: {
+        companyId: q.companyId,
+        jobId: q.jobId,
+        number,
+        token: randomToken(),
+        title: `Deposit: ${q.displayName || q.job.title}`,
+        issuedOn,
+        dueOn: issuedOn,
+        createdByName: "Proposal approval",
+        items: { create: [{ sortOrder: 0, description: `Deposit (${formatPct(q.depositBps)}) on proposal ${q.number}`, qty: 1, unitCents: totals.depositCents }] },
+      },
+    });
+    await recordActivity(tx, actor, { type: "invoice_created", jobId: q.jobId, body: `Draft deposit invoice ${number} for ${formatCents(totals.depositCents)} (check it and send it)` });
+  }
+  return totals;
+}
+
+const choiceInput = z.object({ packageId: z.string().nullable().optional(), optionIds: z.array(z.string()).max(200).default([]) });
+
+function checkChoice(q: QuoteView, choice: z.infer<typeof choiceInput>) {
+  if (q.packages.length && !q.packages.some((p) => p.id === choice.packageId)) throw new ValidationError("Choose a package first");
+  return { packageId: q.packages.length ? choice.packageId! : null, optionIds: choice.optionIds };
+}
+
+export async function approveWithoutSignature(actor: Actor, id: string, raw: { packageId?: string | null; optionIds?: string[]; signerName: string; note?: string }) {
+  const choice = choiceInput.parse(raw);
+  const name = z.string().trim().min(2, "Who approved it?").max(200).parse(raw.signerName);
+  await load(actor, id);
+  return db.$transaction(async (tx) => {
+    const q = await lock(tx, id);
+    if (q.status !== "draft" && q.status !== "sent") throw new ValidationError(`This proposal is ${q.status}`);
+    checkReady(q);
+    if (q.status === "draft") await tx.quote.update({ where: { id }, data: { terms: q.company.quoteTerms, sentAt: new Date() } });
+    const fresh = await lock(tx, id);
+    return approve(tx, actor, fresh, checkChoice(fresh, choice), { signatureMethod: "staff", signerName: name, typedSignature: `Approved without signature by ${nameOf(actor)}${raw.note ? `: ${raw.note.slice(0, 300)}` : ""}` });
+  });
+}
+
+const signInput = choiceInput.extend({
+  name: z.string().trim().min(2, "Enter your full name").max(200),
+  email: z.string().trim().max(200).optional(),
+  termsAccepted: z.literal(true, { message: "Please agree to the terms" }),
+  esignConsent: z.literal(true, { message: "Please agree to sign electronically" }),
+  signature: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("drawn"), dataUrl: z.string().startsWith("data:image/png;base64,").max(500_000) }),
+    z.object({ type: z.literal("typed"), text: z.string().trim().min(2, "Type your signature").max(100) }),
+  ]),
+});
+export type QuoteSignInput = z.input<typeof signInput>;
+
+function signatureImage(dataUrl: string) {
+  const buf = Buffer.from(dataUrl.slice("data:image/png;base64,".length), "base64");
+  if (buf.length < 100 || buf.length > 300_000 || buf.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new ValidationError("Please draw your signature again");
+  return buf;
+}
+
+/** What the customer's private link shows. Null for unknown links and drafts. */
+export async function quoteByToken(token: string) {
+  if (!/^[\w-]{20,64}$/.test(token)) return null;
+  const q = await db.quote.findUnique({ where: { token }, include });
+  return q && q.status !== "draft" ? view(q) : null;
+}
+
+export async function markQuoteViewed(id: string) {
+  const now = new Date();
+  const q = await db.quote.update({ where: { id }, data: { viewCount: { increment: 1 }, lastViewedAt: now } });
+  if (!q.firstViewedAt) {
+    await db.quote.update({ where: { id }, data: { firstViewedAt: now } });
+    await recordActivity(db, SYSTEM("Customer"), { type: "quote_viewed", jobId: q.jobId, quoteId: id, body: `Customer opened proposal ${q.number}` });
+  }
+}
+
+function openForCustomer(q: QuoteView) {
+  if (q.status === "accepted") throw new ValidationError("This proposal is already approved");
+  if (q.status !== "sent") throw new ValidationError("This proposal is no longer open. Please contact us.");
+  if (q.expired) throw new ValidationError("This proposal has expired. Please contact us for an updated one.");
+}
+
+/** The customer approves and signs on the proposal page. */
+export async function acceptQuote(token: string, raw: QuoteSignInput, meta: { ip: string | null; userAgent: string | null }) {
+  const input = signInput.parse(raw);
+  const q0 = await quoteByToken(token);
+  if (!q0) throw new NotFoundError("Proposal not found");
+  openForCustomer(q0);
+  const email = input.email ? normalizeEmail(input.email) : null;
+  if (input.email && !email) throw new ValidationError("That email address doesn't look right");
+  let signatureImagePath: string | null = null;
+  if (input.signature.type === "drawn") {
+    signatureImagePath = `quotes/${q0.id}/signature-${randomToken(6)}.png`;
+    await getBlobStore().put(signatureImagePath, signatureImage(input.signature.dataUrl), "image/png");
+  }
+  const customer = SYSTEM("Customer");
+  return db.$transaction(async (tx) => {
+    const q = await lock(tx, q0.id);
+    openForCustomer(q);
+    // The customer saw the version they loaded; if the office changed it since, they must look again.
+    const choice = checkChoice(q, input);
+    if (email && q.job.customerId && !q.job.customer?.email) await tx.customer.update({ where: { id: q.job.customerId }, data: { email } });
+    return approve(tx, customer, q, choice, {
+      signatureMethod: input.signature.type,
+      typedSignature: input.signature.type === "typed" ? input.signature.text : null,
+      signatureImagePath,
+      signerName: input.name,
+      signerEmail: email ?? q.job.customer?.email ?? "",
+      signerIp: meta.ip,
+      signerAgent: meta.userAgent?.slice(0, 500) ?? null,
+    });
+  });
+}
+
+export async function rejectQuote(token: string, reason: string) {
+  const text = z.string().trim().min(2, "Tell us why, so we can do better").max(2000).parse(reason);
+  const q0 = await quoteByToken(token);
+  if (!q0) throw new NotFoundError("Proposal not found");
+  if (!q0.allowReject) throw new ForbiddenError("Please contact us about this proposal");
+  const customer = SYSTEM("Customer");
+  await db.$transaction(async (tx) => {
+    const q = await lock(tx, q0.id);
+    openForCustomer(q);
+    await tx.quote.update({ where: { id: q.id }, data: { status: "rejected", rejectedAt: new Date(), rejectReason: text } });
+    await recordActivity(tx, customer, { type: "quote_rejected", jobId: q.jobId, quoteId: q.id, customerId: q.job.customerId, body: `Customer declined proposal ${q.number}: ${text}` });
+    const deal = await tx.deal.findUnique({ where: { jobId: q.jobId } });
+    if (deal && deal.stage !== "won" && deal.stage !== "rejected") {
+      await tx.deal.update({ where: { id: deal.id }, data: { stage: "rejected" } });
+      await recordActivity(tx, customer, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: "Stage changed to Proposal Rejected (customer declined)" });
+    }
+  });
+}
+
+export async function requestQuoteChanges(token: string, request: string) {
+  const text = z.string().trim().min(2, "What would you like changed?").max(4000).parse(request);
+  const q = await quoteByToken(token);
+  if (!q) throw new NotFoundError("Proposal not found");
+  if (!q.allowChanges) throw new ForbiddenError("Please contact us about this proposal");
+  openForCustomer(q);
+  await recordActivity(db, SYSTEM("Customer"), { type: "quote_change_request", jobId: q.jobId, quoteId: q.id, customerId: q.job.customerId, body: `Customer asked for changes to ${q.number}: ${text}` });
+}
+
+export async function quoteFileByToken(token: string, fileId: string) {
+  const q = await quoteByToken(token);
+  const f = q?.files.find((x) => x.id === fileId && x.shared);
+  if (!q || !f) return null;
+  return { file: f, blob: await getBlobStore().get(f.blobPath) };
+}
+
+export async function signatureImageByToken(token: string) {
+  const q = await quoteByToken(token);
+  if (!q?.signatureImagePath) return null;
+  return getBlobStore().get(q.signatureImagePath);
+}
+
+export async function quoteSignatureImage(actor: Actor, id: string) {
+  const q = await load(actor, id);
+  return q.signatureImagePath ? getBlobStore().get(q.signatureImagePath) : null;
+}
+
+// ---------- archive, duplicate, delete ----------
+
+export async function archiveQuote(actor: Actor, id: string) {
+  const q = await load(actor, id);
+  if (q.status === "accepted") throw new ValidationError("An approved proposal stays on the job");
+  await db.$transaction(async (tx) => {
+    await tx.quote.update({ where: { id }, data: { status: "archived" } });
+    await recordActivity(tx, actor, { type: "quote_archived", jobId: q.jobId, quoteId: id, body: `Proposal ${q.number} archived` });
+  });
+}
+
+/** A fresh draft with the same lines, packages, sections and settings (on the same job). */
+export async function duplicateQuote(actor: Actor, id: string) {
+  const q = await load(actor, id);
+  return db.$transaction(async (tx) => {
+    const copy = await tx.quote.create({
+      data: {
+        companyId: q.companyId,
+        jobId: q.jobId,
+        number: `${q.company.jobPrefix}-P-${await nextNumber(tx, `quote_${q.companyId}`)}`,
+        token: randomToken(),
+        displayName: q.displayName,
+        salesperson: q.salesperson,
+        discountCents: q.discountCents,
+        discountLabel: q.discountLabel,
+        crewNote: q.crewNote,
+        companyNote: q.companyNote,
+        expiresOn: q.company.quoteExpiresDays > 0 ? plusDays(today(), q.company.quoteExpiresDays) : null,
+        createdByName: nameOf(actor),
+      },
+    });
+    await fill(tx, copy.id, snapshot(q));
+    await recordActivity(tx, actor, { type: "quote_created", jobId: q.jobId, quoteId: copy.id, body: `Proposal ${copy.number} copied from ${q.number}` });
+    return copy;
+  });
+}
+
+export async function deleteQuote(actor: Actor, id: string) {
+  const q = await load(actor, id);
+  if (q.status !== "draft") throw new ValidationError("Only drafts can be deleted. Archive this one instead.");
+  await db.$transaction(async (tx) => {
+    await tx.quote.delete({ where: { id } });
+    await recordActivity(tx, actor, { type: "quote_deleted", jobId: q.jobId, body: `Draft proposal ${q.number} deleted` });
+  });
+  for (const f of q.files) await getBlobStore().del(f.blobPath);
+  return { jobId: q.jobId };
+}
+
+export async function quoteActivity(actor: Actor, id: string) {
+  await load(actor, id);
+  return db.activity.findMany({ where: { quoteId: id }, include: { user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 300 });
+}
+
+// ---------- proposal templates ----------
+
+export async function saveAsTemplate(actor: Actor, id: string, name: string) {
+  const n = z.string().trim().min(1, "Name the template").max(120).parse(name);
+  const q = await load(actor, id);
+  return db.quoteTemplate.create({ data: { companyId: q.companyId, name: n, data: snapshot(q) as unknown as Prisma.InputJsonValue } });
+}
+
+export async function listQuoteTemplates(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  const rows = await db.quoteTemplate.findMany({ where: { companyId }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
+  return rows.map((t) => {
+    const data = templateData.parse(t.data);
+    const deposit = data.depositBps ?? 0;
+    const totals = quoteTotals({
+      taxRateBps: data.taxRateBps ?? 0,
+      depositBps: deposit,
+      discountCents: 0,
+      packages: data.packages.map((p) => ({ id: p.key, priceCents: p.priceCents, taxManual: p.taxManual })),
+      items: data.items.map((i, n) => ({ ...i, id: String(n), packageId: i.packageKey })),
+      milestones: [],
+    });
+    const withOptions = data.items.reduce((s, i) => s + (i.optional ? itemCents(i) : 0), 0);
+    return { ...t, depositBps: deposit, totalCents: totals.totalCents, optionsCents: withOptions, lines: data.items.length, sections: data.sections.length };
+  });
+}
+
+async function ownTemplate(actor: Actor, id: string) {
+  const t = await db.quoteTemplate.findUnique({ where: { id } });
+  if (!t || !canWorkIn(actor, t.companyId)) throw new NotFoundError("Template not found");
+  return t;
+}
+
+export async function updateQuoteTemplate(actor: Actor, id: string, raw: { name: string; active: boolean; isDefault: boolean }) {
+  const t = await ownTemplate(actor, id);
+  const name = z.string().trim().min(1, "Name the template").max(120).parse(raw.name);
+  await db.$transaction(async (tx) => {
+    if (raw.isDefault) await tx.quoteTemplate.updateMany({ where: { companyId: t.companyId, isDefault: true }, data: { isDefault: false } });
+    await tx.quoteTemplate.update({ where: { id }, data: { name, active: raw.active, isDefault: raw.isDefault && raw.active } });
+  });
+}
+
+export async function deleteQuoteTemplate(actor: Actor, id: string) {
+  await ownTemplate(actor, id);
+  await db.quoteTemplate.delete({ where: { id } });
+}
+
+// ---------- products & services ----------
+
+const catalogInput = z.object({ name: z.string().trim().min(1, "Give it a name").max(200), description: z.string().trim().max(20_000), unit: z.string().trim().max(20), unitCents: cents, taxable: z.boolean(), active: z.boolean() });
+export type CatalogInput = z.input<typeof catalogInput>;
+
+export async function listCatalog(actor: Actor, companyId: string, opts: { all?: boolean; q?: string } = {}) {
+  requireCompany(actor, companyId);
+  const q = opts.q?.trim();
+  return db.catalogItem.findMany({ where: { companyId, ...(opts.all ? {} : { active: true }), ...(q ? { name: { contains: q, mode: "insensitive" } } : {}) }, orderBy: { name: "asc" }, take: 2000 });
+}
+
+export async function saveCatalogItem(actor: Actor, companyId: string, id: string | null, raw: CatalogInput) {
+  if (!isOwner(actor) && !canWorkIn(actor, companyId)) throw new ForbiddenError("Not allowed");
+  await remodelCompany(actor, companyId);
+  const input = { ...catalogInput.parse(raw), unit: raw.unit.trim() || "ea" };
+  if (id) {
+    const { count } = await db.catalogItem.updateMany({ where: { id, companyId }, data: input });
+    if (!count) throw new NotFoundError("Item not found");
+  } else await db.catalogItem.create({ data: { ...input, companyId } });
+}
+
+export async function deleteCatalogItem(actor: Actor, companyId: string, id: string) {
+  requireCompany(actor, companyId);
+  const { count } = await db.catalogItem.deleteMany({ where: { id, companyId } });
+  if (!count) throw new NotFoundError("Item not found");
+}
+
+// ---------- settings ----------
+
+export async function saveProposalSettings(actor: Actor, companyId: string, raw: { quoteTerms: string; quoteTaxBps: number; quoteDepositBps: number; quoteExpiresDays: number }) {
+  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can change settings");
+  await remodelCompany(actor, companyId);
+  const input = z
+    .object({ quoteTerms: z.string().trim().max(100_000), quoteTaxBps: bps("The tax rate"), quoteDepositBps: bps("The deposit"), quoteExpiresDays: z.number().int().min(0, "Days can't be negative").max(365, "Up to 365 days") })
+    .parse(raw);
+  await db.company.update({ where: { id: companyId }, data: input });
+}

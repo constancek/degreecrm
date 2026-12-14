@@ -61,6 +61,14 @@ export async function makePdf() {
       page.drawLine({ start: { x: M, y: y - 28 }, end: { x: M + 260, y: y - 28 }, thickness: 0.5 });
       y -= 40;
     },
+    /** A PNG (e.g. a drawn signature), scaled to the given height. */
+    async png(bytes: Uint8Array, height = 50) {
+      const img = await doc.embedPng(bytes);
+      const w = Math.min((img.width * height) / img.height, W - 2 * M);
+      ensure(height + 8);
+      page.drawImage(img, { x: M, y: y - height, width: w, height });
+      y -= height + 8;
+    },
     rule() { ensure(12); page.drawLine({ start: { x: M, y: y - 4 }, end: { x: W - M, y: y - 4 }, thickness: 0.5, color: rgb(0.8, 0.8, 0.8) }); y -= 14; },
     async bytes() { return doc.save(); },
   };

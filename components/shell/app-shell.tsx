@@ -7,6 +7,7 @@ import * as I from "@/components/ui/icons";
 import { COLLAPSED_COOKIE } from "./menu-cookie";
 
 export type IconName =
+  | "doc"
   | "home"
   | "calendar"
   | "columns"
@@ -37,6 +38,7 @@ const ICONS: Record<
   IconName,
   (p: { className?: string }) => React.ReactElement
 > = {
+  doc: I.DocIcon,
   home: I.HomeIcon,
   calendar: I.CalendarIcon,
   columns: I.ColumnsIcon,

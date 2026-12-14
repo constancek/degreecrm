@@ -59,6 +59,16 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   Schedule), /sales/[id] (contact panel, appointment, Create estimate = linked Estimating job, "Won: make it a job" =
   estimate -> Scheduled or a new job at the deal's value). Estimates on open deals stay off the jobs board. Nothing is
   texted. DripJobs copy file now carries `deals` (49, $65,739.28, matches DripJobs) and texts as customer notes.
+- Bulldog proposals (owner asked 2026-12-13 for DripJobs-style proposals + customer view): `Quote` + QuoteItem/Package/
+  Section/Milestone/File, QuoteTemplate, QuoteSectionTemplate, CatalogItem (services/quotes.ts, lib/quote-math.ts).
+  Builder /quotes/[id] (line items from Products/Services, optional add-ons, text lines, packages with typed or summed
+  price, discount, tax, deposit + payment schedule, display toggles, custom sections, notes, files, activity log, save as
+  template, duplicate, archive, approve without signature). List /quotes, /quotes/templates, /quotes/products, Settings ->
+  Proposals (terms, default tax/deposit/expiry). Customer page go.<host>/q/<token> (+ /pdf, /files, /signature): pick a
+  package and add-ons, approve with drawn/typed e-signature, decline (if allowed), request changes. Approval: job ->
+  Scheduled at the approved total, its deal -> Won, a DRAFT deposit invoice. Nothing is charged; nothing is texted unless
+  the office presses "Text link". Deal page "Create proposal"; job page Proposals tab. Built from a read-only look at
+  DripJobs' builder and customer page (layout only, no DripJobs art or code).
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

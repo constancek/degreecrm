@@ -121,6 +121,12 @@ export const InvoiceIcon = (p: P) => (
     <path d="M14 2v5h5M12.5 10.5h-2a1.5 1.5 0 0 0 0 3h1a1.5 1.5 0 0 1 0 3h-2M11.5 9.5v1M11.5 16.5v1" />
   </Svg>
 );
+export const DocIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 2h9l4 4v16H6z" />
+    <path d="M14 2v5h5M9 12h7M9 15.5h7M9 19h4" />
+  </Svg>
+);
 export const DollarIcon = (p: P) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="9" />

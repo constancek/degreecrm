@@ -16,8 +16,11 @@ import { NotFoundError } from "@/lib/services/actor";
 import { dealValue, getDeal } from "@/lib/services/deals";
 import { easternYmd } from "@/lib/services/dispatch";
 import { requireOffice } from "@/lib/session";
-import { dealEstimateAction, dealNoteAction, deleteDealAction, scheduleDealAction, updateDealAction, winDealAction } from "../../deal-actions";
+import { dealNoteAction, deleteDealAction, scheduleDealAction, updateDealAction, winDealAction } from "../../deal-actions";
 import { MoveDeal } from "../deal-parts";
+import { dealQuoteAction } from "../../quote-actions";
+import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
+import { quotesForJob } from "@/lib/services/quotes";
 
 export const metadata: Metadata = { title: "Deal" };
 
@@ -38,6 +41,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
   const p = d.property ?? c.properties[0] ?? null;
   const address = p ? formatAddress(p) : "";
   const won = d.stage === "won";
+  const quotes = d.job ? await quotesForJob(user, d.companyId, d.job.id) : [];
 
   return (
     <div className="grid w-full flex-1 lg:grid-cols-[340px_1fr]">
@@ -188,9 +192,9 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
             <span className="text-sm text-gray-500">Updated {timeAgo(d.updatedAt)}</span>
-            {!won && !d.job && (
-              <ActionButton className="btn-secondary" action={dealEstimateAction.bind(null, id)}>
-                Create estimate
+            {!won && (
+              <ActionButton className="btn-secondary" action={dealQuoteAction.bind(null, id)}>
+                Create proposal
               </ActionButton>
             )}
             {!won && (
@@ -205,7 +209,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
           {(
             [
               ["notes", `Notes (${d.activity.length})`, "bg-rose-50"],
-              ["estimate", `Proposals / Jobs (${d.job ? 1 : 0})`, "bg-emerald-50"],
+              ["estimate", `Proposals / Jobs (${quotes.length + (d.job ? 1 : 0)})`, "bg-emerald-50"],
             ] as const
           ).map(([key, label, tone]) => (
             <Link
@@ -220,6 +224,20 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
         </nav>
 
         {tab === "estimate" &&
+          quotes.map((q) => (
+            <section key={q.id} aria-label={`Proposal ${q.number}`} className="card flex flex-wrap items-center justify-between gap-3 p-4">
+              <div>
+                <Link href={`/quotes/${q.id}`} className="font-semibold text-brand hover:underline">
+                  Proposal {q.number} · {q.displayName || q.job.title}
+                </Link>
+                <div className="mt-1">
+                  <Badge label={q.expired ? "Expired" : QUOTE_STATUS_LABEL[q.status]} tone={QUOTE_STATUS_TONE[q.status]} />
+                </div>
+              </div>
+              <span className="text-lg font-semibold tabular-nums">{formatCents(q.acceptedTotalCents ?? q.totals.totalCents, { cents: true })}</span>
+            </section>
+          ))}
+        {tab === "estimate" &&
           (d.job ? (
             <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
@@ -233,7 +251,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
               <span className="text-lg font-semibold tabular-nums">{formatCents(d.job.totalCents, { cents: true })}</span>
             </section>
           ) : (
-            <p className="card p-4 text-sm text-gray-600">No estimate yet. “Create estimate” starts one at this deal&apos;s value, where you write up the price and scope.</p>
+            <p className="card p-4 text-sm text-gray-600">No proposal yet. “Create proposal” starts one, with an Estimating job for it.</p>
           ))}
 
         {tab === "notes" && (
