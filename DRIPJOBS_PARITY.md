@@ -1,0 +1,238 @@
+# DripJobs parity (Bulldog Remodel Group)
+
+Goal (owner, 2026-12-14): Bulldog's side of this CRM matches DripJobs feature for feature, so DripJobs can be cancelled.
+We match features, screens and the customer journey. We do not copy DripJobs' code, logo or artwork.
+
+Audit: DripJobs was read on 2026-12-14 in the owner's signed-in browser, read-only (page loads only; nothing clicked
+that saves, sends, signs or pays). Customer pages were opened as the office preview (`track=false`).
+"We have" was checked against the code on the same day.
+
+Status: **have** = works end to end · **partial** = some of it · **missing** = not built.
+A row only becomes **have** when it works in the app, has a test, and was compared side by side with DripJobs.
+Side-by-side screenshots are kept outside the repo (they show real customers).
+
+Outside account / decision needed: marked **[account]** or **[decision]**.
+
+---
+
+## A. Proposals (builder, office side)
+
+| # | Feature | DripJobs | We have | Status |
+|---|---|---|---|---|
+| A1 | Line items | Product/service, qty, price, subtotal, tax, total per line; drag to reorder; duplicate line; attachments per line | Lines with qty/price/taxable, reorder, text lines, credits; no per-line tax column, no per-line attachments, no duplicate line | partial |
+| A2 | Item details | Item type (product/service), description-only line, measurements (length, width, height, rise, run), tax rate per item, "Save as new product/service" | Name, description, qty, unit, price, taxable | partial |
+| A3 | AI item description | "Generate with AI" writes the item description | Degree has Claude drafting; Bulldog proposals don't | missing |
+| A4 | Add Multiple | Add several catalog items at once | One at a time | missing |
+| A5 | Optional items | Add Optional; customer ticks them | Optional add-ons | have |
+| A6 | Packages | Name, description, manual price or summed, tax on manual price, tax preview, items per package, customer picks | Same | have |
+| A7 | Areas | "Areas + Optional Areas" (rooms/areas with their own items; tied to Production Rates) | Sections only | missing |
+| A8 | Discount | Quick 5/10/15/20%, amount, note | Saved or typed, $ or % | have |
+| A9 | Deposit | % or $ | % only | partial |
+| A10 | Payment schedule | Named payments in $ or %; show schedule / show % toggles | % milestones; toggles | partial |
+| A11 | Tax rate per proposal | Editable | Editable | have |
+| A12 | Display toggles | Qty only, hide bottom total, hide top deposit, hide bottom deposit, allow reject, allow change requests | Same | have |
+| A13 | Countersign | Toggle + signatory; company default signatory | Built in code (not on screen, not released) | partial |
+| A14 | Deposit payment options | Accept card, waive card fee, accept ACH, waive ACH fee, allow alternative payment | Nothing charged; pay instructions text | missing **[account: Stripe]** |
+| A15 | Financing widget | Acorn "From $X/month" on proposal; Financing list with application status | Degree only | missing **[account: Acorn]** |
+| A16 | Expiration date | Per proposal | Per proposal + default days | have |
+| A17 | Salesperson | Per proposal | Per proposal | have |
+| A18 | Display name | Per proposal | Per proposal | have |
+| A19 | Project address | Change per proposal | Uses the job's property | partial |
+| A20 | Language | Per proposal + company default (Google Translate) | None | missing **[decision: translation cost]** |
+| A21 | Notes | Crew note, client note, company note | Same three | have |
+| A22 | Attachments | Attachments tab | Files, share with customer | have |
+| A23 | Video | Video tab | Built in code (not on screen) | partial |
+| A24 | Custom sections | Custom Sections tab + section templates | Same | have |
+| A25 | Booking form tab | Link a booking form to the proposal | None | missing |
+| A26 | Activity log | Load activity log | Activity on the proposal | have |
+| A27 | Actions | Re-send, duplicate, archive, delete, approve without signature | Same, but "send" is text only | partial |
+| A28 | Work order from proposal | View/send/copy work order, **secret work order** (no prices), download work order PDF | Printable work order, nothing sent | partial |
+| A29 | Proposal templates | New/edit/duplicate, active/default, deposit columns, custom section templates | Templates + section templates | have |
+| A30 | Proposals list | Status filter, columns, new from template | List with filters | have |
+
+## B. Proposal: what the customer sees
+
+| # | Feature | DripJobs | We have | Status |
+|---|---|---|---|---|
+| B1 | Proposal page layout | Hero image, header facts, prepared for / location / company, trust builders, package cards with "View details", optional add-ons, Your Investment, terms | Page with packages, add-ons, totals, terms | partial |
+| B2 | Section order | Owner drags sections (trust, notes, about, details, packages, line items, areas, media, custom, video) | Fixed order | missing (settings saved in code, not used) |
+| B3 | Trust builders | 3 icons + title + text | None | missing |
+| B4 | About us | Heading, body, photo | None | missing |
+| B5 | Social proof banner | Projects completed, years, Google rating | None | missing |
+| B6 | Company documents | Insurance, warranty, workers' comp, license, W-9, misc, custom categories | Built in code (no screens) | partial |
+| B7 | Pick package + options | Yes | Yes | have |
+| B8 | Approve & sign | Drawn signature, "OK - I Agree" | Drawn or typed | have |
+| B9 | Approve & Pay | Pays deposit by card/ACH right after signing | Shows pay instructions | missing **[account: Stripe]** |
+| B10 | Reject with reason | Yes | Yes | have |
+| B11 | Request changes | Message to the office | Yes | have |
+| B12 | Change orders on the proposal page | Pending + accepted change orders, approve change order, "Create additional change request" | Linked change orders shown; approve on its own page | partial |
+| B13 | Signed PDFs | Download signed proposal / signed change order PDF | Proposal PDF; no change order PDF | partial |
+| B14 | Financing "Check my rate" | Acorn | None | missing **[account: Acorn]** |
+| B15 | Language picker | Customer picks language | None | missing **[decision]** |
+| B16 | Portal menu | My proposals, My invoices, Request appointment, Email settings (unsubscribe), website, reviews, social links, call button | Portal lists proposals / change orders / invoices | partial |
+| B17 | View tracking | Proposal viewed → notification | Activity + alert bell | have |
+
+## C. Proposal PDF
+
+| # | Feature | DripJobs | We have | Status |
+|---|---|---|---|---|
+| C1 | Layout | Title, customer left, logo centre, facts right (number, date, amount, job address), company block | Different header | partial (rebuild started) |
+| C2 | Packages block | Bar heading, bordered card, "(Selected)", item table, package subtotal/tax/total | Package name + description only | partial |
+| C3 | Line items table | Product/Service, Quantity, Price, Subtotal, Tax, Total | Scope, Qty, Amount | partial |
+| C4 | Change orders in the proposal PDF | Each: number, status line, lines, totals, signature + date | Not included | missing |
+| C5 | Proposal summary | Package, line item total, accepted change orders total, proposal total, deposit required | Investment totals | partial |
+| C6 | Signature block | "Sign and date to accept" with signature + date (line when unsigned) | Approval box when approved | partial |
+| C7 | PDF options | Colour, font, logo size, footer size; proposal columns (note/qty/price/subtotal/tax), signature line, social links; invoice columns, open invoices, online pay URL; work order fields | None | missing (built in code, no screen) |
+
+## D. Change orders
+
+| # | Feature | DripJobs | We have | Status |
+|---|---|---|---|---|
+| D1 | List | Status filter (pending/sent/accepted/cancelled), proposal, deal, total | List | have |
+| D2 | Builder + customer approve | Yes | Yes | have |
+| D3 | Customer can start a change request | "Create additional change request" from the portal | Request changes on proposal only | partial |
+| D4 | Send by email/text | Templates "Change Order Email/SMS", "Accepted" emails | Text link only | partial |
+| D5 | Change order PDF | Signed PDF | None | missing |
+
+## E. Invoices & payments
+
+| # | Feature | DripJobs | We have | Status |
+|---|---|---|---|---|
+| E1 | Invoice list | Status (open, partially paid, paid, offline requested), amount filters, receive payment | List + filters | partial |
+| E2 | New invoice | From a job, or new job + invoice in one step | From a job | partial |
+| E3 | Invoice items | Product, name, qty, price, tax rate per line, description | Description, details, qty, price; one tax amount | partial |
+| E4 | Change invoice number / date / due date / address / salesperson | Yes | Dates; number automatic | partial |
+| E5 | Late fee | $ or %, name, note | None | missing |
+| E6 | Invoice discount | Quick %, amount, name, note | None (credit line by hand) | partial |
+| E7 | Payment requests | Request part of the balance by email/text; cancel request | Text the invoice link | partial |
+| E8 | Payment schedule on invoice | Yes | Percent-of-contract lines | partial |
+| E9 | Receive payment | Date, amount, method, ref #, note, deposit flag, **receipt by email/text** | Typed payments; no receipt | partial |
+| E10 | Online pay | Card / ACH, convenience fee, waive fee per invoice, alternative payment instructions | Pay instructions only | missing **[account: Stripe]** |
+| E11 | Mark as paid / void / delete / attachments | Yes | Void; payments; no attachments | partial |
+| E12 | QuickBooks sync | Sync invoice | Degree only | missing **[decision]** |
+| E13 | Customer invoice page | Items, payments, pay buttons, language | Items, payments, PDF | partial |
+| E14 | Statements | Customer statement by email / text / PDF | None | missing |
+| E15 | Customer credit balance, late-fee exempt, auto-email invoices | On the contact | None | missing |
+| E16 | Invoice PDF | DripJobs layout + PDF options | Designed PDF (released today) | partial |
+
+## F. Communications
+
+| # | Feature | DripJobs | We have | Status |
+|---|---|---|---|---|
+| F1 | Send proposal / invoice / change order by email | Yes, with templates | No email for these | missing **[account: email sender domain]** |
+| F2 | Send by text | Yes | Yes (Quo, by button) | have |
+| F3 | Message templates | ~40 editable email/SMS templates with {keywords}: appointment, booking form, change order, confirmation, financing, invoice, fine print, job scheduled, payment request, proposal, receipt, review request, work order, secret work order… | Wording inside automations only | missing |
+| F4 | Custom send time | "Tomorrow at" time for proposals and invoices | None | missing |
+| F5 | Drips | Sequences of email/text steps with waits, AI writer, test send, preview; trigger on new lead; pause drips per deal/contact | Bulldog: automations (stage → text/email/task with waits) | partial |
+| F6 | Blast | Mass email/text to contacts | None | missing |
+| F7 | Email inbox | Customer replies route into the CRM; filters by salesperson / PM / unread | None | missing **[account: reply domain]** |
+| F8 | Chat / text inbox | Two-way texting per contact | Degree only | missing for Bulldog |
+| F9 | Appointment reminders | Email/SMS reminders before appointments | None for Bulldog | missing |
+| F10 | Review request | Review request email/SMS | Degree only | missing for Bulldog |
+| F11 | Staff notifications | New appointment, proposal accepted/rejected/viewed, invoice viewed/paid, chat received; reply forwarding | Alert bell (in app) | partial |
+| F12 | Opt-outs | Newsletters, drips, all SMS, reminders per contact; customer unsubscribe page | Do-not-service only | missing |
+
+## G. Contacts, businesses, sales
+
+| # | Feature | DripJobs | We have | Status |
+|---|---|---|---|---|
+| G1 | Contact list | Columns, filters (type, source, salesperson, archived), bulk export/archive, CSV import with template | List, import, export | partial |
+| G2 | Contact record | Several emails/phones/addresses with titles, billing address, type, tags, lead source, deal owner, website, referred by | One email/phone, contacts, addresses, tags | partial |
+| G3 | Contact tabs | Info, deals, proposals/jobs, appointments, invoices, payments, tasks, notes, attachments, emails, texts | Customer page with history | partial |
+| G4 | Businesses | Separate business records (legal name, DBA, industry, primary contact, balance) | Commercial customer type only | missing |
+| G5 | Sales pipeline | 8 stages, filters (salesperson, label, source, created/changed dates), saved filter presets, move, advance | Board, labels, pipelines | partial |
+| G6 | Sales list | Table with manageable columns, saved views, export CSV, archive, re-open | None (board only) | missing |
+| G7 | New lead / appointment / request | New lead, new appointment (7 event types), send booking request link | New lead, appointment on deal | partial |
+| G8 | Appointments calendar | Month / 3 days, event types colour-coded, Google events, holidays, per user | Appointments by day + job schedule | partial |
+| G9 | Appointment form | Business or person, new/existing, event colour, assign, address, details, send email/SMS confirmation, start drip | Time, salesperson, calendar | partial |
+| G10 | AI deal assistant | Paid add-on ($39/mo) | None | skip unless asked |
+
+## H. Jobs
+
+| # | Feature | DripJobs | We have | Status |
+|---|---|---|---|---|
+| H1 | Jobs pipeline | Project accepted, scheduled, materials pending, in progress, complete; send work order / send invoice / note / reassign from card | Status board | partial |
+| H2 | Jobs list | ~25 columns (PM, crew, proposal/invoice ids and status, dates), saved views, CSV | List | partial |
+| H3 | Project manager | Per job, reassign salesperson + PM | Salesperson only | missing |
+| H4 | Job schedule | Month / 3 days, per user, holidays | Same | have |
+| H5 | Work orders list | Status, amount, paid, balance | Work orders | have |
+| H6 | Recurring jobs | One time / recurring, frequency, first service | Degree only | missing |
+| H7 | Crews | Name + colour | Crew members (people) | partial |
+| H8 | Employees / subcontractors (cost settings) | Lists for job costing | Crew = 1099 subs and day labour | partial |
+| H9 | Job costing | Paid add-on, not enabled for Bulldog | Built (ours) | have |
+| H10 | Production rates | Paid add-on, not enabled for Bulldog | None | skip unless asked |
+| H11 | Photos | CompanyCam integration | Our own photo app | have |
+
+## I. Booking form & portal
+
+| # | Feature | DripJobs | We have | Status |
+|---|---|---|---|---|
+| I1 | Booking forms | Several forms, submissions count, link, duplicate, edit, send to developer (embed) | Degree only (/book) | missing for Bulldog |
+| I2 | Appointment request page | Contact, address, service details, preferred + alternate date, time of day, start timeframe, photos, terms consent | Degree's booking page | missing for Bulldog |
+| I3 | Customer portal | Proposals, invoices, request appointment, email settings | Portal link with proposals, change orders, invoices | partial |
+
+## J. Reports
+
+| # | Feature | DripJobs | We have | Status |
+|---|---|---|---|---|
+| J1 | Metrics | Date range, insights, table / chart | Home goals + Reports | partial |
+| J2 | Reports | Leads, leads by source, proposals sent, leads → appointments, sales by source / salesperson / zip / crew / product, closing ratio by salesperson / source / zip, closed deals; filters; CSV | Money, owed, job profit, sales, contracts | partial |
+| J3 | Activity | Emails, invoices, proposals, SMS feed | Activity feed | have |
+
+## K. Settings & admin
+
+| # | Feature | DripJobs | We have | Status |
+|---|---|---|---|---|
+| K1 | Company info | Name, short name, business type, time zone, license #, phone, tax rate, tax registration # on invoices, addresses, billing address | Name, phone, address, logo (Bulldog) | partial |
+| K2 | Brand | Logo icon + full logo, website, review URL, social profiles, accent colour, hero image | Logo + colour; rest built in code | partial |
+| K3 | Email settings | Reply email, BCC on receipt, custom email domain (verify) | None | missing **[account]** |
+| K4 | Calendar settings | Event types, holiday region, banner shows crew / job total | Calendars, holidays | partial |
+| K5 | App settings | Contact tags, payment methods, lead sources, internal lead sources, default job start time, send times, default salesperson / PM / signatory, drips defaults, estimate settings | Lead sources, tags | partial |
+| K6 | Products / services | Type, category, SKU, status, taxable, units of measure, bulk set type/category/tax/status, duplicate, export | Catalog with import/export | partial |
+| K7 | Users | Roles, status (active / pending / invite expired), invite | Team: owner / office / tech | partial |
+| K8 | My profile | Google Calendar sync (appointments, jobs), notifications by email/text, 2-step sign-in, email signature | Google sign-in + calendar | partial |
+| K9 | Card labels | Name, pipeline, colour | Same | have |
+| K10 | Integrations | QuickBooks, CompanyCam, Routemize, Angi leads webhook, Zapier, Quo | Quo, Google, MCP (Claude) | partial **[decision: which]** |
+| K11 | Payments settings | Stripe connect, card/ACH fees, alternative payments + instructions, defaults for proposals and invoices, currency | Pay instructions | missing **[account: Stripe]** |
+
+## L. Not copying (unless you ask)
+DJ Academy (training), DripJobs billing, Brand Finder (pulls brand from website), AI deal assistant (paid), Production
+Rates (paid, not enabled), Google-Translate language picker (needs a paid translation service).
+
+---
+
+## Phases (proposed order: what you use most first)
+
+1. **Proposals and change orders, 1:1** (A, B, C, D). Proposal and change order PDFs, the full customer page (hero, trust
+   builders, about us, social proof, section order, documents, video, countersign), builder gaps (per-line tax column,
+   item types and measurements, Add Multiple, save as product, duplicate line, $ deposit, $ schedule payments,
+   address per proposal, secret work order), PDF options screen.
+2. **Sending by email + templates** (F1, F3, F4, D4, E7, F11). Proposal / change order / invoice / receipt / payment
+   request emails from Bulldog's own address, editable templates with keywords, send time, staff notifications.
+   **[account: Bulldog email sender — DNS records on Bulldog's domain]**
+3. **Online payments** (A14, B9, E10, K11). Stripe in test mode: Approve & Pay deposit, pay invoice by card / ACH,
+   convenience fees, receipts, refunds. **[account: Stripe]**
+4. **Invoices complete** (E). Late fee, invoice discount, custom number, payment requests, statements, credit
+   balance, invoice PDF options, open invoices on PDF.
+5. **Contacts, businesses, sales list** (G). Businesses, multi email/phone/address, contact tabs, opt-outs, sales list
+   table with saved views, pipeline filters + saved presets, appointment form with event types and confirmations.
+6. **Follow-up: drips, inbox, texts, reviews** (F5–F10, F12). Drip sequences with your 8-step new-lead drip,
+   two-way texting for Bulldog, email inbox with reply routing, appointment reminders, review requests, blasts,
+   unsubscribe page. **[account: reply-routing domain; Bulldog Quo number]**
+7. **Jobs** (H). Job pipeline stages (materials pending…), project manager, reassign, jobs list columns + views,
+   send work order / secret work order, recurring jobs, crew colours.
+8. **Booking form and portal** (I). Bulldog booking forms, appointment request page with photos, portal menu.
+9. **Reports and settings** (J, K). DripJobs-style report set (closing ratios etc.), company info fields, user
+   invites/status, product categories/SKU/UOM/bulk edit, calendar settings, profile notifications.
+10. **Optional, your call**: Acorn financing **[account]**, translation **[decision: cost]**, QuickBooks for Bulldog
+    **[decision]**, Routemize / Angi leads **[decision]**.
+
+## Decisions / accounts needed from you
+- **Stripe**: an account for Bulldog (I start with test keys; live keys only when you say).
+- **Email sender**: send from an address on Bulldog's domain; needs DNS records added at the domain host (Resend).
+- **Texting**: Bulldog's Quo number in Settings, and its A2P registration (DripJobs shows Twilio A2P not registered).
+- **Acorn**: is Bulldog an Acorn partner? (DripJobs shows a widget and applications.)
+- **Translation**: worth paying for a translation service? (Default: skip.)
+- **QuickBooks**: should Bulldog invoices sync to QuickBooks too?
+- **Automatic invoice reminders**: you said no automatic overdue reminders earlier; DripJobs has reminders (off in
+  your account). Keep them off?
