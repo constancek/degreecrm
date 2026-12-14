@@ -14,6 +14,7 @@ import { COLLAPSED_COOKIE } from "@/components/shell/menu-cookie";
 import { CompanySwitcher } from "./company-switcher";
 import type { Metadata } from "next";
 import { iconsFor } from "@/lib/app-icons";
+import { PhotoOutbox } from "./photos/photo-outbox";
 
 // Techs: their day and their calendar, nothing else to wander into.
 const TECH_NAV: NavGroup[] = [
@@ -21,6 +22,7 @@ const TECH_NAV: NavGroup[] = [
     items: [
       { href: "/my-day", label: "Today", icon: "sun" },
       { href: "/calendar", label: "Calendar", icon: "calendar" },
+      { href: "/photos", label: "Photos", icon: "camera" },
     ],
   },
 ];
@@ -42,6 +44,7 @@ const NAV: Record<"service" | "remodel", { title?: string; items: Item[] }[]> =
         items: [
           { href: "/customers", label: "Customers", icon: "user" },
           { href: "/jobs", label: "Jobs", icon: "wrench" },
+          { href: "/photos", label: "Photos", icon: "camera" },
           { href: "/plans", label: "Service plans", icon: "shield" },
           { href: "/purchase-orders", label: "Purchase orders", icon: "cart" },
         ],
@@ -85,6 +88,7 @@ const NAV: Record<"service" | "remodel", { title?: string; items: Item[] }[]> =
           { href: "/schedule", label: "Job schedule", icon: "calendar" },
           { href: "/change-orders", label: "Change orders", icon: "doc" },
           { href: "/work-orders", label: "Work orders", icon: "truck" },
+          { href: "/photos", label: "Photos", icon: "camera" },
           { href: "/purchase-orders", label: "Purchase orders", icon: "cart" },
         ],
       },
@@ -190,6 +194,7 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
       alerts={alerts}
     >
       {children}
+      <PhotoOutbox />
     </AppShell>
   );
 }

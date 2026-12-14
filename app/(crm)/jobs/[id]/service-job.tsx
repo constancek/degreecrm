@@ -1,4 +1,5 @@
 import { visitRow } from "@/lib/visit-row";
+import { RecordPhotos } from "@/app/(crm)/photos/record-photos";
 import { CustomFieldsCard } from "@/components/records/custom-fields-card";
 import { recordFields } from "@/lib/services/custom-fields";
 import Link from "next/link";
@@ -237,6 +238,7 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
           </section>
         )}
         <CustomFieldsCard record="job" id={job.id} fields={moreFields} canEdit={canRun} />
+        <RecordPhotos user={user} job={job.id} />
       </aside>
     </div>
   );

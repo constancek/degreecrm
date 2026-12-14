@@ -86,6 +86,7 @@ model Company {
   checklists       ChecklistTemplate[]
   invoices         Invoice[]
   portals          CustomerPortal[]
+  photos           Photo[]
 }
 
 /// Last number handed out per sequence ("job_bulldog", "po").
@@ -174,6 +175,7 @@ model User {
   jobEvents     JobEvent[]     @relation("JobEventUser")
   tasks         Task[]         @relation("TaskAssignee")
   timeEntries   TimeEntry[]
+  photos        Photo[]
 }
 
 model Customer {
@@ -292,7 +294,8 @@ model Lead {
   planVisits      PlanVisit[]
   recurringVisits RecurringVisit[]
 
-  labels JobLabel[]
+  labels     JobLabel[]
+  sitePhotos Photo[]
 
   @@index([stage])
   @@index([assignedToId])
@@ -770,6 +773,7 @@ model Job {
 
   /// e.g. dj-job:<id> when copied in from DripJobs. Stops double imports.
   importRef String? @unique
+  photos    Photo[]
 
   @@index([status])
   @@index([leadId])
@@ -1732,6 +1736,7 @@ model Deal {
   labels     JobLabel[]
   pipeline   Pipeline?  @relation(fields: [pipelineId], references: [id])
   pipelineId String?
+  photos     Photo[]
 
   @@index([companyId, stage])
   @@index([customerId])
@@ -2332,4 +2337,44 @@ model CompanyCalendar {
   deals     Deal[]
 
   @@unique([companyId, name])
+}
+
+enum PhotoCategory {
+  estimate
+  project
+  uncategorized
+}
+
+/// A site photo taken in the app (Photos). Estimate = a Degree lead or a Bulldog deal; Project = a job (either company);
+/// Uncategorized = not filed yet. Private blobs: the full photo (~1800px JPEG) and a ~400px thumbnail.
+model Photo {
+  id             String        @id @default(cuid())
+  companyId      String
+  category       PhotoCategory @default(uncategorized)
+  leadId         String?
+  dealId         String?
+  jobId          String?
+  blobPath       String
+  thumbPath      String
+  contentType    String
+  size           Int
+  /// When the phone took it (the upload can be later, after a dead zone).
+  takenAt        DateTime
+  uploadedById   String?
+  uploadedByName String        @default("")
+  /// Made on the phone; a retried upload with the same id is the same photo.
+  clientId       String        @unique
+  note           String        @default("")
+  createdAt      DateTime      @default(now())
+
+  company    Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lead       Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  deal       Deal?   @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  job        Job?    @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  uploadedBy User?   @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, takenAt])
+  @@index([leadId])
+  @@index([dealId])
+  @@index([jobId])
 }

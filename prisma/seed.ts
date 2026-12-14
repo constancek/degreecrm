@@ -15,6 +15,7 @@ async function main() {
     db.company.updateMany({ data: { goalCollectedCents: null, goalSoldCents: null, hiddenStages: [] } }),
     db.company.updateMany({ where: { kind: "remodel" }, data: { costingIncludesTax: true } }),
     db.company.updateMany({ where: { kind: "service" }, data: { costingIncludesTax: false } }),
+    db.photo.deleteMany(),
     db.automationRun.deleteMany(),
     db.automation.deleteMany(),
     db.pipeline.deleteMany(),

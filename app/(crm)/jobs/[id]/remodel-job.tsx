@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RecordPhotos } from "@/app/(crm)/photos/record-photos";
 import { CustomFieldsCard } from "@/components/records/custom-fields-card";
 import { recordFields } from "@/lib/services/custom-fields";
 import { notFound } from "next/navigation";
@@ -244,6 +245,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
         <JobCostCard costs={costs} priceLabel="Contract price" />
         {user.role === "owner" && <DeleteJobButton jobId={job.id} name={job.title} poCount={pos.length} />}
         <CustomFieldsCard record="job" id={id} fields={moreFields} canEdit={user.role !== "tech"} />
+        <RecordPhotos user={user} job={id} />
       </aside>
 
       <section aria-label="Job work" className="min-w-0 space-y-4 p-5">

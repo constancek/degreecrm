@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RecordPhotos } from "@/app/(crm)/photos/record-photos";
 import { EquipmentList } from "@/components/ops/equipment";
 import { listEquipment } from "@/lib/services/customers";
 import Link from "next/link";
@@ -115,6 +116,10 @@ export default async function AppointmentPage({ params }: PageProps<"/my-day/[id
           </div>
         )}
       </section>
+
+      <div className="mt-6">
+        {v.jobId ? <RecordPhotos user={user} job={v.jobId} /> : <RecordPhotos user={user} lead={v.leadId} />}
+      </div>
 
       {v.lead.property && (
         <section className="mt-8" aria-labelledby="equipment">

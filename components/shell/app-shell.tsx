@@ -26,7 +26,8 @@ export type IconName =
   | "tag"
   | "message"
   | "lead"
-  | "gear";
+  | "gear"
+  | "camera";
 export type NavItem = {
   href: string;
   label: string;
@@ -60,6 +61,7 @@ const ICONS: Record<
   message: I.Message,
   lead: I.LeadIcon,
   gear: I.GearIcon,
+  camera: I.CameraIcon,
 };
 
 function Icon({

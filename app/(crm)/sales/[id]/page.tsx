@@ -1,4 +1,5 @@
 import { DealSourceInput } from "../deal-fields";
+import { RecordPhotos } from "@/app/(crm)/photos/record-photos";
 import { CustomFieldsCard } from "@/components/records/custom-fields-card";
 import { recordFields } from "@/lib/services/custom-fields";
 import { listLeadSources } from "@/lib/services/lead-sources";
@@ -244,6 +245,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
           </ActionButton>
         )}
         <CustomFieldsCard record="deal" id={d.id} fields={moreFields} canEdit={true} />
+        <RecordPhotos user={user} deal={d.id} />
       </aside>
 
       <section aria-label="Deal work" className="min-w-0 space-y-4 p-5">

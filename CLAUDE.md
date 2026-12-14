@@ -122,7 +122,7 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Times: store UTC, show/compute in America/New_York (`easternMidnight`, `easternYmd` in dispatch.ts).
 - Adding a tech: owner uses Settings → Team → Add someone (`addStaff` creates an active User row, which is enough to sign
   in; no ALLOWED_EMAILS change). Deactivating the row blocks sign-in.
-- Techs see only Today + Calendar (+ Account). Office pages use `requireOffice()` (tech → /my-day). A visit's buttons
+- Techs see only Today + Calendar + Photos (+ Account). Office pages use `requireOffice()` (tech → /my-day). A visit's buttons
   come from `visitPhase()`: only the current step's action plus the exits that fit; don't add buttons outside it.
 - Look (Hallmark "Terrazzo", restyle, 2026-12-13): app/tokens.css (theme tokens as `@theme`: paper, plate, ink, muted, rule,
   accent, fonts) and app/base.css (base rules) are imported by app/globals.css, which remaps Tailwind's gray/slate/stone to the
@@ -240,6 +240,13 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   due ones. Waiting steps re-check the card is still there; chains stop at depth 3. MCP tools in lib/mcp/workflow-tools.ts
   (saved = live). Seed and test reset clear the tables. Owner finds them on /automations (menu) and on /sales ("+ New pipeline",
   "Edit stages", "+ Automation"); Settings has the same editors.
+- services/photos.ts (both companies, everyone signed in): site photos (`Photo`), CompanyCam style. Category estimate (Degree
+  lead or Bulldog deal), project (a job) or uncategorized; a photo whose record was deleted counts as uncategorized. Scope:
+  owner all, office their companies, techs Degree leads/jobs they're on + their own photos (`photoScope`). The phone saves each
+  shot in IndexedDB first (lib/client/photo-queue.ts) and `PhotoOutbox` (in the CRM layout) uploads it to POST /photos/upload
+  (header x-photo-upload: 1); `clientId` makes retries idempotent. Blobs: ~1800px photo + ~400px thumb, streamed by
+  /photos/[id]/image. Pages: /photos (tabs), /photos/take, /photos/[id]; `RecordPhotos` on lead, deal, job and visit pages.
+  /photos installs on a phone as "Job Photos" (public/photos.webmanifest, purple camera icon, opens on /photos/take).
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

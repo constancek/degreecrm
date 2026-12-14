@@ -182,6 +182,12 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   Owner couldn't find it (only in Settings): now the Sales page has "+ New pipeline" / "Edit stages" / "+ Automation" and the
   menu has Automations (owner).
 
+- Site photos (2026-12-14, owner: CompanyCam-style, iPhone + Android): home-screen web app "Job Photos" (no store fees; owner chose
+  it over native apps), both companies, everyone signed in (techs: their work). Categories Estimate / Project / Uncategorized;
+  photos wait on the phone without signal and upload later. /photos, /photos/take, Photos section on lead/deal/job/visit pages.
+  Later ideas, not built: GPS/address auto-pick, drawing on photos, before/after pairs, sharing a photo page with the customer.
+  Owner also asked (2026-12-14): DripJobs invoices are missing from the CRM, and the PDF looks too simple. Next up.
+
 ## Next
 0. TODO (owner parked it 2026-12-14): deploy the status page (~/degreecrm-status/README.md checklist: Cloudflare account, DNS, Resend sender, secrets, Vercel STATUS_SYNC_*).
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).

@@ -1,4 +1,5 @@
 import { visitRow } from "@/lib/visit-row";
+import { RecordPhotos } from "@/app/(crm)/photos/record-photos";
 import { CustomFieldsCard } from "@/components/records/custom-fields-card";
 import { recordFields } from "@/lib/services/custom-fields";
 import type { Metadata } from "next";
@@ -291,6 +292,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           )}
         </section>
         <CustomFieldsCard record="lead" id={lead.id} fields={moreFields} canEdit={runsService(user)} />
+        <RecordPhotos user={user} lead={lead.id} />
       </aside>
     </div>
   );
