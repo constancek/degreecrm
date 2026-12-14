@@ -80,6 +80,10 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   the proposal, "Draft an invoice for it" (once). Accepting raises job.totalCents by its total; nothing else moves.
   Lines may be credits. DripJobs copy file carries each proposal's `changeOrders` (5; accepted ones don't raise the
   job total again: DripJobs' total already has them).
+- Bulldog Job Schedule (/schedule, menu Jobs -> Job schedule): Month and 3 Days views, prev/Today/next, filters All Crews /
+  All Users / All Event Types (in the address, so a view can be bookmarked), Holidays toggle, "Needs scheduling" list (sold
+  jobs with nothing on the schedule), "+ Add to schedule". Each job has a Schedule tab (add, edit, remove). Event types:
+  crew work, inspection, delivery, meeting, other; crew from Crew, one office person in charge. Never texts anyone.
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

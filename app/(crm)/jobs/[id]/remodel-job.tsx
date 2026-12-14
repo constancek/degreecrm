@@ -15,6 +15,10 @@ import { ActionButton } from "@/components/ui/action-button";
 import { CHANGE_ORDER_STATUS_LABEL, CHANGE_ORDER_STATUS_TONE, QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
 import { quotesForJob } from "@/lib/services/quotes";
 import { changeOrdersForJob } from "@/lib/services/change-orders";
+import { JOB_EVENT_LABEL, jobEvents, scheduleCrew, scheduleUsers } from "@/lib/services/job-schedule";
+import { FormDialog } from "@/components/ui/form-dialog";
+import { EventFields } from "../../schedule/event-fields";
+import { deleteJobEventAction, saveJobEventAction } from "../../schedule-actions";
 import { newJobQuoteAction } from "../../quote-actions";
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
@@ -61,8 +65,8 @@ function remodelSteps(job: { id: string; status: string; totalCents: number }, l
 }
 
 /** Bulldog: a remodel job with its materials and money. */
-export type JobTab = "proposals" | "invoices" | "pos" | "checklist" | "crew" | "costs" | "notes";
-const JOB_TABS: JobTab[] = ["proposals", "invoices", "pos", "checklist", "crew", "costs", "notes"];
+export type JobTab = "proposals" | "schedule" | "invoices" | "pos" | "checklist" | "crew" | "costs" | "notes";
+const JOB_TABS: JobTab[] = ["proposals", "schedule", "invoices", "pos", "checklist", "crew", "costs", "notes"];
 export const jobTab = (v: unknown): JobTab => (JOB_TABS.includes(v as JobTab) ? (v as JobTab) : "invoices");
 
 export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: string; tab: JobTab }) {
@@ -80,7 +84,13 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
     listChecklistTemplates(user, job.companyId),
     listInvoices(user, { companyId: job.companyId, jobId: id, filter: "all" }),
   ]);
-  const [quotes, changeOrders] = await Promise.all([quotesForJob(user, job.companyId, id), changeOrdersForJob(user, id)]);
+  const [quotes, changeOrders, events, schedCrew, schedUsers] = await Promise.all([
+    quotesForJob(user, job.companyId, id),
+    changeOrdersForJob(user, id),
+    jobEvents(user, id),
+    scheduleCrew(user, job.companyId),
+    scheduleUsers(user, job.companyId),
+  ]);
   const today = easternYmd(new Date());
   const { committedCents, paidCents, unpaidCents, openItems } = summarizePos(pos);
   const over = job.materialsBudgetCents > 0 && committedCents > job.materialsBudgetCents;
@@ -93,6 +103,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
   const tasksDone = tasks.filter((t) => t.doneAt).length;
   const TABS: [JobTab, string, string][] = [
     ["proposals", `Proposals (${quotes.length + changeOrders.length})`, "bg-amber-50"],
+    ["schedule", `Schedule (${events.length})`, "bg-indigo-50"],
     ["invoices", `Invoices / Payments (${invoices.length})`, "bg-orange-50"],
     ["pos", `Purchase orders (${pos.length})`, "bg-emerald-50"],
     ["checklist", `Checklist (${tasksDone}/${tasks.length})`, "bg-sky-50"],
@@ -287,6 +298,52 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
               </>
             )}
             {quotes.some((q) => q.status === "accepted") && <p className="text-xs text-gray-500">To change an approved proposal, open it and press New Change Order.</p>}
+          </section>
+        )}
+        {tab === "schedule" && (
+          <section aria-label="Schedule" className="card space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold">Schedule</h2>
+              <div className="flex gap-2">
+                <Link href="/schedule" className="btn-secondary">
+                  Job schedule
+                </Link>
+                <FormDialog button="+ Add to schedule" className="btn-primary" title="Add to the schedule" wide action={saveJobEventAction.bind(null, job.id, null)}>
+                  <EventFields crew={schedCrew} users={schedUsers} day={job.startDate ?? today} />
+                </FormDialog>
+              </div>
+            </div>
+            {events.length === 0 ? (
+              <p className="text-sm text-gray-500">Nothing on the schedule yet. Add the crew days, inspections and deliveries for this job.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {events.map((e) => (
+                  <li key={e.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                    <div className="text-sm">
+                      <p className="font-semibold text-gray-900">
+                        {formatYmd(e.startDate)}
+                        {e.endDate !== e.startDate ? ` – ${formatYmd(e.endDate)}` : ""}
+                        {e.startTime ? ` · ${e.startTime}${e.endTime ? `–${e.endTime}` : ""}` : ""}
+                      </p>
+                      <p>
+                        <Badge tone="bg-gray-100 text-gray-700" label={JOB_EVENT_LABEL[e.type]} /> {e.title}
+                      </p>
+                      {e.crew.length > 0 && <p className="text-gray-600">Crew: {e.crew.join(", ")}</p>}
+                      {e.user && <p className="text-gray-600">In charge: {e.user.name}</p>}
+                      {e.notes && <p className="whitespace-pre-line text-gray-600">{e.notes}</p>}
+                    </div>
+                    <div className="flex gap-2">
+                      <FormDialog button="Edit" className="btn-secondary px-2 py-1 text-xs" title="Change this day" wide action={saveJobEventAction.bind(null, job.id, e.id)}>
+                        <EventFields v={{ type: e.type, title: e.title, startDate: e.startDate, endDate: e.endDate, startTime: e.startTime, endTime: e.endTime, crewIds: e.crewIds, userId: e.userId, notes: e.notes }} crew={schedCrew} users={schedUsers} />
+                      </FormDialog>
+                      <ActionButton className="btn-secondary px-2 py-1 text-xs text-red-700" label={`Remove ${JOB_EVENT_LABEL[e.type]} on ${e.startDate}`} ask="Take this off the schedule?" action={deleteJobEventAction.bind(null, job.id, e.id)}>
+                        Remove
+                      </ActionButton>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         )}
         {tab === "invoices" && (

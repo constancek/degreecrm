@@ -58,6 +58,7 @@ model Company {
   deals            Deal[]
   quotes           Quote[]
   changeOrders     ChangeOrder[]
+  jobEvents        JobEvent[]
   quoteTemplates   QuoteTemplate[]
   catalogItems     CatalogItem[]
   sectionTemplates QuoteSectionTemplate[]
@@ -148,6 +149,7 @@ model User {
   jobs          Job[]          @relation("JobAssignee")
   visits        Visit[]        @relation("VisitTech")
   messagesSent  Message[]
+  jobEvents     JobEvent[]     @relation("JobEventUser")
 }
 
 model Customer {
@@ -715,6 +717,7 @@ model Job {
   deal           Deal?
   quotes         Quote[]
   changeOrders   ChangeOrder[]
+  events         JobEvent[]
 
   /// e.g. dj-job:<id> when copied in from DripJobs. Stops double imports.
   importRef String? @unique
@@ -1867,4 +1870,43 @@ model CatalogItem {
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId, active])
+}
+
+enum JobEventType {
+  work
+  inspection
+  delivery
+  meeting
+  other
+}
+
+/// A day (or days) on a remodel job's schedule: crew work, an inspection, a delivery… Shown on /schedule.
+/// All-day unless it has times. Nothing is sent to the crew from here.
+model JobEvent {
+  id            String       @id @default(cuid())
+  companyId     String
+  jobId         String
+  type          JobEventType @default(work)
+  title         String       @default("")
+  /// YYYY-MM-DD, Eastern.
+  startDate     String
+  endDate       String
+  /// "HH:MM" (24h), or empty for all day.
+  startTime     String       @default("")
+  endTime       String       @default("")
+  /// Crew (Worker ids) on it.
+  crewIds       String[]
+  /// Office person in charge (User id).
+  userId        String?
+  notes         String       @default("")
+  createdByName String       @default("")
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  job     Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user    User?   @relation("JobEventUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, startDate])
+  @@index([jobId])
 }
