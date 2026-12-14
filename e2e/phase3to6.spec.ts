@@ -179,7 +179,7 @@ test("texts: one-off text, signed inbound webhook, sequences editor", async ({ p
   await expect(page.getByRole("list", { name: "Text messages" })).toContainText("Thanks, Tuesday works");
 
   await page.goto("/settings/texts");
-  await expect(page.getByRole("textbox", { name: "Sequence name" })).toHaveCount(6);
+  await expect(page.getByRole("textbox", { name: "Sequence name" })).toHaveCount(7); // six drips + the review request
   const first = page.locator("section").filter({ has: page.getByRole("textbox", { name: "Sequence name" }) }).first();
   await first.getByRole("button", { name: "Save" }).click();
   await expect(first.getByText("Saved")).toBeVisible();

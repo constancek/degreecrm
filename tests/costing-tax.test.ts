@@ -1,14 +1,22 @@
 // Settings -> Job costing: a job's price with or without the sales tax the customer pays.
 
-import { afterAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { setCostingIncludesTax } from "@/lib/services/costing-settings";
 import { approveWithoutSignature, createQuote, saveQuoteItem } from "@/lib/services/quotes";
 import { addExpense, jobCosts } from "@/lib/services/work";
 import { makeUser, resetDb } from "./helpers";
 
+// The e2e run shares this database: put Bulldog's settings back afterwards.
+let saved: object = {};
+beforeAll(async () => {
+  saved = await db.company.findUniqueOrThrow({ where: { id: "bulldog" }, select: { quoteTaxBps: true, costingIncludesTax: true } });
+});
 beforeEach(resetDb);
-afterAll(() => db.$disconnect());
+afterAll(async () => {
+  await db.company.update({ where: { id: "bulldog" }, data: saved });
+  await db.$disconnect();
+});
 
 it("Bulldog counts tax in the price until the owner says otherwise", async () => {
   const owner = await makeUser("owner", "o@x.test");

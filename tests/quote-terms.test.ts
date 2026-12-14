@@ -1,12 +1,20 @@
 // Terms on Bulldog proposals: Settings -> Proposals for every proposal, or terms written for one proposal.
 
-import { afterAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { createQuote, duplicateQuote, getQuote, markQuoteSent, saveQuoteItem, setQuoteTerms } from "@/lib/services/quotes";
 import { makeUser, resetDb } from "./helpers";
 
+// The e2e run shares this database: put Bulldog's settings back afterwards.
+let saved: object = {};
+beforeAll(async () => {
+  saved = await db.company.findUniqueOrThrow({ where: { id: "bulldog" }, select: { quoteTerms: true } });
+});
 beforeEach(resetDb);
-afterAll(() => db.$disconnect());
+afterAll(async () => {
+  await db.company.update({ where: { id: "bulldog" }, data: saved });
+  await db.$disconnect();
+});
 
 const item = { name: "Vanity", description: "", qty: 1, unit: "ea", unitCents: 100_000, taxable: true, optional: false, textOnly: false, packageId: null };
 
