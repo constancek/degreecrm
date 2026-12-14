@@ -1,4 +1,5 @@
-// Copy Bulldog's records out of DripJobs: customers, their notes and texts, sales deals, jobs, proposals, invoices and payments.
+// Copy Bulldog's records out of DripJobs: customers, their notes and texts, sales deals, jobs, proposals (with their lines
+// and packages), invoices and payments.
 // The file is built from DripJobs' own exports and pages (read only). Reading is separate from saving, so the owner
 // sees what will happen first. Every record keeps its DripJobs id (importRef), so running it twice adds nothing twice.
 // Nothing is texted or emailed, and nothing is sent to QuickBooks.
@@ -15,6 +16,8 @@ import { DEAL_STAGE_LABEL, OPEN_DEAL_STAGES } from "@/lib/deal-stages";
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const money = z.number().int().min(-100_000_000).max(100_000_000);
 const text = (max: number) => z.string().trim().max(max);
+
+const QUOTE_FLAGS = ["showSchedule", "showSchedulePct", "quantityOnly", "hideTotal", "hideTopDeposit", "hideBottomDeposit", "allowReject", "allowChanges"] as const;
 
 const fileSchema = z.object({
   format: z.literal("dripjobs-export-1"),
@@ -99,6 +102,46 @@ const fileSchema = z.object({
     )
     .max(5_000)
     .default([]),
+  // DripJobs proposals with their lines and packages (optional: older files have none). Each belongs to a job in the file.
+  quotes: z
+    .array(
+      z.object({
+        ref: text(200).min(1),
+        jobRef: text(200).min(1),
+        /** A deal copied earlier that has no estimate yet: this proposal's job becomes it. */
+        dealRef: text(200).nullable(),
+        number: text(40).nullable(),
+        status: z.enum(["sent", "accepted", "rejected"]),
+        date: ymd.nullable(),
+        title: text(200).min(1),
+        taxRateBps: z.number().int().min(0).max(5_000),
+        depositBps: z.number().int().min(0).max(10_000),
+        flags: z.object(Object.fromEntries(QUOTE_FLAGS.map((k) => [k, z.boolean().optional()])) as Record<(typeof QUOTE_FLAGS)[number], z.ZodOptional<z.ZodBoolean>>),
+        terms: text(100_000),
+        packages: z.array(z.object({ key: text(200).min(1), name: text(200).min(1), description: text(5_000), priceCents: money.nullable(), taxManual: z.boolean(), hideNotIncluded: z.boolean() })).max(6),
+        items: z
+          .array(
+            z.object({
+              name: text(200).min(1),
+              description: text(20_000),
+              qty: z.number().min(0).max(1_000_000),
+              unit: text(20),
+              unitCents: money,
+              taxable: z.boolean(),
+              optional: z.boolean(),
+              textOnly: z.boolean(),
+              packageKey: text(200).nullable(),
+            }),
+          )
+          .max(300),
+        accepted: z.object({ packageKey: text(200).nullable(), totalCents: money, on: ymd.nullable() }).nullable(),
+      }),
+    )
+    .max(5_000)
+    .default([]),
+  /** The terms on DripJobs' newest proposal: they become Settings -> Proposals terms if those are empty. */
+  quoteTerms: text(100_000).optional(),
+  quoteFlags: z.array(text(500)).max(500).default([]),
 });
 type ImportFile = z.infer<typeof fileSchema>;
 
@@ -107,6 +150,7 @@ export type DripJobsSummary = {
   notes: number;
   jobs: { add: number; already: number; byStatus: Record<string, number> };
   deals: { add: number; already: number; byStage: Record<string, number>; valueCents: number };
+  quotes: { add: number; already: number; byStatus: Record<string, number>; lines: number };
   invoices: number;
   payments: { count: number; cents: number };
   owedCents: number;
@@ -127,6 +171,13 @@ function parse(raw: string): ImportFile {
   if (missing) throw new ValidationError(`Job "${missing.title}" points to a customer who isn't in the file`);
   const lost = r.data.deals.find((d) => !refs.has(d.customerRef));
   if (lost) throw new ValidationError(`Deal "${lost.title}" points to a customer who isn't in the file`);
+  for (const q of r.data.quotes) {
+    // A proposal whose job isn't in this file must have been copied before; that's checked when saving.
+    const keys = new Set(q.packages.map((p) => p.key));
+    if (q.items.some((i) => i.packageKey && !keys.has(i.packageKey)) || (q.accepted?.packageKey && !keys.has(q.accepted.packageKey)))
+      throw new ValidationError(`DripJobs proposal ${q.number ?? q.title}: a line points to a package that isn't there`);
+    if (q.status === "accepted" && !q.accepted) throw new ValidationError(`DripJobs proposal ${q.number ?? q.title} is approved but has no approval details`);
+  }
   for (const j of r.data.jobs)
     for (const i of j.invoices) {
       const sub = i.items.reduce((s, it) => s + Math.round(it.qty * it.unitCents), 0);
@@ -175,11 +226,14 @@ async function matchCustomers(tx: Tx, file: ImportFile) {
 
 async function plan(tx: Tx, file: ImportFile) {
   const customers = await matchCustomers(tx, file);
-  const [jobsOnFile, notesOnFile, dealsOnFile] = await Promise.all([
+  const [jobsOnFile, notesOnFile, dealsOnFile, quotesOnFile] = await Promise.all([
     tx.job.findMany({ where: { importRef: { in: file.jobs.map((j) => j.ref) } }, select: { importRef: true } }),
     tx.activity.findMany({ where: { importRef: { in: file.customers.flatMap((c) => c.notes.map((n) => noteRef(c.ref, n))) } }, select: { importRef: true } }),
     tx.deal.findMany({ where: { importRef: { in: file.deals.map((d) => d.ref) } }, select: { importRef: true } }),
+    tx.quote.findMany({ where: { importRef: { in: file.quotes.map((q) => q.ref) } }, select: { importRef: true } }),
   ]);
+  const quoteDone = new Set(quotesOnFile.map((q) => q.importRef));
+  const quotes = file.quotes.filter((q) => !quoteDone.has(q.ref));
   const dealDone = new Set(dealsOnFile.map((d) => d.importRef));
   const deals = file.deals.filter((d) => !dealDone.has(d.ref));
   const jobDone = new Set(jobsOnFile.map((j) => j.importRef));
@@ -197,9 +251,10 @@ async function plan(tx: Tx, file: ImportFile) {
     payments: { count: payments.length, cents: payments.reduce((s, p) => s + p.amountCents, 0) },
     owedCents: invoices.reduce((s, i) => s + i.totalCents - i.payments.reduce((t, p) => t + p.amountCents, 0), 0),
     deals: { add: deals.length, already: dealDone.size, byStage: deals.reduce<Record<string, number>>((m, d) => ({ ...m, [d.stage]: (m[d.stage] ?? 0) + 1 }), {}), valueCents: deals.reduce((s, d) => s + d.valueCents, 0) },
-    flags: [...jobs.filter((j) => j.flag).map((j) => `${j.title}: ${j.flag}`), ...deals.filter((d) => d.flag).map((d) => `Deal "${d.title}": ${d.flag}`)],
+    quotes: { add: quotes.length, already: quoteDone.size, byStatus: quotes.reduce<Record<string, number>>((m, q) => ({ ...m, [q.status]: (m[q.status] ?? 0) + 1 }), {}), lines: quotes.reduce((n, q) => n + q.items.length, 0) },
+    flags: [...(quotes.length ? file.quoteFlags : []), ...jobs.filter((j) => j.flag).map((j) => `${j.title}: ${j.flag}`), ...deals.filter((d) => d.flag).map((d) => `Deal "${d.title}": ${d.flag}`)],
   };
-  return { customers, jobs, notes, deals, summary };
+  return { customers, jobs, notes, deals, quotes, summary };
 }
 
 function ownerOnly(actor: Actor) {
@@ -364,6 +419,72 @@ export async function importDripJobs(actor: Actor, raw: string) {
           data: { type: "deal_created", dealId: deal.id, customerId, body: `Deal copied from DripJobs (${DEAL_STAGE_LABEL[d.stage]})`, userId, ...(d.createdOn ? { createdAt: day(d.createdOn) } : {}) },
         });
       }
+      // Proposals last: their jobs (and deals) exist by now. Copied as they stand in DripJobs: an approved one
+      // doesn't schedule the job, win the deal or draft a deposit invoice again (that already happened there).
+      for (const q of p.quotes) {
+        const job = await tx.job.findUnique({ where: { importRef: q.jobRef }, select: { id: true, companyId: true, customer: { select: { name: true } }, deal: { select: { id: true } } } });
+        if (!job || job.companyId !== company.id) throw new ValidationError(`DripJobs proposal ${q.number ?? q.title}: its job isn't in the CRM yet`);
+        const taken = q.number ? await tx.quote.findUnique({ where: { number: q.number }, select: { id: true } }) : null;
+        const number = q.number && !taken ? q.number : `${company.jobPrefix}-P-${await nextNumber(tx, `quote_${company.id}`)}`;
+        const when = q.date ? day(q.date) : new Date();
+        const quote = await tx.quote.create({
+          data: {
+            companyId: company.id,
+            jobId: job.id,
+            importRef: q.ref,
+            number,
+            token: randomToken(),
+            status: q.status,
+            displayName: q.title,
+            taxRateBps: q.taxRateBps,
+            depositBps: q.depositBps,
+            ...Object.fromEntries(QUOTE_FLAGS.map((k) => [k, q.flags[k] ?? (k === "allowReject" || k === "allowChanges")])),
+            terms: q.terms,
+            sentAt: when,
+            createdByName: "Copied from DripJobs",
+            createdAt: when,
+            ...(q.status === "rejected" ? { rejectedAt: when, rejectReason: "Declined in DripJobs" } : {}),
+          },
+        });
+        const keys = new Map<string, string>();
+        for (const [n, pk] of q.packages.entries()) {
+          const made = await tx.quotePackage.create({ data: { quoteId: quote.id, sortOrder: n, name: pk.name, description: pk.description, priceCents: pk.priceCents, taxManual: pk.taxManual, hideNotIncluded: pk.hideNotIncluded } });
+          keys.set(pk.key, made.id);
+        }
+        await tx.quoteItem.createMany({
+          data: q.items.map((i, sortOrder) => ({
+            quoteId: quote.id,
+            sortOrder,
+            packageId: i.packageKey ? keys.get(i.packageKey)! : null,
+            name: i.name,
+            description: i.description,
+            qty: i.qty,
+            unit: i.unit,
+            unitCents: i.unitCents,
+            taxable: i.taxable,
+            optional: i.optional,
+            textOnly: i.textOnly,
+          })),
+        });
+        if (q.accepted)
+          await tx.quote.update({
+            where: { id: quote.id },
+            data: {
+              acceptedAt: q.accepted.on ? day(q.accepted.on) : when,
+              acceptedPackageId: q.accepted.packageKey ? keys.get(q.accepted.packageKey)! : null,
+              acceptedOptionIds: [],
+              acceptedTotalCents: q.accepted.totalCents,
+              signatureMethod: "dripjobs",
+              signerName: job.customer?.name ?? "",
+            },
+          });
+        if (q.dealRef && !job.deal) {
+          const deal = await tx.deal.findUnique({ where: { importRef: q.dealRef }, select: { id: true, companyId: true, jobId: true } });
+          if (deal && deal.companyId === company.id && !deal.jobId) await tx.deal.update({ where: { id: deal.id }, data: { jobId: job.id } });
+        }
+        await tx.activity.create({ data: { type: "quote_created", jobId: job.id, quoteId: quote.id, body: `Proposal ${number} copied from DripJobs`, userId, createdAt: when } });
+      }
+      if (p.quotes.length && file.quoteTerms && !company.quoteTerms.trim()) await tx.company.update({ where: { id: company.id }, data: { quoteTerms: file.quoteTerms } });
       return p.summary;
     },
     { timeout: 120_000 },

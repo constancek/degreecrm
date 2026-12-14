@@ -288,7 +288,8 @@ const itemInput = z.object({
   description: z.string().trim().max(20_000),
   qty: z.number().min(0, "Quantity can't be negative").max(1_000_000),
   unit: z.string().trim().max(20),
-  unitCents: cents,
+  // A line can be a credit (promo, discount) with a negative price, as in DripJobs.
+  unitCents: z.number().int().min(-2_000_000_000).max(2_000_000_000, "That amount is too large"),
   taxable: z.boolean(),
   optional: z.boolean(),
   textOnly: z.boolean(),

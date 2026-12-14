@@ -66,9 +66,9 @@ export function quoteTotals(q: QuoteMathInput, choice: QuoteChoice = {}) {
     optionsCents += c;
     if (i.taxable) taxable += c;
   }
-  const discount = Math.min(Math.max(q.discountCents, 0), subtotal);
+  const discount = Math.min(Math.max(q.discountCents, 0), Math.max(subtotal, 0));
   // The discount lowers the taxed part in proportion.
-  const taxBase = subtotal > 0 ? (taxable * (subtotal - discount)) / subtotal : 0;
+  const taxBase = subtotal > 0 ? (Math.max(taxable, 0) * (subtotal - discount)) / subtotal : 0;
   const tax = Math.round((taxBase * q.taxRateBps) / 10_000);
   const total = subtotal - discount + tax;
   const deposit = Math.round((total * q.depositBps) / 10_000);

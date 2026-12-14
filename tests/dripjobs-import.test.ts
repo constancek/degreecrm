@@ -93,6 +93,67 @@ describe("copy from DripJobs", () => {
     expect(await db.activity.count({ where: { type: "note" } })).toBe(1);
   });
 
+  it("copies proposals with their packages after the rest was copied, without approving anything again", async () => {
+    const owner = await makeUser("owner", "o@x.test");
+    await db.company.update({ where: { id: "bulldog" }, data: { quoteTerms: "" } }); // company rows outlive resetDb
+    await importDripJobs(owner, raw); // the first copy had no proposals
+    const quoteFile = structuredClone(FILE) as Omit<typeof FILE, "jobs"> & { jobs: object[] } & Record<string, unknown>;
+    quoteFile.jobs.push({ ref: "dj-proposal:3", customerRef: "dj-contact:c", title: "Basement", status: "estimating", stage: "Proposal sent", contractCents: 1_860_000, startDate: null, endDate: null, signedOn: null, invoices: [] });
+    const flags = { showSchedule: true, allowReject: false };
+    const line = (name: string, unitCents: number, extra: object = {}) => ({ name, description: "- Demo\n- Haul away", qty: 1, unit: "", unitCents, taxable: false, optional: false, textOnly: false, packageKey: null, ...extra });
+    quoteFile.quotes = [
+      {
+        ref: "dj-quote:1", jobRef: "dj-job:1", dealRef: null, number: "3539380", status: "accepted", date: "2026-11-03", title: "Kitchen package", taxRateBps: 675, depositBps: 5000, flags, terms: "Old terms",
+        packages: [],
+        items: [line("Kitchen package", 1_460_000, { taxable: true }), line("Promo", -150_000)],
+        accepted: { packageKey: null, totalCents: 1_408_550, on: "2026-11-05" },
+      },
+      {
+        ref: "dj-quote:3", jobRef: "dj-proposal:3", dealRef: "dj-deal:11", number: "3568799", status: "sent", date: "2026-11-10", title: "Basement", taxRateBps: 0, depositBps: 500, flags, terms: "Newest terms",
+        packages: [
+          { key: "p1", name: "Essential", description: "The basics", priceCents: null, taxManual: false, hideNotIncluded: false },
+          { key: "p2", name: "Signature", description: "More", priceCents: 492_000, taxManual: false, hideNotIncluded: false },
+        ],
+        items: [line("Garage to bedroom", 1_860_000), line("Closet upgrade", 0, { packageKey: "p2" }), line("Extra outlet", 17_000, { optional: true })],
+        accepted: null,
+      },
+    ];
+    quoteFile.quoteTerms = "Newest terms";
+    quoteFile.quoteFlags = ["Proposal #3539380: 2 change-order line(s) not copied into the proposal"];
+    const qraw = JSON.stringify(quoteFile);
+
+    const seen = await previewDripJobsImport(owner, qraw);
+    expect(seen).toMatchObject({ jobs: { add: 1, already: 2 }, deals: { add: 0 }, quotes: { add: 2, already: 0, byStatus: { accepted: 1, sent: 1 }, lines: 5 } });
+    expect(seen.flags).toContain("Proposal #3539380: 2 change-order line(s) not copied into the proposal");
+    const invoicesBefore = await db.invoice.count();
+    await importDripJobs(owner, qraw);
+
+    const kitchen = await db.quote.findUniqueOrThrow({ where: { importRef: "dj-quote:1" }, include: { items: { orderBy: { sortOrder: "asc" } }, job: true } });
+    expect(kitchen).toMatchObject({ number: "3539380", status: "accepted", acceptedTotalCents: 1_408_550, signatureMethod: "dripjobs", signerName: "Sam Sample", showSchedule: true, allowReject: false, allowChanges: true, terms: "Old terms" });
+    expect(kitchen.acceptedAt?.toISOString().slice(0, 10)).toBe("2026-11-05");
+    expect(kitchen.items.map((i) => i.unitCents)).toEqual([1_460_000, -150_000]);
+    expect(kitchen.job).toMatchObject({ status: "scheduled", totalCents: 1_085_500 }); // the job is left as DripJobs had it
+    expect(await db.invoice.count()).toBe(invoicesBefore); // no deposit invoice drafted again
+
+    const basement = await db.quote.findUniqueOrThrow({ where: { importRef: "dj-quote:3" }, include: { items: true, packages: { orderBy: { sortOrder: "asc" } } } });
+    expect(basement).toMatchObject({ status: "sent", depositBps: 500 });
+    expect(basement.packages.map((p) => [p.name, p.priceCents])).toEqual([["Essential", null], ["Signature", 492_000]]);
+    expect(basement.items.find((i) => i.name === "Closet upgrade")?.packageId).toBe(basement.packages[1]!.id);
+    const deal = await db.deal.findUniqueOrThrow({ where: { importRef: "dj-deal:11" } });
+    expect(deal.jobId).toBe(basement.jobId); // the deal copied earlier now has its estimate
+    expect((await db.company.findUniqueOrThrow({ where: { id: "bulldog" } })).quoteTerms).toBe("Newest terms");
+    await db.company.update({ where: { id: "bulldog" }, data: { quoteTerms: "" } });
+
+    // Again: nothing twice.
+    expect(await previewDripJobsImport(owner, qraw)).toMatchObject({ quotes: { add: 0, already: 2 } });
+    await importDripJobs(owner, qraw);
+    expect(await db.quote.count()).toBe(2);
+
+    const broken = structuredClone(quoteFile) as typeof quoteFile & { quotes: { items: { packageKey: string | null }[] }[] };
+    broken.quotes[1]!.items[0]!.packageKey = "nope";
+    await expect(previewDripJobsImport(owner, JSON.stringify(broken))).rejects.toThrow(/package that isn't there/);
+  });
+
   it("refuses files that don't add up, and anyone but the owner", async () => {
     const owner = await makeUser("owner", "o@x.test");
     const office = await makeUser("office", "f@x.test", ["bulldog"]);

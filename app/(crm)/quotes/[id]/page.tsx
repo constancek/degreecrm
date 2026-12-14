@@ -138,7 +138,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
         {q.status === "accepted" && (
           <p role="status" className="mt-4 rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">
             Approved by {q.signerName} on {formatDateTime(q.acceptedAt!)} for {usd(q.acceptedTotalCents ?? q.totals.totalCents)}
-            {q.signatureMethod === "staff" ? ` (${q.typedSignature})` : " with an electronic signature"}. {q.signatureMethod !== "staff" && q.signerIp ? `IP ${q.signerIp}.` : ""}
+            {q.signatureMethod === "staff" ? ` (${q.typedSignature})` : q.signatureMethod === "dripjobs" ? " (signed in DripJobs)" : " with an electronic signature"}. {q.signatureMethod !== "staff" && q.signerIp ? `IP ${q.signerIp}.` : ""}
           </p>
         )}
         {q.status === "rejected" && (

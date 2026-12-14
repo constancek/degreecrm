@@ -69,6 +69,10 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   Scheduled at the approved total, its deal -> Won, a DRAFT deposit invoice. Nothing is charged; nothing is texted unless
   the office presses "Text link". Deal page "Create proposal"; job page Proposals tab. Built from a read-only look at
   DripJobs' builder and customer page (layout only, no DripJobs art or code).
+  Lines may have negative prices (promo/credit lines, as DripJobs uses). The DripJobs copy file now carries `quotes`
+  (15 proposals, 68 lines, 9 packages; totals match DripJobs) + `quoteTerms`: approved ones are stored approved
+  (signatureMethod "dripjobs") with NO approval effects (no invoice, job/deal untouched); terms fill Settings only if
+  empty. Change-order lines (5 on 4 proposals) are not copied yet: they wait for a Change Orders feature.
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

@@ -109,7 +109,7 @@ export function ItemDialog({ button, className = "btn-secondary", title, action,
               </label>
               <label>
                 <span className="label">Price ($)</span>
-                <input name="price" className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" />
+                <input name="price" className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" title="Put a minus in front for a credit or promo line, like -500" />
               </label>
               <label className="flex items-end gap-2 pb-2 text-sm">
                 <input type="checkbox" name="taxable" checked={v.taxable} onChange={(e) => set({ taxable: e.target.checked })} />

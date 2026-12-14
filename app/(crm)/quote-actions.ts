@@ -4,7 +4,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { dollars, message, type FormResult } from "@/lib/server/form";
+import { dollars, signedDollars, message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
 import { ValidationError } from "@/lib/services/actor";
 import * as Q from "@/lib/services/quotes";
@@ -99,7 +99,7 @@ export async function quoteItemAction(id: string, itemId: string | null, _prev: 
       description: s(fd, "description"),
       qty: qty(fd),
       unit: s(fd, "unit"),
-      unitCents: dollars(fd, "price", "Price"),
+      unitCents: signedDollars(fd, "price", "Price"),
       taxable: on(fd, "taxable"),
       optional: on(fd, "optional"),
       textOnly: on(fd, "textOnly"),

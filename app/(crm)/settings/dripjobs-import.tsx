@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { JOB_STATUS_LABEL } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
+import { QUOTE_STATUS_LABEL } from "@/lib/quote-math";
 import type { DripJobsSummary } from "@/lib/services/dripjobs-import";
 import { importDripJobsAction, previewDripJobsAction } from "./dripjobs-actions";
 
@@ -39,7 +40,7 @@ export function DripJobsImport() {
       setFound(undefined);
       setDone(r);
     });
-  const nothingNew = found && !found.customers.add && !found.notes && !found.jobs.add && !found.deals.add;
+  const nothingNew = found && !found.customers.add && !found.notes && !found.jobs.add && !found.deals.add && !found.quotes.add;
 
   return (
     <section className="card space-y-4 p-4">
@@ -60,8 +61,17 @@ export function DripJobsImport() {
         {error && <p className="text-rose-700">{error}</p>}
         {done && (
           <p>
-            Copied: {n(done.customers.add, "new customer")}, {n(done.notes, "note")}, {n(done.jobs.add, "job")}, {n(done.invoices, "invoice")}
-            {done.deals.add > 0 ? `, ${n(done.payments.count, "payment")} and ${n(done.deals.add, "sales deal")}` : ` and ${n(done.payments.count, "payment")}`}.{" "}
+            Copied: {n(done.customers.add, "new customer")}, {n(done.notes, "note")}, {n(done.jobs.add, "job")}, {n(done.invoices, "invoice")}, {n(done.payments.count, "payment")}
+            {done.deals.add > 0 && `, ${n(done.deals.add, "sales deal")}`}
+            {done.quotes.add > 0 && `, ${n(done.quotes.add, "proposal")}`}.{" "}
+            {done.quotes.add > 0 && (
+              <>
+                <Link href="/quotes" className="text-brand underline">
+                  See the proposals
+                </Link>
+                {" · "}
+              </>
+            )}
             {done.deals.add > 0 && (
               <>
                 <Link href="/sales" className="text-brand underline">
@@ -104,6 +114,16 @@ export function DripJobsImport() {
                       .join(", ")}
                   </li>
                 )}
+                {found.quotes.add > 0 && (
+                  <li>
+                    {n(found.quotes.add, "proposal")} with {n(found.quotes.lines, "line")}:{" "}
+                    {Object.entries(found.quotes.byStatus)
+                      .map(([s, c]) => `${c} ${QUOTE_STATUS_LABEL[s as keyof typeof QUOTE_STATUS_LABEL].toLowerCase()}`)
+                      .join(", ")}
+                    . Approved ones are copied as approved; nothing is scheduled, invoiced or sent again.
+                  </li>
+                )}
+                {found.quotes.already > 0 && <li>{n(found.quotes.already, "proposal")} copied before, left as they are</li>}
                 {found.jobs.already > 0 && <li>{n(found.jobs.already, "job")} copied before, left as they are</li>}
                 {found.deals.already > 0 && <li>{n(found.deals.already, "deal")} copied before, left as they are</li>}
               </ul>
