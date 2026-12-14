@@ -44,11 +44,11 @@ test("owner signs in, creates a lead, moves it through the pipeline and adds a n
   await expect(page.getByText("Reason: Went with another company")).toBeVisible();
 });
 
-test("a tech works from Today and Calendar only", async ({ page }) => {
+test("a tech works from Today, Calendar and Photos only", async ({ page }) => {
   await login(page, "tech1@example.com");
   await expect(page).toHaveURL(/\/my-day/);
   const nav = page.getByRole("navigation");
-  await expect(nav.getByRole("link")).toHaveText(["Today", "Calendar"]);
+  await expect(nav.getByRole("link")).toHaveText(["Today", "Calendar", "Photos"]);
   // Office pages send a tech back to Today. (Lead scoping itself is covered in tests/services.test.ts.)
   await page.goto("/pipeline");
   await expect(page).toHaveURL(/\/my-day/);

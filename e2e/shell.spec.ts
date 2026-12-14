@@ -88,10 +88,10 @@ test("settings has its own left menu and opens one section at a time", async ({ 
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/settings.png`, fullPage: true });
 });
 
-test("techs only see Today and Calendar, and no search or Create", async ({ page }) => {
+test("techs only see Today, Calendar and Photos, and no search or Create", async ({ page }) => {
   await login(page, "tech1@example.com");
   const menu = page.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link")).toHaveText(["Today", "Calendar"]);
+  await expect(menu.getByRole("link")).toHaveText(["Today", "Calendar", "Photos"]);
   await expect(page.getByRole("button", { name: "Create" })).toHaveCount(0);
   await expect(page.getByRole("searchbox", { name: "Search records" })).toHaveCount(0);
 });
