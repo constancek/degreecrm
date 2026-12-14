@@ -41,7 +41,7 @@ export default async function CustomerInvoicePage({ params, searchParams }: Page
           This invoice was cancelled. You don&apos;t owe anything on it.
         </p>
       )}
-      {choices && (choices.methods.length > 0 || choices.alt) && <PayBox title="Pay this invoice" choices={choices} action={payInvoiceAction.bind(null, token)} />}
+      {choices && choices.methods.length > 0 && <PayBox title="Pay this invoice" choices={choices} action={payInvoiceAction.bind(null, token)} />}
       <InvoicePaper inv={inv} />
       <a href={`/i/${token}/pdf`} className="btn-secondary inline-flex">
         Download PDF

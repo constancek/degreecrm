@@ -44,7 +44,7 @@ export default async function CustomerQuotePage({ params, searchParams }: PagePr
     <div className="min-h-screen bg-gray-100">
       <main className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:py-8">
         {outcome && <CheckoutNote outcome={outcome} />}
-        {deposit?.choices && (deposit.choices.methods.length > 0 || deposit.choices.alt) && <PayBox title="Pay your deposit" choices={deposit.choices} action={payDepositAction.bind(null, token)} fixedAmount />}
+        {deposit?.choices && deposit.choices.methods.length > 0 && <PayBox title="Pay your deposit" choices={deposit.choices} action={payDepositAction.bind(null, token)} fixedAmount />}
         <CustomerQuote q={clientQuote(q)} token={token} brand={brand} />
         {changes.length > 0 && (
           <section aria-labelledby="co-heading" className="rounded-xl bg-white p-5 shadow-sm">
