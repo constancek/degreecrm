@@ -40,6 +40,7 @@ export function DripJobsImport() {
       setFound(undefined);
       setDone(r);
     });
+  const and = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? ""));
   const nothingNew = found && !found.customers.add && !found.notes && !found.jobs.add && !found.deals.add && !found.quotes.add;
 
   return (
@@ -61,9 +62,17 @@ export function DripJobsImport() {
         {error && <p className="text-rose-700">{error}</p>}
         {done && (
           <p>
-            Copied: {n(done.customers.add, "new customer")}, {n(done.notes, "note")}, {n(done.jobs.add, "job")}, {n(done.invoices, "invoice")}, {n(done.payments.count, "payment")}
-            {done.deals.add > 0 && `, ${n(done.deals.add, "sales deal")}`}
-            {done.quotes.add > 0 && `, ${n(done.quotes.add, "proposal")}`}.{" "}
+            Copied:{" "}
+            {and([
+              n(done.customers.add, "new customer"),
+              n(done.notes, "note"),
+              n(done.jobs.add, "job"),
+              n(done.invoices, "invoice"),
+              n(done.payments.count, "payment"),
+              ...(done.deals.add > 0 ? [n(done.deals.add, "sales deal")] : []),
+              ...(done.quotes.add > 0 ? [n(done.quotes.add, "proposal")] : []),
+            ])}
+            .{" "}
             {done.quotes.add > 0 && (
               <>
                 <Link href="/quotes" className="text-brand underline">
