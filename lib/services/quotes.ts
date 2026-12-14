@@ -887,3 +887,9 @@ export async function saveProposalSettings(actor: Actor, companyId: string, raw:
     .parse(raw);
   await db.company.update({ where: { id: companyId }, data: input });
 }
+
+/** For the customer portal (reached by its private link): proposals this company sent the customer, newest first. */
+export async function portalQuotes(companyId: string, customerId: string) {
+  const rows = await db.quote.findMany({ where: { companyId, job: { customerId }, status: { in: ["sent", "accepted", "rejected"] } }, include, orderBy: { createdAt: "desc" } });
+  return rows.map(view).map((q) => ({ number: q.number, title: q.displayName || q.job.title, status: q.status, expired: q.expired, totalCents: q.acceptedTotalCents ?? q.totals.totalCents, token: q.token, date: q.sentAt ?? q.createdAt }));
+}

@@ -71,6 +71,7 @@ model Company {
   jobExpenses      JobExpense[]
   checklists       ChecklistTemplate[]
   invoices         Invoice[]
+  portals          CustomerPortal[]
 }
 
 /// Last number handed out per sequence ("job_bulldog", "po").
@@ -190,6 +191,8 @@ model Customer {
   importRef String? @unique
 
   tasks Task[]
+
+  portals CustomerPortal[]
 
   @@index([phone])
   @@index([email])
@@ -1986,4 +1989,21 @@ model Task {
   @@index([assignedToId])
   @@index([dealId])
   @@index([jobId])
+}
+
+/// Bulldog customer portal (DripJobs-style): one private link per customer and company listing what was sent to them
+/// (proposals, change orders, invoices). Turning it off sets revokedAt; a new link gets a new token.
+model CustomerPortal {
+  id           String    @id @default(cuid())
+  companyId    String
+  customerId   String
+  token        String    @unique
+  revokedAt    DateTime?
+  lastViewedAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, companyId])
 }

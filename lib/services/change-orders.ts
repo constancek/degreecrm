@@ -428,3 +428,9 @@ export async function changeOrderActivity(actor: Actor, id: string) {
   return db.activity.findMany({ where: { changeOrderId: id }, orderBy: { createdAt: "desc" }, take: 100 });
 }
 
+
+/** For the customer portal: change orders this company sent the customer (never drafts or cancelled ones). */
+export async function portalChangeOrders(companyId: string, customerId: string) {
+  const rows = await db.changeOrder.findMany({ where: { companyId, job: { customerId }, status: { in: ["sent", "accepted"] } }, include, orderBy: { createdAt: "desc" } });
+  return rows.map((c) => ({ number: c.number, title: c.title, status: c.status, totalCents: c.acceptedTotalCents ?? view(c).totals.totalCents, token: c.token, date: c.sentAt ?? c.createdAt }));
+}

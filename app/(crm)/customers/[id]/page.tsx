@@ -30,6 +30,9 @@ import {
 import { easternYmd } from "@/lib/services/dispatch";
 import { customerPlans, listPlanTemplates } from "@/lib/services/plans";
 import { companyScope } from "@/lib/company-scope";
+import { CopyLink } from "@/components/ui/copy-link";
+import { currentPortal } from "@/lib/services/portal";
+import { openPortalAction, revokePortalAction } from "../../portal-actions";
 import { requireOffice } from "@/lib/session";
 import { TRADES, stageInfo } from "@/lib/stages";
 import { addMonths } from "@/lib/ymd";
@@ -76,6 +79,7 @@ export default async function CustomerPage({
   const sellable = templates.filter((t) => t.active);
   // Bulldog's look: money cards across the top and pill tabs, like the remodeling CRM the office used before.
   const bulldogLook = (await companyScope()).current.kind === "remodel";
+  const portal = bulldogLook && remodel ? await currentPortal(user, id, remodel.id) : null;
   const PILL: Record<Tab, string> = {
     profile: "bg-violet-50",
     work: "bg-emerald-50",
@@ -166,6 +170,31 @@ export default async function CustomerPage({
             ))}
           </div>
         </div>
+        {bulldogLook && remodel && (
+          <section aria-label="Customer portal" className="card space-y-2 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-semibold">Customer portal</h2>
+                <p className="text-xs text-gray-500">One private link where {c.name} sees every proposal, change order and invoice {remodel.name} sent them. Nothing is sent from here; copy the link and share it.</p>
+              </div>
+              {portal ? (
+                <ActionButton className="btn-secondary text-red-700" ask="Turn off this link? It stops working; you can make a new one later." action={revokePortalAction.bind(null, id, remodel.id)}>
+                  Turn off link
+                </ActionButton>
+              ) : (
+                <ActionButton className="btn-secondary" action={openPortalAction.bind(null, id, remodel.id)}>
+                  Make portal link
+                </ActionButton>
+              )}
+            </div>
+            {portal && (
+              <>
+                <CopyLink link={portal.link} label="Customer portal link" />
+                <p className="text-xs text-gray-500">{portal.lastViewedAt ? `Last opened ${formatDateTime(portal.lastViewedAt)}` : "Not opened yet"}</p>
+              </>
+            )}
+          </section>
+        )}
         {c.doNotService && (
           <p
             role="status"

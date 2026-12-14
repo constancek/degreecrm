@@ -27,7 +27,7 @@ the user says so. Before each phase: post a short plan (files, models, routes, e
 ## Layout
 
 ```
-proxy.ts                  host routing: APP_HOST → CRM, CLIENT_HOST (go.) → /p/*, /terms/* only, else 404; noindex everywhere
+proxy.ts                  host routing: APP_HOST → CRM, CLIENT_HOST (go.) → client paths only (lib/hosts.ts isClientPath), else 404; noindex everywhere
 app/(crm)/                signed-in staff pages (pipeline, leads, settings) + actions.ts (server actions)
 app/login                 Google sign-in (+ test login when E2E_AUTH=1)
 app/oauth/*, app/.well-known/*   OAuth 2.1 for the Claude connector (DCR, PKCE S256, rotating refresh tokens)
@@ -169,6 +169,8 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - services/tasks.ts (Bulldog menu; works per company): office to-dos (`Task`) with optional due day and person (nobody = anyone),
   optionally about a deal or job. /tasks (My tasks / Everyone's, To do / Done), Tasks tabs on deals and jobs. A job's Checklist
   (`JobTask`, services/work.ts) is the crew's site list and is separate. Reminder only; nothing is sent.
+- services/portal.ts (Bulldog only): customer portal link go.<host>/portal/<token> (`CustomerPortal`, one live per customer +
+  company, revocable). Lists only sent/accepted/rejected proposals, sent/accepted change orders and sent invoices of that company.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

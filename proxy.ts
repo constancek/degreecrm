@@ -35,7 +35,7 @@ export function proxy(request: NextRequest) {
     if (!isClientPath(pathname)) return new NextResponse("Not found", { status: 404, headers: NOINDEX });
   } else if (site === "app") {
     // Client pages live on go. only.
-    if (/^\/(p|i|q|co|onboard|api\/onboard)\//.test(pathname)) return new NextResponse("Not found", { status: 404, headers: NOINDEX });
+    if (/^\/(p|i|q|co|portal|onboard|api\/onboard)\//.test(pathname)) return new NextResponse("Not found", { status: 404, headers: NOINDEX });
   } else {
     return new NextResponse("Not found", { status: 404, headers: NOINDEX });
   }
