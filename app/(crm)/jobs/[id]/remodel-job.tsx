@@ -19,6 +19,9 @@ import { JOB_EVENT_LABEL, jobEvents, scheduleCrew, scheduleUsers } from "@/lib/s
 import { FormDialog } from "@/components/ui/form-dialog";
 import { labelClass } from "@/lib/job-label-colors";
 import { jobFiles, listJobLabels } from "@/lib/services/job-extras";
+import { tasksFor } from "@/lib/services/tasks";
+import { saveTaskAction } from "../../task-actions";
+import { TaskFields, TaskList } from "../../tasks/task-list";
 import { deleteJobFileAction, jobFileAction, jobFileWorkOrderAction, setJobLabelAction } from "../../job-extras-actions";
 import { EventFields } from "../../schedule/event-fields";
 import { deleteJobEventAction, saveJobEventAction } from "../../schedule-actions";
@@ -68,8 +71,8 @@ function remodelSteps(job: { id: string; status: string; totalCents: number }, l
 }
 
 /** Bulldog: a remodel job with its materials and money. */
-export type JobTab = "proposals" | "schedule" | "files" | "invoices" | "pos" | "checklist" | "crew" | "costs" | "notes";
-const JOB_TABS: JobTab[] = ["proposals", "schedule", "files", "invoices", "pos", "checklist", "crew", "costs", "notes"];
+export type JobTab = "proposals" | "schedule" | "tasks" | "files" | "invoices" | "pos" | "checklist" | "crew" | "costs" | "notes";
+const JOB_TABS: JobTab[] = ["proposals", "schedule", "tasks", "files", "invoices", "pos", "checklist", "crew", "costs", "notes"];
 export const jobTab = (v: unknown): JobTab => (JOB_TABS.includes(v as JobTab) ? (v as JobTab) : "invoices");
 
 export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: string; tab: JobTab }) {
@@ -94,7 +97,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
     scheduleCrew(user, job.companyId),
     scheduleUsers(user, job.companyId),
   ]);
-  const [allLabels, onJob, files] = await Promise.all([listJobLabels(user, job.companyId), db.jobLabel.findMany({ where: { jobs: { some: { id } } }, select: { id: true } }), jobFiles(user, id)]);
+  const [allLabels, onJob, files, todos] = await Promise.all([listJobLabels(user, job.companyId), db.jobLabel.findMany({ where: { jobs: { some: { id } } }, select: { id: true } }), jobFiles(user, id), tasksFor(user, { jobId: id })]);
   const hasLabel = new Set(onJob.map((l) => l.id));
   const labels = allLabels.filter((l) => hasLabel.has(l.id));
   const today = easternYmd(new Date());
@@ -110,6 +113,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
   const TABS: [JobTab, string, string][] = [
     ["proposals", `Proposals (${quotes.length + changeOrders.length})`, "bg-amber-50"],
     ["schedule", `Schedule (${events.length})`, "bg-indigo-50"],
+    ["tasks", `Tasks (${todos.filter((t) => !t.doneAt).length})`, "bg-cyan-50"],
     ["files", `Attachments (${files.length})`, "bg-stone-100"],
     ["invoices", `Invoices / Payments (${invoices.length})`, "bg-orange-50"],
     ["pos", `Purchase orders (${pos.length})`, "bg-emerald-50"],
@@ -381,6 +385,18 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                 ))}
               </ul>
             )}
+          </section>
+        )}
+        {tab === "tasks" && (
+          <section aria-label="Tasks" className="card space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold">Tasks</h2>
+              <FormDialog button="+ Add task" className="btn-primary" title="New task" action={saveTaskAction.bind(null, job.companyId, null, { jobId: job.id })}>
+                <TaskFields users={schedUsers} />
+              </FormDialog>
+            </div>
+            <p className="text-xs text-gray-500">Office to-dos. The crew&apos;s site list is the Checklist.</p>
+            <TaskList tasks={todos} users={schedUsers} today={today} about={false} empty="No tasks on this job." />
           </section>
         )}
         {tab === "files" && (

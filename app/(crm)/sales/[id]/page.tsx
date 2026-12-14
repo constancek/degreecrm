@@ -21,6 +21,10 @@ import { MoveDeal } from "../deal-parts";
 import { dealQuoteAction } from "../../quote-actions";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
 import { quotesForJob } from "@/lib/services/quotes";
+import { scheduleUsers } from "@/lib/services/job-schedule";
+import { tasksFor } from "@/lib/services/tasks";
+import { saveTaskAction } from "../../task-actions";
+import { TaskFields, TaskList } from "../../tasks/task-list";
 
 export const metadata: Metadata = { title: "Deal" };
 
@@ -32,7 +36,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
   const user = await requireOffice();
   const { id } = await params;
   const sp = await searchParams;
-  const tab = sp.tab === "estimate" ? "estimate" : "notes";
+  const tab = sp.tab === "estimate" ? "estimate" : sp.tab === "tasks" ? "tasks" : "notes";
   const d = await getDeal(user, id).catch((e) => {
     if (e instanceof NotFoundError) notFound();
     throw e;
@@ -42,6 +46,8 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
   const address = p ? formatAddress(p) : "";
   const won = d.stage === "won";
   const quotes = d.job ? await quotesForJob(user, d.companyId, d.job.id) : [];
+  const [tasks, taskUsers] = await Promise.all([tasksFor(user, { dealId: d.id }), scheduleUsers(user, d.companyId)]);
+  const openTasks = tasks.filter((t) => !t.doneAt).length;
 
   return (
     <div className="grid w-full flex-1 lg:grid-cols-[340px_1fr]">
@@ -210,6 +216,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
             [
               ["notes", `Notes (${d.activity.length})`, "bg-rose-50"],
               ["estimate", `Proposals / Jobs (${quotes.length + (d.job ? 1 : 0)})`, "bg-emerald-50"],
+              ["tasks", `Tasks (${openTasks})`, "bg-sky-50"],
             ] as const
           ).map(([key, label, tone]) => (
             <Link
@@ -254,6 +261,17 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
             <p className="card p-4 text-sm text-gray-600">No proposal yet. “Create proposal” starts one, with an Estimating job for it.</p>
           ))}
 
+        {tab === "tasks" && (
+          <section aria-label="Tasks" className="card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold">Tasks</h2>
+              <FormDialog button="+ Add task" className="btn-primary" title="New task" action={saveTaskAction.bind(null, d.companyId, null, { dealId: d.id })}>
+                <TaskFields users={taskUsers} />
+              </FormDialog>
+            </div>
+            <TaskList tasks={tasks} users={taskUsers} today={easternYmd(new Date())} about={false} empty="No tasks on this deal." />
+          </section>
+        )}
         {tab === "notes" && (
           <section className="card p-4">
             <div className="flex items-center justify-between gap-2">

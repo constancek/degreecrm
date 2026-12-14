@@ -108,6 +108,12 @@ export const ShieldIcon = (p: P) => (
     <path d="m9 12 2 2 4-4" />
   </Svg>
 );
+export const TaskIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="m8 12 3 3 5-6" />
+  </Svg>
+);
 export const CartIcon = (p: P) => (
   <Svg {...p}>
     <path d="M3 3h2l2.4 12h11l2-8H6" />

@@ -60,6 +60,7 @@ model Company {
   changeOrders     ChangeOrder[]
   jobEvents        JobEvent[]
   jobLabels        JobLabel[]
+  tasks            Task[]
   quoteTemplates   QuoteTemplate[]
   catalogItems     CatalogItem[]
   sectionTemplates QuoteSectionTemplate[]
@@ -151,6 +152,7 @@ model User {
   visits        Visit[]        @relation("VisitTech")
   messagesSent  Message[]
   jobEvents     JobEvent[]     @relation("JobEventUser")
+  tasks         Task[]         @relation("TaskAssignee")
 }
 
 model Customer {
@@ -186,6 +188,8 @@ model Customer {
 
   /// Where this record came from when copied in from another system, e.g. dj-contact:<id>. Stops double imports.
   importRef String? @unique
+
+  tasks Task[]
 
   @@index([phone])
   @@index([email])
@@ -720,6 +724,7 @@ model Job {
   changeOrders   ChangeOrder[]
   events         JobEvent[]
   labels         JobLabel[]
+  todos          Task[]
   files          JobFile[]
 
   /// e.g. dj-job:<id> when copied in from DripJobs. Stops double imports.
@@ -1584,6 +1589,8 @@ model Deal {
   /// e.g. dj-deal:<id> when copied in from DripJobs.
   importRef String? @unique
 
+  tasks Task[]
+
   @@index([companyId, stage])
   @@index([customerId])
 }
@@ -1945,5 +1952,36 @@ model JobFile {
 
   job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
+  @@index([jobId])
+}
+
+/// An office to-do (DripJobs "Tasks"): optional due day and person, optionally about a deal or a job. Reminder only.
+model Task {
+  id            String    @id @default(cuid())
+  companyId     String
+  title         String
+  notes         String    @default("")
+  /// YYYY-MM-DD
+  dueOn         String?
+  /// Nobody = anyone in the office.
+  assignedToId  String?
+  dealId        String?
+  jobId         String?
+  customerId    String?
+  doneAt        DateTime?
+  doneByName    String    @default("")
+  createdByName String    @default("")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  company    Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  assignedTo User?     @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  deal       Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  job        Job?      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, doneAt, dueOn])
+  @@index([assignedToId])
+  @@index([dealId])
   @@index([jobId])
 }

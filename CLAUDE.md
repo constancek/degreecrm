@@ -166,6 +166,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   shown on the job, pipeline cards and list), job attachments (photos/PDFs up to 4 MB, private, office only), and the crew work
   order (/jobs/[id]/work-order, printable): days, approved scope (chosen package + taken options + accepted change orders), crew
   note, checklist, photos marked for it. Never shows prices. Nothing is sent.
+- services/tasks.ts (Bulldog menu; works per company): office to-dos (`Task`) with optional due day and person (nobody = anyone),
+  optionally about a deal or job. /tasks (My tasks / Everyone's, To do / Done), Tasks tabs on deals and jobs. A job's Checklist
+  (`JobTask`, services/work.ts) is the crew's site list and is separate. Reminder only; nothing is sent.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

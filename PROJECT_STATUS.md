@@ -90,6 +90,8 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Customer proposal page (go./q/<token>) lists the proposal's sent and accepted change orders with links, and the project
   total (approved proposal + approved changes). Each change-order page links back to its proposal. Signing windows now close
   after a successful signature (before, the "Approved" message sat behind the open window).
+- Bulldog Tasks (/tasks, menu Sales -> Tasks): to-dos grouped Overdue / Today / Coming up / No due date, My tasks (mine +
+  anyone's) or Everyone's, Done list; Tasks tabs on deals and jobs; adding/finishing one notes it in the deal's/job's history.
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

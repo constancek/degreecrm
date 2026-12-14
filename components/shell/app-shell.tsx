@@ -16,6 +16,7 @@ export type IconName =
   | "user"
   | "users"
   | "shield"
+  | "task"
   | "cart"
   | "invoice"
   | "dollar"
@@ -47,6 +48,7 @@ const ICONS: Record<
   user: I.UserIcon,
   users: I.UsersIcon,
   shield: I.ShieldIcon,
+  task: I.TaskIcon,
   cart: I.CartIcon,
   invoice: I.InvoiceIcon,
   dollar: I.DollarIcon,
