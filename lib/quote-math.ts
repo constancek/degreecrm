@@ -112,3 +112,47 @@ export type ClientQuote = {
   accepted: { packageId: string | null; optionIds: string[]; signerName: string; method: string; at: string; hasImage: boolean } | null;
   rejected: { at: string; reason: string } | null;
 };
+
+// ---------- change orders ----------
+
+export const CHANGE_ORDER_STATUS_LABEL = { draft: "Pending", sent: "Sent", accepted: "Accepted", cancelled: "Cancelled" } as const;
+export const CHANGE_ORDER_STATUS_TONE = {
+  draft: "bg-gray-100 text-gray-700",
+  sent: "bg-amber-100 text-amber-800",
+  accepted: "bg-emerald-100 text-emerald-800",
+  cancelled: "bg-gray-200 text-gray-600",
+} as const;
+
+export type ChangeOrderMathItem = { qty: number; unitCents: number; taxable: boolean };
+
+/** A change order's money: its lines (credits are negative) plus tax on the taxable part. */
+export function changeOrderTotals(items: ChangeOrderMathItem[], taxRateBps: number) {
+  let subtotal = 0;
+  let taxable = 0;
+  for (const i of items) {
+    const c = lineTotalCents(i);
+    subtotal += c;
+    if (i.taxable) taxable += c;
+  }
+  const tax = Math.round((taxable * taxRateBps) / 10_000);
+  return { subtotalCents: subtotal, taxCents: tax, totalCents: subtotal + tax };
+}
+
+/** What the customer's change-order page is drawn from. */
+export type ClientChangeOrder = {
+  number: string;
+  title: string;
+  status: "draft" | "sent" | "accepted" | "cancelled";
+  date: string;
+  note: string;
+  company: { name: string; phone: string; color: string };
+  customer: { name: string; email: string };
+  address: string;
+  proposal: { number: string; title: string };
+  taxRateBps: number;
+  items: { id: string; name: string; description: string; qty: number; unit: string; unitCents: number; taxable: boolean }[];
+  totals: ReturnType<typeof changeOrderTotals>;
+  /** The approved proposal plus change orders approved before this one. */
+  contractBeforeCents: number;
+  accepted: { signerName: string; method: string; at: string; hasImage: boolean } | null;
+};

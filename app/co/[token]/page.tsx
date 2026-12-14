@@ -1,0 +1,27 @@
+import type { Metadata } from "next";
+import { changeOrderByToken, clientChangeOrder, markChangeOrderViewed } from "@/lib/services/change-orders";
+import { CustomerChangeOrder } from "./co-client";
+
+export const metadata: Metadata = { title: "Change order", referrer: "no-referrer" };
+
+/** A customer's change order, by private link. Shows nothing for pending (unsent) ones or unknown links. */
+export default async function CustomerChangeOrderPage({ params }: PageProps<"/co/[token]">) {
+  const { token } = await params;
+  const c = await changeOrderByToken(token);
+  if (!c) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5">
+        <h1 className="text-xl font-semibold">We can&apos;t find that change order</h1>
+        <p className="mt-2 text-gray-600">Check that you opened the whole link, or ask the office to send it again.</p>
+      </main>
+    );
+  }
+  await markChangeOrderViewed(c.id);
+  return (
+    <div className="min-h-screen bg-gray-100">
+      <main className="mx-auto w-full max-w-3xl p-4 sm:py-8">
+        <CustomerChangeOrder c={await clientChangeOrder(c)} token={token} />
+      </main>
+    </div>
+  );
+}

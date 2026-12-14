@@ -14,7 +14,10 @@ import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, formatPct, itemCents, optionalIt
 import { getQuoClientFrom } from "@/lib/integrations/quo";
 import { NotFoundError } from "@/lib/services/actor";
 import { getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
+import { changeOrdersForQuote } from "@/lib/services/change-orders";
+import { CHANGE_ORDER_STATUS_LABEL, CHANGE_ORDER_STATUS_TONE } from "@/lib/quote-math";
 import * as A from "../../quote-actions";
+import * as CO from "../../change-order-actions";
 import { ItemDialog, SendButtons, SettingsForm, StaffApprove, type ItemValue } from "./builder-parts";
 
 export const metadata: Metadata = { title: "Proposal" };
@@ -40,7 +43,14 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const [catalog, sectionTemplates, log] = await Promise.all([listCatalog(user, q.companyId), tab === "sections" ? listSectionTemplates(user, q.companyId) : [], tab === "activity" ? quoteActivity(user, id) : []]);
+  const [catalog, sectionTemplates, log, changeOrders] = await Promise.all([
+    listCatalog(user, q.companyId),
+    tab === "sections" ? listSectionTemplates(user, q.companyId) : [],
+    tab === "activity" ? quoteActivity(user, id) : [],
+    q.status === "accepted" ? changeOrdersForQuote(user, id) : [],
+  ]);
+  const declined = q.status === "accepted" ? q.items.filter((i) => i.optional && !i.textOnly && !q.acceptedOptionIds.includes(i.id) && (i.packageId === null || i.packageId === q.acceptedPackageId)) : [];
+  const acceptedCos = changeOrders.filter((x) => x.status === "accepted").reduce((sum, x) => sum + (x.acceptedTotalCents ?? 0), 0);
   const c = q.job.customer;
   const p = q.job.property;
   const address = p ? [p.street, p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
@@ -310,6 +320,57 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
           </div>
         )}
       </section>
+
+      {q.status === "accepted" && (
+        <section aria-labelledby="cos" className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="cos" className="text-xl font-semibold">
+              Change Orders
+            </h2>
+            <ActionButton className="btn-primary" action={CO.newChangeOrderAction.bind(null, id)}>
+              New Change Order
+            </ActionButton>
+          </div>
+          <p className="mt-1 text-sm text-gray-600">
+            This proposal is approved, so it can&apos;t change. To add or take off work, start a change order. Contract: {usd(q.acceptedTotalCents ?? q.totals.totalCents)} proposal
+            {acceptedCos ? ` + ${usd(acceptedCos)} in accepted change orders = ${usd((q.acceptedTotalCents ?? q.totals.totalCents) + acceptedCos)}` : ""}.
+          </p>
+          {changeOrders.length > 0 && (
+            <ul className="mt-3 divide-y divide-gray-100 rounded-lg border border-gray-200">
+              {changeOrders.map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                  <span className="flex items-center gap-3">
+                    <Badge label={CHANGE_ORDER_STATUS_LABEL[x.status]} tone={CHANGE_ORDER_STATUS_TONE[x.status]} />
+                    <Link href={`/change-orders/${x.id}`} className="font-semibold text-gray-900 hover:underline" aria-label={`Change order ${x.number}`}>
+                      Change Order {x.number}
+                    </Link>
+                    <span className="text-gray-600">{x.title || x.items.map((i) => i.name).join(", ")}</span>
+                  </span>
+                  <span className="font-mono">{usd(x.status === "accepted" ? (x.acceptedTotalCents ?? x.totals.totalCents) : x.totals.totalCents)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {declined.length > 0 && (
+            <div className="mt-4">
+              <h3 className="text-sm font-semibold tracking-wide text-gray-500 uppercase">Declined options</h3>
+              <ul className="mt-2 divide-y divide-gray-100 rounded-lg border border-gray-200">
+                {declined.map((i) => (
+                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+                    <span>{i.name}</span>
+                    <span className="flex items-center gap-3">
+                      <span className="font-mono">{usd(itemCents(i))}</span>
+                      <ActionButton className="btn-secondary px-2 py-1 text-xs" label={`Add ${i.name} to a change order`} action={CO.addDeclinedOptionAction.bind(null, id, i.id)}>
+                        Add To Change Order
+                      </ActionButton>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       <nav aria-label="Proposal sections" className="flex flex-wrap gap-2">
         {TABS.map((t) => (

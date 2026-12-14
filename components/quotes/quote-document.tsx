@@ -21,7 +21,7 @@ export type QuoteHandlers = {
 };
 
 /** Plain text keeps its line breaks; markdown lists and bold still work. */
-function Text({ children }: { children: string }) {
+export function Text({ children }: { children: string }) {
   return (
     <div className="space-y-2 text-sm leading-relaxed text-gray-700 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-semibold [&_strong]:text-gray-900 [&_ul]:list-disc [&_ul]:pl-5">
       <ReactMarkdown>{children.replace(/\r/g, "").replace(/([^\n])\n(?!\n)/g, "$1  \n")}</ReactMarkdown>

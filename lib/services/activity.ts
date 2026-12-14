@@ -11,6 +11,7 @@ export type ActivityInput = {
   jobId?: string | null;
   dealId?: string | null;
   quoteId?: string | null;
+  changeOrderId?: string | null;
 };
 
 /** Writes a timeline/audit row and bumps the lead's lastActivityAt. */
@@ -29,6 +30,7 @@ export async function recordActivity(tx: Tx, actor: Actor, input: ActivityInput)
       jobId: input.jobId ?? null,
       dealId: input.dealId ?? null,
       quoteId: input.quoteId ?? null,
+      changeOrderId: input.changeOrderId ?? null,
       userId: actorUserId(actor),
     },
   });

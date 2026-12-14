@@ -37,7 +37,7 @@ function DialogShell({ title, onClose, action, submit = "Save", wide, children }
 }
 
 /** Add Item / Add Optional / edit a line. Picking a product fills the fields; everything can still be changed. */
-export function ItemDialog({ button, className = "btn-secondary", title, action, catalog, packages, initial, label }: { button: React.ReactNode; className?: string; title: string; action: FormAction; catalog: CatalogOption[]; packages: { id: string; name: string }[]; initial: ItemValue; label?: string }) {
+export function ItemDialog({ button, className = "btn-secondary", title, action, catalog, packages, initial, label, simple }: { button: React.ReactNode; className?: string; title: string; action: FormAction; catalog: CatalogOption[]; packages: { id: string; name: string }[]; initial: ItemValue; label?: string; /** Change-order lines: no optional/text/save-to-catalog choices. */ simple?: boolean }) {
   const [open, setOpen] = useState(false);
   const [v, setV] = useState(initial);
   const set = (patch: Partial<ItemValue>) => setV((x) => ({ ...x, ...patch }));
@@ -58,7 +58,7 @@ export function ItemDialog({ button, className = "btn-secondary", title, action,
       </button>
       {open && (
         <DialogShell title={title} onClose={() => setOpen(false)} action={action} wide>
-          <div className="flex flex-wrap gap-4 text-sm">
+          <div className={simple ? "hidden" : "flex flex-wrap gap-4 text-sm"}>
             <label className="flex items-center gap-2">
               <input type="checkbox" name="textOnly" checked={v.textOnly} onChange={(e) => set({ textOnly: e.target.checked, optional: false })} />
               Description only (no price)
@@ -135,7 +135,7 @@ export function ItemDialog({ button, className = "btn-secondary", title, action,
             <textarea name="description" className="input" rows={8} value={v.description} onChange={(e) => set({ description: e.target.value })} maxLength={20_000} placeholder="Scope of work, what's included, warranty…" />
             <span className="mt-1 block text-xs text-gray-500">Line breaks show as typed. **Bold** and numbered lists (1. 2. 3.) work too.</span>
           </label>
-          {!v.textOnly && (
+          {!v.textOnly && !simple && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="saveToCatalog" />
               Save as a new product / service (to reuse it)
@@ -234,7 +234,7 @@ export function SettingsForm({ action, initial, disabled }: { action: FormAction
 }
 
 /** Opens the link to the customer and copies it. Sends nothing. */
-export function SendButtons({ send, text, status, canText }: { send: () => Promise<{ error?: string; link?: string }>; text: () => Promise<Result>; status: string; canText: boolean }) {
+export function SendButtons({ send, text, status, canText, noun = "proposal" }: { send: () => Promise<{ error?: string; link?: string }>; text: () => Promise<Result>; status: string; canText: boolean; noun?: string }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -267,7 +267,7 @@ export function SendButtons({ send, text, status, canText }: { send: () => Promi
             className="btn-secondary"
             disabled={pending}
             onClick={() =>
-              confirm("Text the proposal link to the customer now?") &&
+              confirm(`Text the ${noun} link to the customer now?`) &&
               start(async () => {
                 setErr("");
                 const r = await text();

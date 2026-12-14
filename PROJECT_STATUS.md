@@ -72,7 +72,14 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   Lines may have negative prices (promo/credit lines, as DripJobs uses). The DripJobs copy file now carries `quotes`
   (15 proposals, 68 lines, 9 packages; totals match DripJobs) + `quoteTerms`: approved ones are stored approved
   (signatureMethod "dripjobs") with NO approval effects (no invoice, job/deal untouched); terms fill Settings only if
-  empty. Change-order lines (5 on 4 proposals) are not copied yet: they wait for a Change Orders feature.
+  empty.
+- Bulldog change orders (DripJobs-style, 2026-12-13): `ChangeOrder` + ChangeOrderItem (services/change-orders.ts,
+  totals = `changeOrderTotals` in lib/quote-math.ts). Only on an ACCEPTED proposal (approved proposals never change).
+  Statuses Pending(draft)/Sent/Accepted/Cancelled. /change-orders list (Jobs menu), /change-orders/[id] builder, customer
+  link go.<host>/co/<token> (sign to approve), "Mark as accepted" (staff), "Declined options -> Add To Change Order" on
+  the proposal, "Draft an invoice for it" (once). Accepting raises job.totalCents by its total; nothing else moves.
+  Lines may be credits. DripJobs copy file carries each proposal's `changeOrders` (5; accepted ones don't raise the
+  job total again: DripJobs' total already has them).
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

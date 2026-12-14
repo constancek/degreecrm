@@ -41,7 +41,7 @@ export function DripJobsImport() {
       setDone(r);
     });
   const and = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? ""));
-  const nothingNew = found && !found.customers.add && !found.notes && !found.jobs.add && !found.deals.add && !found.quotes.add;
+  const nothingNew = found && !found.customers.add && !found.notes && !found.jobs.add && !found.deals.add && !found.quotes.add && !found.changeOrders.add;
 
   return (
     <section className="card space-y-4 p-4">
@@ -71,6 +71,7 @@ export function DripJobsImport() {
               n(done.payments.count, "payment"),
               ...(done.deals.add > 0 ? [n(done.deals.add, "sales deal")] : []),
               ...(done.quotes.add > 0 ? [n(done.quotes.add, "proposal")] : []),
+              ...(done.changeOrders.add > 0 ? [n(done.changeOrders.add, "change order")] : []),
             ])}
             .{" "}
             {done.quotes.add > 0 && (
@@ -132,6 +133,7 @@ export function DripJobsImport() {
                     . Approved ones are copied as approved; nothing is scheduled, invoiced or sent again.
                   </li>
                 )}
+                {found.changeOrders.add > 0 && <li>{n(found.changeOrders.add, "change order")} on those proposals (job totals aren&apos;t raised again)</li>}
                 {found.quotes.already > 0 && <li>{n(found.quotes.already, "proposal")} copied before, left as they are</li>}
                 {found.jobs.already > 0 && <li>{n(found.jobs.already, "job")} copied before, left as they are</li>}
                 {found.deals.already > 0 && <li>{n(found.deals.already, "deal")} copied before, left as they are</li>}

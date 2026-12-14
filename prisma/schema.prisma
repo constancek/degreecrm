@@ -57,6 +57,7 @@ model Company {
   jobs             Job[]
   deals            Deal[]
   quotes           Quote[]
+  changeOrders     ChangeOrder[]
   quoteTemplates   QuoteTemplate[]
   catalogItems     CatalogItem[]
   sectionTemplates QuoteSectionTemplate[]
@@ -255,22 +256,23 @@ model Lead {
 
 /// Timeline + audit log. Every stage change, note, MCP call and intake writes one.
 model Activity {
-  id         String   @id @default(cuid())
+  id            String   @id @default(cuid())
   /// e.g. lead_created, stage_changed, note, assigned, mcp_call, web_form
-  type       String
-  body       String?
-  data       Json?
-  leadId     String?
-  customerId String?
-  jobId      String?
+  type          String
+  body          String?
+  data          Json?
+  leadId        String?
+  customerId    String?
+  jobId         String?
   /// Bulldog sales deal this row is about.
-  dealId     String?
+  dealId        String?
   /// Bulldog proposal this row is about (its job is in jobId).
-  quoteId    String?
+  quoteId       String?
+  changeOrderId String?
   /// Null for system / client actions.
-  userId     String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  userId        String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   lead     Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
   customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
@@ -286,6 +288,7 @@ model Activity {
   @@index([jobId, createdAt])
   @@index([dealId, createdAt])
   @@index([quoteId, createdAt])
+  @@index([changeOrderId, createdAt])
 }
 
 /// Outbound notifications queue (Discord now; more channels later) so an outage never blocks the app.
@@ -711,6 +714,7 @@ model Job {
   invoices       Invoice[]
   deal           Deal?
   quotes         Quote[]
+  changeOrders   ChangeOrder[]
 
   /// e.g. dj-job:<id> when copied in from DripJobs. Stops double imports.
   importRef String? @unique
@@ -1647,16 +1651,91 @@ model Quote {
   /// e.g. dj-proposal:3594622 when copied in from DripJobs.
   importRef          String?     @unique
 
-  company    Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  job        Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  items      QuoteItem[]
-  packages   QuotePackage[]
-  sections   QuoteSection[]
-  milestones QuoteMilestone[]
-  files      QuoteFile[]
+  company      Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  job          Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  items        QuoteItem[]
+  packages     QuotePackage[]
+  sections     QuoteSection[]
+  milestones   QuoteMilestone[]
+  files        QuoteFile[]
+  changeOrders ChangeOrder[]
 
   @@index([companyId, status])
   @@index([jobId])
+}
+
+enum ChangeOrderStatus {
+  /// Being written: the customer's link doesn't open yet ("Pending" in DripJobs).
+  draft
+  sent
+  accepted
+  cancelled
+}
+
+/// Work added to (or taken off) an approved proposal. Approving it raises the job's total by its total.
+model ChangeOrder {
+  id                 String            @id @default(cuid())
+  companyId          String
+  quoteId            String
+  jobId              String
+  /// BRG-CO-1001…, or DripJobs' number when copied in.
+  number             String            @unique
+  /// Private link: go.<host>/co/<token>. Works once sent.
+  token              String            @unique
+  status             ChangeOrderStatus @default(draft)
+  title              String            @default("")
+  /// Shown to the customer above the lines: why the change.
+  note               String            @default("")
+  /// From the proposal when made; can be changed while a draft.
+  taxRateBps         Int               @default(0)
+  version            Int               @default(1)
+  sentAt             DateTime?
+  viewedAt           DateTime?
+  acceptedAt         DateTime?
+  acceptedTotalCents Int?
+  /// drawn | typed | staff | dripjobs
+  signatureMethod    String?
+  typedSignature     String?
+  signatureImagePath String?
+  signerName         String?
+  signerEmail        String?
+  signerIp           String?
+  signerAgent        String?
+  contentHash        String?
+  cancelledAt        DateTime?
+  /// The invoice drafted for it from the office, if any.
+  invoiceId          String?
+  createdByName      String            @default("")
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  /// e.g. dj-co:126865 when copied in from DripJobs.
+  importRef          String?           @unique
+
+  company Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  quote   Quote             @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  job     Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  items   ChangeOrderItem[]
+
+  @@index([companyId, status])
+  @@index([quoteId])
+  @@index([jobId])
+}
+
+model ChangeOrderItem {
+  id            String  @id @default(cuid())
+  changeOrderId String
+  name          String
+  description   String  @default("")
+  qty           Float   @default(1)
+  unit          String  @default("")
+  /// Negative for a credit (work taken off).
+  unitCents     Int
+  taxable       Boolean @default(true)
+  sortOrder     Int     @default(0)
+
+  changeOrder ChangeOrder @relation(fields: [changeOrderId], references: [id], onDelete: Cascade)
+
+  @@index([changeOrderId, sortOrder])
 }
 
 /// Choices the customer picks one of (Good / Better / Best…). Items not in any package come with every package.

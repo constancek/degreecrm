@@ -107,6 +107,10 @@ describe("copy from DripJobs", () => {
         packages: [],
         items: [line("Kitchen package", 1_460_000, { taxable: true }), line("Promo", -150_000)],
         accepted: { packageKey: null, totalCents: 1_408_550, on: "2026-11-05" },
+        changeOrders: [
+          { ref: "dj-co:126865", number: "126865", status: "accepted", createdOn: "2026-10-31", acceptedOn: "2026-10-31", taxRateBps: 675, items: [{ name: "Spice rack", description: "", qty: 1, unit: "", unitCents: 30_000, taxable: true }] },
+          { ref: "dj-co:132767", number: "132767", status: "sent", createdOn: "2026-12-11", acceptedOn: null, taxRateBps: 675, items: [{ name: "Waterfall", description: "", qty: 1, unit: "", unitCents: 198_720, taxable: true }] },
+        ],
       },
       {
         ref: "dj-quote:3", jobRef: "dj-proposal:3", dealRef: "dj-deal:11", number: "3568799", status: "sent", date: "2026-11-10", title: "Basement", taxRateBps: 0, depositBps: 500, flags, terms: "Newest terms",
@@ -123,7 +127,7 @@ describe("copy from DripJobs", () => {
     const qraw = JSON.stringify(quoteFile);
 
     const seen = await previewDripJobsImport(owner, qraw);
-    expect(seen).toMatchObject({ jobs: { add: 1, already: 2 }, deals: { add: 0 }, quotes: { add: 2, already: 0, byStatus: { accepted: 1, sent: 1 }, lines: 5 } });
+    expect(seen).toMatchObject({ jobs: { add: 1, already: 2 }, deals: { add: 0 }, quotes: { add: 2, already: 0, byStatus: { accepted: 1, sent: 1 }, lines: 5 }, changeOrders: { add: 2, already: 0 } });
     expect(seen.flags).toContain("Proposal #3539380: 2 change-order line(s) not copied into the proposal");
     const invoicesBefore = await db.invoice.count();
     await importDripJobs(owner, qraw);
@@ -134,6 +138,9 @@ describe("copy from DripJobs", () => {
     expect(kitchen.items.map((i) => i.unitCents)).toEqual([1_460_000, -150_000]);
     expect(kitchen.job).toMatchObject({ status: "scheduled", totalCents: 1_085_500 }); // the job is left as DripJobs had it
     expect(await db.invoice.count()).toBe(invoicesBefore); // no deposit invoice drafted again
+    const cos = await db.changeOrder.findMany({ where: { quoteId: kitchen.id }, orderBy: { number: "asc" }, include: { items: true } });
+    expect(cos.map((c) => [c.number, c.status, c.acceptedTotalCents, c.signatureMethod])).toEqual([["126865", "accepted", 32_025, "dripjobs"], ["132767", "sent", null, null]]);
+    expect(cos[0]!.acceptedAt?.toISOString().slice(0, 10)).toBe("2026-10-31");
 
     const basement = await db.quote.findUniqueOrThrow({ where: { importRef: "dj-quote:3" }, include: { items: true, packages: { orderBy: { sortOrder: "asc" } } } });
     expect(basement).toMatchObject({ status: "sent", depositBps: 500 });
@@ -145,9 +152,15 @@ describe("copy from DripJobs", () => {
     await db.company.update({ where: { id: "bulldog" }, data: { quoteTerms: "" } });
 
     // Again: nothing twice.
-    expect(await previewDripJobsImport(owner, qraw)).toMatchObject({ quotes: { add: 0, already: 2 } });
+    expect(await previewDripJobsImport(owner, qraw)).toMatchObject({ quotes: { add: 0, already: 2 }, changeOrders: { add: 0, already: 2 } });
     await importDripJobs(owner, qraw);
     expect(await db.quote.count()).toBe(2);
+    expect(await db.changeOrder.count()).toBe(2);
+    // A change order added to the file later still comes in for a proposal copied before.
+    const later = structuredClone(quoteFile) as typeof quoteFile & { quotes: { changeOrders: object[] }[] };
+    later.quotes[1]!.changeOrders = [{ ref: "dj-co:9", number: "9", status: "cancelled", createdOn: "2026-11-20", acceptedOn: null, taxRateBps: 0, items: [{ name: "Skylight", description: "", qty: 1, unit: "", unitCents: 90_000, taxable: false }] }];
+    await importDripJobs(owner, JSON.stringify(later));
+    expect(await db.changeOrder.findUniqueOrThrow({ where: { importRef: "dj-co:9" } })).toMatchObject({ status: "cancelled", quoteId: basement.id });
 
     const broken = structuredClone(quoteFile) as typeof quoteFile & { quotes: { items: { packageKey: string | null }[] }[] };
     broken.quotes[1]!.items[0]!.packageKey = "nope";

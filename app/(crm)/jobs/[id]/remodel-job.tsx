@@ -12,8 +12,9 @@ import { db } from "@/lib/db";
 import * as I from "@/components/ui/icons";
 import { MoveJob } from "../board/move-job";
 import { ActionButton } from "@/components/ui/action-button";
-import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
+import { CHANGE_ORDER_STATUS_LABEL, CHANGE_ORDER_STATUS_TONE, QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
 import { quotesForJob } from "@/lib/services/quotes";
+import { changeOrdersForJob } from "@/lib/services/change-orders";
 import { newJobQuoteAction } from "../../quote-actions";
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
@@ -79,7 +80,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
     listChecklistTemplates(user, job.companyId),
     listInvoices(user, { companyId: job.companyId, jobId: id, filter: "all" }),
   ]);
-  const quotes = await quotesForJob(user, job.companyId, id);
+  const [quotes, changeOrders] = await Promise.all([quotesForJob(user, job.companyId, id), changeOrdersForJob(user, id)]);
   const today = easternYmd(new Date());
   const { committedCents, paidCents, unpaidCents, openItems } = summarizePos(pos);
   const over = job.materialsBudgetCents > 0 && committedCents > job.materialsBudgetCents;
@@ -91,7 +92,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
   const source = leadSourceOf(c.notes);
   const tasksDone = tasks.filter((t) => t.doneAt).length;
   const TABS: [JobTab, string, string][] = [
-    ["proposals", `Proposals (${quotes.length})`, "bg-amber-50"],
+    ["proposals", `Proposals (${quotes.length + changeOrders.length})`, "bg-amber-50"],
     ["invoices", `Invoices / Payments (${invoices.length})`, "bg-orange-50"],
     ["pos", `Purchase orders (${pos.length})`, "bg-emerald-50"],
     ["checklist", `Checklist (${tasksDone}/${tasks.length})`, "bg-sky-50"],
@@ -264,6 +265,28 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                 </li>
               ))}
             </ul>
+            {changeOrders.length > 0 && (
+              <>
+                <h3 className="pt-2 text-sm font-semibold tracking-wide text-gray-500 uppercase">Change orders</h3>
+                <ul className="divide-y divide-gray-100">
+                  {changeOrders.map((x) => (
+                    <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span>
+                        <Link href={`/change-orders/${x.id}`} className="font-medium text-brand hover:underline">
+                          {x.number}
+                          {x.title ? ` · ${x.title}` : ""}
+                        </Link>
+                        <span className="ml-2">
+                          <Badge label={CHANGE_ORDER_STATUS_LABEL[x.status]} tone={CHANGE_ORDER_STATUS_TONE[x.status]} />
+                        </span>
+                      </span>
+                      <span className="font-semibold tabular-nums">{formatCents(x.acceptedTotalCents ?? x.totals.totalCents, { cents: true })}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {quotes.some((q) => q.status === "accepted") && <p className="text-xs text-gray-500">To change an approved proposal, open it and press New Change Order.</p>}
           </section>
         )}
         {tab === "invoices" && (

@@ -31,6 +31,8 @@ export function isClientPath(pathname: string): boolean {
     pathname.startsWith("/i/") ||
     // Remodel proposals, by private link.
     pathname.startsWith("/q/") ||
+    // Remodel change orders, by private link.
+    pathname.startsWith("/co/") ||
     pathname === "/book" ||
     pathname === "/privacy" ||
     pathname === "/terms-of-service" ||

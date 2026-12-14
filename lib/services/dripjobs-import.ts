@@ -12,6 +12,7 @@ import { normalizeEmail, normalizePhone } from "@/lib/phone";
 import { ForbiddenError, ValidationError, actorUserId, isOwner, type Actor } from "./actor";
 import { nextNumber } from "./companies";
 import { DEAL_STAGE_LABEL, OPEN_DEAL_STAGES } from "@/lib/deal-stages";
+import { changeOrderTotals } from "@/lib/quote-math";
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const money = z.number().int().min(-100_000_000).max(100_000_000);
@@ -135,6 +136,21 @@ const fileSchema = z.object({
           )
           .max(300),
         accepted: z.object({ packageKey: text(200).nullable(), totalCents: money, on: ymd.nullable() }).nullable(),
+        /** Its DripJobs change orders. Accepted ones are already in the job's DripJobs total, so the total isn't raised again. */
+        changeOrders: z
+          .array(
+            z.object({
+              ref: text(200).min(1),
+              number: text(40).nullable(),
+              status: z.enum(["draft", "sent", "accepted", "cancelled"]),
+              createdOn: ymd.nullable(),
+              acceptedOn: ymd.nullable(),
+              taxRateBps: z.number().int().min(0).max(5_000),
+              items: z.array(z.object({ name: text(200).min(1), description: text(20_000), qty: z.number().min(0).max(1_000_000), unit: text(20), unitCents: money, taxable: z.boolean() })).max(200),
+            }),
+          )
+          .max(50)
+          .default([]),
       }),
     )
     .max(5_000)
@@ -151,6 +167,7 @@ export type DripJobsSummary = {
   jobs: { add: number; already: number; byStatus: Record<string, number> };
   deals: { add: number; already: number; byStage: Record<string, number>; valueCents: number };
   quotes: { add: number; already: number; byStatus: Record<string, number>; lines: number };
+  changeOrders: { add: number; already: number };
   invoices: number;
   payments: { count: number; cents: number };
   owedCents: number;
@@ -226,12 +243,16 @@ async function matchCustomers(tx: Tx, file: ImportFile) {
 
 async function plan(tx: Tx, file: ImportFile) {
   const customers = await matchCustomers(tx, file);
-  const [jobsOnFile, notesOnFile, dealsOnFile, quotesOnFile] = await Promise.all([
+  const allCos = file.quotes.flatMap((q) => q.changeOrders);
+  const [jobsOnFile, notesOnFile, dealsOnFile, quotesOnFile, cosOnFile] = await Promise.all([
     tx.job.findMany({ where: { importRef: { in: file.jobs.map((j) => j.ref) } }, select: { importRef: true } }),
     tx.activity.findMany({ where: { importRef: { in: file.customers.flatMap((c) => c.notes.map((n) => noteRef(c.ref, n))) } }, select: { importRef: true } }),
     tx.deal.findMany({ where: { importRef: { in: file.deals.map((d) => d.ref) } }, select: { importRef: true } }),
     tx.quote.findMany({ where: { importRef: { in: file.quotes.map((q) => q.ref) } }, select: { importRef: true } }),
+    tx.changeOrder.findMany({ where: { importRef: { in: allCos.map((c) => c.ref) } }, select: { importRef: true } }),
   ]);
+  const coDone = new Set(cosOnFile.map((c) => c.importRef));
+  const changeOrders = file.quotes.flatMap((q) => q.changeOrders.filter((c) => !coDone.has(c.ref)).map((c) => ({ quoteRef: q.ref, c })));
   const quoteDone = new Set(quotesOnFile.map((q) => q.importRef));
   const quotes = file.quotes.filter((q) => !quoteDone.has(q.ref));
   const dealDone = new Set(dealsOnFile.map((d) => d.importRef));
@@ -252,9 +273,10 @@ async function plan(tx: Tx, file: ImportFile) {
     owedCents: invoices.reduce((s, i) => s + i.totalCents - i.payments.reduce((t, p) => t + p.amountCents, 0), 0),
     deals: { add: deals.length, already: dealDone.size, byStage: deals.reduce<Record<string, number>>((m, d) => ({ ...m, [d.stage]: (m[d.stage] ?? 0) + 1 }), {}), valueCents: deals.reduce((s, d) => s + d.valueCents, 0) },
     quotes: { add: quotes.length, already: quoteDone.size, byStatus: quotes.reduce<Record<string, number>>((m, q) => ({ ...m, [q.status]: (m[q.status] ?? 0) + 1 }), {}), lines: quotes.reduce((n, q) => n + q.items.length, 0) },
+    changeOrders: { add: changeOrders.length, already: coDone.size },
     flags: [...(quotes.length ? file.quoteFlags : []), ...jobs.filter((j) => j.flag).map((j) => `${j.title}: ${j.flag}`), ...deals.filter((d) => d.flag).map((d) => `Deal "${d.title}": ${d.flag}`)],
   };
-  return { customers, jobs, notes, deals, quotes, summary };
+  return { customers, jobs, notes, deals, quotes, changeOrders, summary };
 }
 
 function ownerOnly(actor: Actor) {
@@ -483,6 +505,34 @@ export async function importDripJobs(actor: Actor, raw: string) {
           if (deal && deal.companyId === company.id && !deal.jobId) await tx.deal.update({ where: { id: deal.id }, data: { jobId: job.id } });
         }
         await tx.activity.create({ data: { type: "quote_created", jobId: job.id, quoteId: quote.id, body: `Proposal ${number} copied from DripJobs`, userId, createdAt: when } });
+      }
+      // Change orders, also for proposals copied before. Accepted ones were already in DripJobs' job total.
+      for (const { quoteRef, c } of p.changeOrders) {
+        const quote = await tx.quote.findUnique({ where: { importRef: quoteRef }, select: { id: true, jobId: true, companyId: true, job: { select: { customer: { select: { name: true } } } } } });
+        if (!quote || quote.companyId !== company.id) continue;
+        const taken = c.number ? await tx.changeOrder.findUnique({ where: { number: c.number }, select: { id: true } }) : null;
+        const number = c.number && !taken ? c.number : `${company.jobPrefix}-CO-${await nextNumber(tx, `change_order_${company.id}`)}`;
+        const created = c.createdOn ? day(c.createdOn) : new Date();
+        const totals = changeOrderTotals(c.items, c.taxRateBps);
+        const co = await tx.changeOrder.create({
+          data: {
+            companyId: company.id,
+            quoteId: quote.id,
+            jobId: quote.jobId,
+            importRef: c.ref,
+            number,
+            token: randomToken(),
+            status: c.status,
+            taxRateBps: c.taxRateBps,
+            createdByName: "Copied from DripJobs",
+            createdAt: created,
+            sentAt: c.status === "draft" ? null : created,
+            ...(c.status === "accepted" ? { acceptedAt: c.acceptedOn ? day(c.acceptedOn) : created, acceptedTotalCents: totals.totalCents, signatureMethod: "dripjobs", signerName: quote.job.customer?.name ?? "" } : {}),
+            ...(c.status === "cancelled" ? { cancelledAt: created } : {}),
+            items: { create: c.items.map((i, sortOrder) => ({ ...i, sortOrder })) },
+          },
+        });
+        await tx.activity.create({ data: { type: "change_order_created", jobId: quote.jobId, quoteId: quote.id, changeOrderId: co.id, body: `Change order ${number} copied from DripJobs`, userId, createdAt: created } });
       }
       if (p.quotes.length && file.quoteTerms && !company.quoteTerms.trim()) await tx.company.update({ where: { id: company.id }, data: { quoteTerms: file.quoteTerms } });
       return p.summary;

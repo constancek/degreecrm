@@ -72,6 +72,7 @@ const NAV: Record<"service" | "remodel", { title?: string; items: Item[] }[]> =
         items: [
           { href: "/jobs/board", label: "Jobs pipeline", icon: "columns" },
           { href: "/jobs", label: "Jobs list", icon: "wrench" },
+          { href: "/change-orders", label: "Change orders", icon: "doc" },
           { href: "/purchase-orders", label: "Purchase orders", icon: "cart" },
         ],
       },

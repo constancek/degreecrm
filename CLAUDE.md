@@ -157,6 +157,8 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - services/quotes.ts (Bulldog only): proposals at /quotes, customer link go.<host>/q/<token>. Totals only from
   `quoteTotals` (lib/quote-math.ts; pure, shared by builder, customer page, PDF and signature hash). Only draft/sent
   proposals change (`edit`); approval locks the row, sets the job Scheduled + its total, wins the deal, drafts a deposit invoice.
+- services/change-orders.ts (Bulldog only): changes to an approved proposal, customer link go.<host>/co/<token>. Accepting adds
+  its total to the job's total; an accepted one never changes (a further change is a new change order).
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.
