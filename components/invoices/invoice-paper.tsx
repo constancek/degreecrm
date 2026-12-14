@@ -70,7 +70,7 @@ export function InvoicePaper({ inv }: { inv: InvoiceView }) {
         ))}
         <Row k="Total" v={usd(inv.totalCents)} bold />
         {inv.payments.map((x) => (
-          <Row key={x.id} k={`Received ${formatYmd(x.paidOn)} (${PAY_METHOD_LABEL[x.method]})`} v={`-${usd(x.amountCents)}`} />
+          <Row key={x.id} k={`${x.isDeposit ? "Deposit received" : "Received"} ${formatYmd(x.paidOn)} (${PAY_METHOD_LABEL[x.method]})`} v={`-${usd(x.amountCents)}`} />
         ))}
         {inv.status !== "void" && (
           <div className="border-t pt-2 text-base">

@@ -249,12 +249,15 @@ describe("payments: requests, receipts, change order confirmations", () => {
     expect((await markRequestPaid(owner, smsReq!.id, { paidOn: "2026-12-04", method: "cash" })).amountCents).toBe(50_000);
   });
 
-  it("emails a receipt with a copy to the company's receipt address; email only", async () => {
+  it("emails a receipt with a copy to the company's receipt address, or texts one", async () => {
     const { owner, inv } = await billed();
     await markSent(owner, inv.id);
     const p = await recordInvoicePayment(owner, inv.id, { amountCents: 125_050, paidOn: "2026-12-02", method: "check", reference: "1001" });
-    await expect(composeMessage(owner, "receipt", p.id, "sms")).rejects.toThrow(/can't go by text/);
-    const { emailReceipt } = await import("@/lib/services/outbound");
+    const { emailReceipt, sendReceipt } = await import("@/lib/services/outbound");
+    expect(await sendReceipt(owner, p.id, "sms")).toBeNull();
+    expect(quo.sent[0]!.to).toBe("+15135550142");
+    expect(quo.sent[0]!.content).toContain("thank you for your payment of $1,250.50 towards invoice #");
+    expect(quo.sent[0]!.content).toContain("Balance remaining: $3,749.50");
     expect(await emailReceipt(owner, p.id)).toBeNull();
     expect(sentEmails[0]).toMatchObject({ to: "pat@customer.test", bcc: ["books@bulldog.test"] });
     expect(sentEmails[0]!.text).toContain("Thank you for your payment of $1,250.50 towards invoice #");

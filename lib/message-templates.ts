@@ -85,6 +85,13 @@ export const TEMPLATES = {
     body: "Hi {customer-name},\n\nThank you for your payment of {payment-amount} towards invoice #{invoice-number}. Please allow up to 48 hours for this to reflect on your credit card / bank statement!\n\nThanks,\n{company-name}\n{company-phone}",
     keywords: [...COMMON, "invoice-number", "invoice-balance", "payment-amount", "payment-date", "online-payment-button"],
   },
+  receipt_sms: {
+    label: "Receipt SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi {first-name}, thank you for your payment of {payment-amount} towards invoice #{invoice-number} with {company-name}. Balance remaining: {invoice-balance}.",
+    keywords: [...COMMON, "invoice-number", "invoice-balance", "payment-amount", "payment-date", "online-payment-button"],
+  },
   secret_work_order_email: {
     label: "Secret Work Order Email",
     channel: "email",
@@ -103,14 +110,14 @@ export const TEMPLATES = {
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATES) as TemplateKey[];
 
-/** Which template a record kind uses for a channel. A kind without a channel can't be sent that way (receipts: email). */
+/** Which template a record kind uses for a channel. A kind without a channel can't be sent that way. */
 export const TEMPLATE_FOR: Record<string, Partial<Record<Channel, TemplateKey>>> = {
   quote: { email: "proposal_email", sms: "proposal_sms" },
   change_order: { email: "change_order_email", sms: "change_order_sms" },
   change_order_accepted: { email: "change_order_accepted_email", sms: "change_order_accepted_sms" },
   invoice: { email: "invoice_email", sms: "invoice_sms" },
   payment_request: { email: "payment_request_email", sms: "payment_request_sms" },
-  receipt: { email: "receipt_email" },
+  receipt: { email: "receipt_email", sms: "receipt_sms" },
   work_order: { email: "secret_work_order_email", sms: "secret_work_order_sms" },
 } satisfies Record<MessageKind, Partial<Record<Channel, TemplateKey>>>;
 export const MESSAGE_KINDS = ["quote", "change_order", "change_order_accepted", "invoice", "payment_request", "receipt", "work_order"] as const;

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { ErrorText, useKeepForm } from "@/lib/client/use-keep-form";
-import { PAY_METHODS, PAY_METHOD_LABEL } from "@/lib/invoice-labels";
+import { PaymentFields } from "@/components/invoices/payment-fields";
 import { createInvoiceAction, deleteInvoiceAction, deleteInvoicePaymentAction, invoicePaymentAction, markSentAction, textInvoiceAction, voidInvoiceAction } from "../../invoice-actions";
 
 function useAction() {
@@ -76,37 +76,12 @@ export function SendPanel({ id, sent, link, customer, canText, ready }: { id: st
   );
 }
 
-export function PaymentForm({ id, balanceCents, today, customerEmail }: { id: string; balanceCents: number; today: string; customerEmail: string | null }) {
+export function PaymentForm({ id, balanceCents, today, customerEmail, customerPhone }: { id: string; balanceCents: number; today: string; customerEmail: string | null; customerPhone: string | null }) {
   const { state, pending, onSubmit } = useKeepForm(invoicePaymentAction.bind(null, id));
   return (
-    <form onSubmit={onSubmit} aria-label="Record a payment" className="mt-3 grid grid-cols-2 gap-3 border-t pt-3">
-      <label>
-        <span className="label">Amount ($)</span>
-        <input name="amount" inputMode="decimal" className="input" required defaultValue={(balanceCents / 100).toFixed(2)} />
-      </label>
-      <label>
-        <span className="label">Received</span>
-        <input name="paidOn" type="date" className="input" required max={today} defaultValue={today} />
-      </label>
-      <label>
-        <span className="label">How</span>
-        <select name="method" className="input">
-          {PAY_METHODS.map((m) => (
-            <option key={m} value={m}>
-              {PAY_METHOD_LABEL[m]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        <span className="label">Check # or note</span>
-        <input name="reference" className="input" maxLength={120} />
-      </label>
-      <label className="col-span-2 flex items-center gap-2 text-sm">
-        <input type="checkbox" name="emailReceipt" defaultChecked={Boolean(customerEmail)} disabled={!customerEmail} />
-        {customerEmail ? `Email a receipt to ${customerEmail}` : "Email a receipt (this customer has no email address)"}
-      </label>
-      <div className="col-span-2 space-y-2">
+    <form onSubmit={onSubmit} aria-label="Record a payment" className="mt-3 space-y-3 border-t pt-3">
+      <PaymentFields today={today} invoice={{ balanceCents, email: customerEmail, phone: customerPhone }} />
+      <div className="space-y-2">
         <button className="btn-primary" disabled={pending}>
           {pending ? "Saving…" : "Record payment"}
         </button>

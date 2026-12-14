@@ -14,6 +14,7 @@ import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, canWorkIn, isOw
 import { flushOutboxSoon } from "./outbox";
 import { recordActivity } from "./activity";
 import { nextNumber, requireCompany } from "./companies";
+import type { RemodelJobInput } from "./remodel-jobs";
 import { easternYmd } from "./dispatch";
 
 const nameOf = (a: Actor) => (a.kind === "user" ? a.name : a.label);
@@ -46,8 +47,10 @@ export async function getInvoice(actor: Actor, id: string) {
 }
 
 export type InvoiceFilter = "unpaid" | "all" | InvoiceState;
+/** DripJobs' amount filter: Amount / Paid / Balance, =, < or >. */
+export type AmountFilter = { field: "amount" | "paid" | "balance"; op: "eq" | "lt" | "gt"; cents: number };
 
-export async function listInvoices(actor: Actor, opts: { companyId: string; filter?: InvoiceFilter; q?: string; jobId?: string }) {
+export async function listInvoices(actor: Actor, opts: { companyId: string; filter?: InvoiceFilter; q?: string; jobId?: string; amount?: AmountFilter }) {
   requireCompany(actor, opts.companyId);
   const filter = opts.filter ?? "unpaid";
   const q = opts.q?.trim();
@@ -64,7 +67,36 @@ export async function listInvoices(actor: Actor, opts: { companyId: string; filt
   });
   return rows
     .map(withSums)
-    .filter((i) => filter === "all" || (filter === "unpaid" ? i.state !== "paid" && i.state !== "void" : filter === "partial" ? i.status === "sent" && i.paidCents > 0 && i.balanceCents > 0 : i.state === filter));
+    .filter((i) => filter === "all" || (filter === "unpaid" ? i.state !== "paid" && i.state !== "void" : filter === "partial" ? i.status === "sent" && i.paidCents > 0 && i.balanceCents > 0 : i.state === filter))
+    .filter((i) => {
+      const a = opts.amount;
+      if (!a) return true;
+      const v = a.field === "amount" ? i.totalCents : a.field === "paid" ? i.paidCents : i.balanceCents;
+      return a.op === "eq" ? v === a.cents : a.op === "lt" ? v < a.cents : v > a.cents;
+    });
+}
+
+/** Receive Payment from the list: sent invoices with something owed. */
+export async function invoicesToReceive(actor: Actor, companyId: string) {
+  const rows = await listInvoices(actor, { companyId, filter: "unpaid" });
+  return rows.filter((i) => i.status === "sent" && i.balanceCents > 0).map((i) => ({ id: i.id, number: i.number, customer: i.job.customer?.name ?? i.job.title, balanceCents: i.balanceCents, email: i.job.customer?.email ?? null, phone: i.job.customer?.phone ?? null }));
+}
+
+/** Export Invoices: the rows of the list as filtered (lib/csv.ts turns them into a file). */
+export async function invoiceExportRows(actor: Actor, opts: Parameters<typeof listInvoices>[1]) {
+  const rows = await listInvoices(actor, opts);
+  const d = (c: number) => (c / 100).toFixed(2);
+  return [
+    ["Invoice", "Status", "Customer", "Job", "Title", "Date", "Due", "Amount", "Paid", "Balance", "Salesperson"],
+    ...rows.map((i) => [i.number, INVOICE_STATE_LABEL[i.state], i.job.customer?.name ?? "", i.job.number ?? "", i.title, i.issuedOn, i.dueOn, d(i.totalCents), d(i.paidCents), d(i.status === "sent" ? i.balanceCents : 0), i.salesperson?.name ?? ""]),
+  ];
+}
+
+/** Jobs a new invoice can go on (not cancelled), newest first. */
+export async function invoiceJobChoices(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  const jobs = await db.job.findMany({ where: { companyId, leadId: null, status: { not: "cancelled" } }, orderBy: { createdAt: "desc" }, take: 300, select: { id: true, number: true, title: true, customer: { select: { name: true } } } });
+  return jobs.map((j) => ({ id: j.id, label: [j.number, j.title, j.customer?.name].filter(Boolean).join(", ") }));
 }
 
 /** How much of the contract has been billed and received. */
@@ -88,6 +120,24 @@ export async function createInvoice(actor: Actor, jobId: string) {
     await recordActivity(tx, actor, { type: "invoice_created", jobId, body: `Invoice ${number} started` });
     return inv;
   });
+}
+
+/** New Invoice from the list: an open job of the company, or a new customer + job made in the same step. */
+export async function createInvoiceWithJob(actor: Actor, companyId: string, raw: { jobId?: string; job?: RemodelJobInput; salespersonId?: string | null }) {
+  requireCompany(actor, companyId);
+  if (raw.salespersonId && !(await invoiceSalespeople(actor, companyId)).some((u) => u.id === raw.salespersonId)) throw new ValidationError("Pick someone who works in this company");
+  let jobId = raw.jobId;
+  if (jobId) {
+    const job = await db.job.findUnique({ where: { id: jobId }, select: { companyId: true } });
+    if (!job || job.companyId !== companyId) throw new NotFoundError("Job not found");
+  } else {
+    if (!raw.job) throw new ValidationError("Pick a job, or fill in the new job");
+    const { createRemodelJob } = await import("./remodel-jobs");
+    jobId = (await createRemodelJob(actor, companyId, raw.job)).id;
+  }
+  const inv = await createInvoice(actor, jobId);
+  if (raw.salespersonId) await db.invoice.update({ where: { id: inv.id }, data: { salespersonId: raw.salespersonId } });
+  return inv;
 }
 
 const invoiceInput = z
@@ -278,7 +328,7 @@ export async function textInvoice(actor: Actor, id: string) {
   await recordActivity(db, actor, { type: "invoice_texted", jobId: inv.jobId, body: `${reminder ? "Reminder for" : "Texted"} invoice ${inv.number}${reminder ? " texted" : ""} to ${c.name}` });
 }
 
-const paymentInput = z.object({ amountCents: cents.min(1, "Enter an amount"), paidOn: ymd, method: z.enum(PAY_METHODS as [string, ...string[]]), reference: z.string().trim().max(120) });
+const paymentInput = z.object({ amountCents: cents.min(1, "Enter an amount"), paidOn: ymd, method: z.enum(PAY_METHODS as [string, ...string[]]), reference: z.string().trim().max(120), note: z.string().trim().max(1000).default(""), isDeposit: z.boolean().default(false) });
 export type InvoicePaymentInput = z.input<typeof paymentInput>;
 
 export async function recordInvoicePayment(actor: Actor, id: string, raw: InvoicePaymentInput) {
@@ -291,7 +341,7 @@ export async function recordInvoicePayment(actor: Actor, id: string, raw: Invoic
     if (inv.status !== "sent") throw new ValidationError(inv.status === "void" ? "This invoice is void" : "Send the invoice before recording a payment");
     if (input.amountCents > inv.balanceCents) throw new ValidationError(`Only ${formatCents(inv.balanceCents)} is owed on this invoice`);
     const p = await tx.invoicePayment.create({ data: { ...input, method, invoiceId: id, addedByName: nameOf(actor) } });
-    await recordActivity(tx, actor, { type: "invoice_payment", jobId: inv.jobId, body: `${formatCents(input.amountCents)} received on ${inv.number} (${PAY_METHOD_LABEL[method]})` });
+    await recordActivity(tx, actor, { type: "invoice_payment", jobId: inv.jobId, body: `${input.isDeposit ? "Deposit of " : ""}${formatCents(input.amountCents)} received on ${inv.number} (${PAY_METHOD_LABEL[method]})` });
     if (input.amountCents === inv.balanceCents) await recordActivity(tx, actor, { type: "invoice_paid", jobId: inv.jobId, body: `Invoice ${inv.number} is paid in full` });
     return p;
   });

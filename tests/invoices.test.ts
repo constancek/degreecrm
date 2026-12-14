@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { createMockQuoClient, setQuoClient } from "@/lib/integrations/quo";
 import { invoiceSums } from "@/lib/invoice-labels";
-import { applyAdjustment, invoiceProducts, invoiceSalespeople, removeAdjustment, saveInvoiceDetails, contractSummary, createInvoice, deleteDraftInvoice, deleteInvoicePayment, getInvoice, invoiceByToken, listInvoices, markSent, recordInvoicePayment, saveInvoice, textInvoice, voidInvoice, type InvoiceInput } from "@/lib/services/invoices";
+import { createInvoiceWithJob, invoiceExportRows, invoiceJobChoices, invoicesToReceive, applyAdjustment, invoiceProducts, invoiceSalespeople, removeAdjustment, saveInvoiceDetails, contractSummary, createInvoice, deleteDraftInvoice, deleteInvoicePayment, getInvoice, invoiceByToken, listInvoices, markSent, recordInvoicePayment, saveInvoice, textInvoice, voidInvoice, type InvoiceInput } from "@/lib/services/invoices";
 import { createRemodelJob, deleteRemodelJob, setRemodelStatus } from "@/lib/services/remodel-jobs";
 import { customerMoney } from "@/lib/services/customers";
 import type { StaffActor } from "@/lib/session";
@@ -221,5 +221,44 @@ describe("invoices", () => {
     const owner = await makeUser("owner", "o@x.test");
     await db.catalogItem.createMany({ data: [{ companyId: "bulldog", name: "Vanity", unitCents: 45_000, taxable: true }, { companyId: "bulldog", name: "Old", active: false }, { companyId: "degree", name: "Filter" }] });
     expect((await invoiceProducts(owner, "bulldog")).map((p) => p.name)).toEqual(["Vanity"]);
+  });
+
+  it("filters by amount, paid or balance, and exports what's shown", async () => {
+    const { owner, id, job } = await setup();
+    await markSent(owner, id);
+    await recordInvoicePayment(owner, id, { ...pay(100_000), note: "Left at the office", isDeposit: true });
+    const second = await createInvoice(owner, job.id);
+    await saveInvoice(owner, second.id, body({ items: [{ description: "Tile", qty: 1, unitCents: 50_000 }] }), second.version);
+    const nums = async (amount: Parameters<typeof listInvoices>[1]["amount"]) => (await listInvoices(owner, { companyId: "bulldog", filter: "all", amount })).map((i) => i.id);
+    expect(await nums({ field: "amount", op: "gt", cents: 100_000 })).toEqual([id]);
+    expect(await nums({ field: "amount", op: "eq", cents: 50_000 })).toEqual([second.id]);
+    expect(await nums({ field: "paid", op: "eq", cents: 100_000 })).toEqual([id]);
+    expect(await nums({ field: "balance", op: "lt", cents: 200_001 })).toEqual([second.id, id]);
+    const p = (await getInvoice(owner, id)).payments[0]!;
+    expect(p).toMatchObject({ note: "Left at the office", isDeposit: true });
+    const rows = await invoiceExportRows(owner, { companyId: "bulldog", filter: "all" });
+    expect(rows[0]).toEqual(["Invoice", "Status", "Customer", "Job", "Title", "Date", "Due", "Amount", "Paid", "Balance", "Salesperson"]);
+    expect(rows.find((r) => r[1] === "Partly paid" || r[1] === "Overdue")?.slice(7, 10)).toEqual(["3000.00", "1000.00", "2000.00"]);
+    // Receive payment from the list offers only sent invoices that owe something.
+    expect((await invoicesToReceive(owner, "bulldog")).map((i) => [i.id, i.balanceCents])).toEqual([[id, 200_000]]);
+  });
+
+  it("makes a new job and its invoice in one step, or puts it on an open job", async () => {
+    const owner = await makeUser("owner", "o@x.test");
+    const inv = await createInvoiceWithJob(owner, "bulldog", {
+      salespersonId: owner.id,
+      job: { title: "Deck repair", customerName: "Lee Park", customerPhone: "5135550199", customerEmail: "", street: "12 Oak St", city: "Mason", state: "OH", zip: "45040", status: "in_progress", contractCents: 0, materialsBudgetCents: 0, startDate: "", endDate: "", notes: "" },
+    });
+    const full = await getInvoice(owner, inv.id);
+    expect(full).toMatchObject({ salespersonId: owner.id, title: "Deck repair" });
+    expect(full.job.customer?.name).toBe("Lee Park");
+    expect(full.site?.street).toBe("12 Oak St");
+    const choices = await invoiceJobChoices(owner, "bulldog");
+    expect(choices[0]!.label).toContain("Deck repair");
+    const again = await createInvoiceWithJob(owner, "bulldog", { jobId: full.jobId });
+    expect((await getInvoice(owner, again.id)).jobId).toBe(full.jobId);
+    await expect(createInvoiceWithJob(owner, "bulldog", {})).rejects.toThrow("Pick a job");
+    const degreeJob = await db.job.create({ data: { companyId: "degree", number: "X-1", title: "Other", totalCents: 0, depositCents: 0 } });
+    await expect(createInvoiceWithJob(owner, "bulldog", { jobId: degreeJob.id })).rejects.toThrow("not found");
   });
 });

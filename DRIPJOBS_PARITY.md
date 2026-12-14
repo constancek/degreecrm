@@ -96,18 +96,18 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 
 | # | Feature | DripJobs | We have | Status |
 |---|---|---|---|---|
-| E1 | Invoice list | Status (open, partially paid, paid, offline requested), amount filters, receive payment | List + filters | partial |
-| E2 | New invoice | From a job, or new job + invoice in one step | From a job | partial |
+| E1 | Invoice list | Status (open, partially paid, paid, offline requested), amount filters, receive payment | Tiles, status filters, Amount / Paid / Balance with =, <, >, totals row, Actions: Export invoices (CSV of what's shown), View late invoices, Receive payment (pick the invoice). "Offline requested" not built (no offline request flow yet). Tested (invoices.test, invoice-list.spec); compared with DripJobs | have (2026-12-14) |
+| E2 | New invoice | From a job, or new job + invoice in one step | From a job, or Invoices -> + New invoice: an open job, or a new customer + job (name, email, phone, address) and salesperson in one step, then the editor. Tested | done |
 | E3 | Invoice items | Product, name, qty, price, tax rate per line, description | Description, details, qty, price, "Add from products", Taxable per line + invoice tax rate (or a typed tax amount). Tested (invoices.test, invoice-editor.spec) | done |
 | E4 | Change invoice number / date / due date / address / salesperson | Yes | Dates in the editor; Details card edits number (unique), salesperson (company staff) and address (customer's addresses), also after payments. Shown on link + PDF. Tested | done |
 | E5 | Late fee | $ or %, name, note | Apply late fee: fixed or % of what's owed, name, note; allowed after payments; removable unless paid into. Customer link + PDF list it. Tested | done |
 | E6 | Invoice discount | Quick %, amount, name, note | Apply discount: remaining balance, quick 5/10/15/20%, linked % and amount, name, note; never more than owed. Tested; compared with DripJobs' dialog | done |
 | E7 | Payment requests | Request part of the balance by email/text; cancel request | Invoice -> Payment requests: email or text a request for any amount up to the balance ({payment-request-amount}, DripJobs wording), now or later; cancel a scheduled one; "Mark as paid" records the payment for the amount asked (2026-12-14) | have (2026-12-14) |
 | E8 | Payment schedule on invoice | Yes | Percent-of-contract lines | partial |
-| E9 | Receive payment | Date, amount, method, ref #, note, deposit flag, **receipt by email/text** | Typed payments; "Email a receipt" when recording (Receipt Email template, BCC to the receipt address), "Email receipt" on each payment later (2026-12-14). DripJobs receipts are email only too. No deposit flag | partial |
+| E9 | Receive payment | Date, amount, method, ref #, note, deposit flag, **receipt by email/text** | Date, amount, method, ref #, office note, Deposit payment flag (shown on the invoice, link and PDF), receipt by email and/or text (Receipt Email / Receipt SMS templates; BCC on email). Tested | done |
 | E10a | Refunds | Refund an online payment | Owner: Refund on an online payment (part or all) through Stripe; refunded money is owed again; fee kept (2026-12-14) | have (2026-12-14) |
 | E10 | Online pay | Card / ACH, convenience fee, waive fee per invoice, alternative payment instructions | "Pay this invoice" on the invoice link: any amount up to the balance, card / ACH through Stripe Checkout with the fee on top, alternative payment button; recorded once Stripe says paid (ACH after it clears), fee kept on the payment, receipt emailed; per-invoice choices on the office invoice page (2026-12-14) | have (2026-12-14; Stripe test keys needed) |
-| E11 | Mark as paid / void / delete / attachments | Yes | Void; payments; no attachments | partial |
+| E11 | Mark as paid / void / delete / attachments | Yes | Record payment (also from the list), void, delete drafts; no invoice attachments yet (DripJobs' attachment behaviour not checked) | partial |
 | E12 | QuickBooks sync | Sync invoice | Degree only | not copying (owner, 2026-12-14: no QuickBooks for Bulldog) |
 | E13 | Customer invoice page | Items, payments, pay buttons, language | Items, payments, PDF | partial |
 | E14 | Statements | Customer statement by email / text / PDF | None | missing |
@@ -216,7 +216,7 @@ Rates (paid, not enabled), Google-Translate language picker (needs a paid transl
 3. **Online payments + Acorn** (A14, A15, B9, B14, E10, K11). Part 1 released 2026-12-14 (Stripe Checkout in test mode: settings, invoice Pay, Approve & Pay); part 2 released 2026-12-14 (Acorn widget + Financing list, refunds). Stripe in test mode: Approve & Pay deposit, pay invoice
    by card / ACH, convenience fees, receipts, refunds. Acorn financing on proposals ("From $X/month", Check my rate)
    and a Financing list. **[account: Stripe live keys later; Acorn partner link]**
-4. **Invoices complete** (E). Part 1 released 2026-12-14 (late fee, discount, tax rate + taxable lines, add from products, editable number / salesperson / address, Download PDF / Customer view). Late fee, invoice discount, custom number, payment requests, statements, credit
+4. **Invoices complete** (E). Part 1 released 2026-12-14 (late fee, discount, tax rate + taxable lines, add from products, editable number / salesperson / address, Download PDF / Customer view). Part 2 released 2026-12-14 (list amount filter, totals, export, Receive payment from the list, new job + invoice in one step, payment note + deposit flag, text receipts). Late fee, invoice discount, custom number, payment requests, statements, credit
    balance, invoice PDF options, open invoices on PDF.
 5. **Contacts, businesses, sales list** (G). Businesses, multi email/phone/address, contact tabs, opt-outs, sales list
    table with saved views, pipeline filters + saved presets, appointment form with event types and confirmations.

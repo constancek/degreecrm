@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
-import { applyAdjustment, removeAdjustment, saveInvoiceDetails, createInvoice, deleteDraftInvoice, deleteInvoicePayment, markSent, recordInvoicePayment, saveInvoice, saveInvoiceSettings, textInvoice, voidInvoice, type InvoiceInput, type InvoicePaymentInput } from "@/lib/services/invoices";
-import { emailReceipt } from "@/lib/services/outbound";
+import { createInvoiceWithJob, applyAdjustment, removeAdjustment, saveInvoiceDetails, createInvoice, deleteDraftInvoice, deleteInvoicePayment, markSent, recordInvoicePayment, saveInvoice, saveInvoiceSettings, textInvoice, voidInvoice, type InvoiceInput, type InvoicePaymentInput } from "@/lib/services/invoices";
+import { sendReceipt } from "@/lib/services/outbound";
 import { removeCompanyLogo, saveCompanyLogo } from "@/lib/services/companies";
 import { requireOffice, type StaffActor } from "@/lib/session";
 import { ValidationError } from "@/lib/services/actor";
@@ -61,13 +61,44 @@ export async function deleteInvoiceAction(id: string): Promise<FormResult> {
   revalidatePath("/invoices");
   redirect(`/jobs/${jobId}`);
 }
-export async function invoicePaymentAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+/** Records a typed-in payment from the form fields (components/invoices/payment-fields.tsx), then sends the receipts asked for. */
+async function receive(u: StaffActor, id: string, fd: FormData) {
   const s = (k: string) => String(fd.get(k) ?? "");
-  return run(id, async (u) => {
-    const p = await recordInvoicePayment(u, id, { amountCents: dollars(fd, "amount", "The amount"), paidOn: s("paidOn"), method: s("method") as InvoicePaymentInput["method"], reference: s("reference") });
-    // The payment stands either way; a receipt that can't go is logged under the payment with the reason.
-    if (fd.get("emailReceipt") === "on") await emailReceipt(u, p.id);
-  });
+  const p = await recordInvoicePayment(u, id, { amountCents: dollars(fd, "amount", "The amount"), paidOn: s("paidOn"), method: s("method") as InvoicePaymentInput["method"], reference: s("reference"), note: s("note"), isDeposit: fd.get("isDeposit") === "on" });
+  // The payment stands either way; a receipt that can't go is logged under the payment with the reason.
+  if (fd.get("emailReceipt") === "on") await sendReceipt(u, p.id, "email");
+  if (fd.get("textReceipt") === "on") await sendReceipt(u, p.id, "sms");
+}
+export async function invoicePaymentAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  return run(id, (u) => receive(u, id, fd));
+}
+/** Invoices -> Actions -> Receive payment: the invoice is picked in the form. */
+export async function receivePaymentAction(_prev: FormResult, fd: FormData): Promise<FormResult> {
+  const id = String(fd.get("invoiceId") ?? "");
+  if (!id) return { error: "Pick an invoice" };
+  return run(id, (u) => receive(u, id, fd));
+}
+/** Invoices -> New invoice: an open job, or a new job made in the same step; then the editor. */
+export async function newInvoiceAction(companyId: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  const s = (k: string) => String(fd.get(k) ?? "").trim();
+  let id: string;
+  try {
+    const jobId = s("jobId");
+    id = (
+      await createInvoiceWithJob(user, companyId, {
+        jobId: jobId || undefined,
+        salespersonId: s("salespersonId") || null,
+        job: jobId
+          ? undefined
+          : { title: s("title"), customerName: s("customerName"), customerPhone: s("customerPhone"), customerEmail: s("customerEmail"), street: s("street"), city: s("city"), state: s("state"), zip: s("zip"), status: "in_progress", contractCents: 0, materialsBudgetCents: 0, startDate: "", endDate: "", notes: "" },
+      })
+    ).id;
+  } catch (e) {
+    return { error: message(e) };
+  }
+  revalidatePath("/invoices");
+  redirect(`/invoices/${id}`);
 }
 export async function deleteInvoicePaymentAction(id: string, paymentId: string) {
   return run(id, (u) => deleteInvoicePayment(u, paymentId));

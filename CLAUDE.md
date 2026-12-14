@@ -240,6 +240,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   after payments; `removeAdjustment`), counted by `invoiceSums` (every caller must include `adjustments`). `Invoice.taxBps` + `InvoiceItem.taxable`:
   with a rate, `saveInvoice` works `taxCents` out (`lineTaxCents`); null = typed amount. `saveInvoiceDetails` (number, salesperson,
   address; `site` on the view = `property ?? job.property`). Editor "Add from products" = active CatalogItems.
+  Part 2: list filters parsed by app/(crm)/invoices/list-options.ts (page + /invoices/export CSV); `createInvoiceWithJob`
+  (open job or a new one); `InvoicePayment.note` / `isDeposit`; receipts by email or text (`sendReceipt`, receipt_sms template);
+  components/invoices/payment-fields.tsx is shared by the invoice page and the list's Receive payment.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

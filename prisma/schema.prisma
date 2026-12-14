@@ -1529,6 +1529,10 @@ model InvoicePayment {
   method        InvoicePayMethod
   /// Check number, confirmation…
   reference     String           @default("")
+  /// Extra note about the payment (office only).
+  note          String           @default("")
+  /// A deposit (DripJobs "Deposit Payment"); shown on the invoice, receipt and reports.
+  isDeposit     Boolean          @default(false)
   addedByName   String           @default("")
   /// Convenience fee the customer paid on top (online payments); not part of the invoice.
   feeCents      Int              @default(0)

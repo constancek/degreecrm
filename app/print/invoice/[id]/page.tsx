@@ -152,7 +152,7 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
               {inv.payments.map((x) => (
                 <tr key={x.id}>
                   <td>{day(x.paidOn)}</td>
-                  <td>{PAY_METHOD_LABEL[x.method]}</td>
+                  <td>{PAY_METHOD_LABEL[x.method]}{x.isDeposit ? " (deposit)" : ""}</td>
                   <td>{x.reference || "—"}</td>
                   <td className="num">{usd(x.amountCents)}</td>
                 </tr>

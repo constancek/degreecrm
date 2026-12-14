@@ -199,9 +199,11 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                         <span>
                           <span className="font-medium tabular-nums">{formatCents(p.amountCents, { cents: true })}</span> {PAY_METHOD_LABEL[p.method]}
                           {p.checkoutId ? " online" : ""}
+                          {p.isDeposit ? " (deposit)" : ""}
                           {p.feeCents > 0 ? <span className="text-gray-500"> (+ {formatCents(p.feeCents, { cents: true })} fee paid by the customer)</span> : null}
                           {p.refundedCents > 0 ? <span className="block font-medium text-rose-800">Refunded {formatCents(p.refundedCents, { cents: true })}</span> : null}
                           <span className="block text-gray-500">{[formatYmd(p.paidOn), p.reference, p.addedByName && `added by ${p.addedByName}`].filter(Boolean).join(", ")}</span>
+                          {p.note && <span className="block text-gray-600">{p.note}</span>}
                         </span>
                         {user.role === "owner" && !p.checkoutId && <RemovePayment id={id} paymentId={p.id} amount={formatCents(p.amountCents)} />}
                         {user.role === "owner" && p.checkoutId && p.amountCents > p.refundedCents && (
@@ -228,7 +230,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                   "Paid in full"
                 )}
               </p>
-              {inv.balanceCents > 0 && <PaymentForm key={inv.balanceCents} id={id} balanceCents={inv.balanceCents} today={easternYmd(new Date())} customerEmail={inv.job.customer?.email ?? null} />}
+              {inv.balanceCents > 0 && <PaymentForm key={inv.balanceCents} id={id} balanceCents={inv.balanceCents} today={easternYmd(new Date())} customerEmail={inv.job.customer?.email ?? null} customerPhone={inv.job.customer?.phone ?? null} />}
             </section>
           )}
           <section className="card p-4 text-sm text-gray-600">

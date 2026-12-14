@@ -285,25 +285,28 @@ export async function cancelMessage(actor: Actor, messageId: string) {
 }
 
 
+/** "Email a receipt" when a payment is recorded (see sendReceipt). */
+export const emailReceipt = (actor: Actor, paymentId: string) => sendReceipt(actor, paymentId, "email");
+
 /**
- * "Email a receipt" when a payment is recorded: the receipt template to the customer's email, now. Never throws: a
- * receipt that can't go is logged under the payment (status failed, with the reason), which the reason is returned.
+ * Sends the receipt template (email or text) to the customer, now. Never throws: a receipt that can't go is logged under
+ * the payment (status failed, with the reason), and the reason is returned.
  */
-export async function emailReceipt(actor: Actor, paymentId: string): Promise<string | null> {
+export async function sendReceipt(actor: Actor, paymentId: string, channel: "email" | "sms"): Promise<string | null> {
   let to = "";
   try {
-    const c = await composeMessage(actor, "receipt", paymentId, "email");
+    const c = await composeMessage(actor, "receipt", paymentId, channel);
     to = c.to;
-    if (!c.to) throw new ValidationError("This customer has no email address");
-    await sendMessage(actor, "receipt", paymentId, { channel: "email", to: c.to, subject: c.subject, body: c.body });
+    if (!c.to) throw new ValidationError(channel === "email" ? "This customer has no email address" : "This customer has no phone number");
+    await sendMessage(actor, "receipt", paymentId, { channel, to: c.to, subject: c.subject, body: c.body });
     return null;
   } catch (e) {
     const reason = e instanceof ValidationError || e instanceof NotFoundError ? e.message : "The receipt didn't go through";
     if (!(e instanceof ValidationError || e instanceof NotFoundError)) console.error("[receipt]", e);
-    const logged = await db.outboundMessage.findFirst({ where: { kind: "receipt", recordId: paymentId, status: "failed", createdAt: { gte: new Date(Date.now() - 60_000) } } });
+    const logged = await db.outboundMessage.findFirst({ where: { kind: "receipt", recordId: paymentId, channel, status: "failed", createdAt: { gte: new Date(Date.now() - 60_000) } } });
     if (!logged) {
       const p = await db.invoicePayment.findUnique({ where: { id: paymentId }, select: { invoice: { select: { companyId: true, jobId: true } } } });
-      if (p) await db.outboundMessage.create({ data: { companyId: p.invoice.companyId, kind: "receipt", recordId: paymentId, jobId: p.invoice.jobId, channel: "email", to: to || "(no email)", body: "", status: "failed", error: reason, createdById: actor.kind === "user" ? actor.id : null } });
+      if (p) await db.outboundMessage.create({ data: { companyId: p.invoice.companyId, kind: "receipt", recordId: paymentId, jobId: p.invoice.jobId, channel, to: to || (channel === "email" ? "(no email)" : "(no phone)"), body: "", status: "failed", error: reason, createdById: actor.kind === "user" ? actor.id : null } });
     }
     return reason;
   }
