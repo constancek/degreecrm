@@ -107,7 +107,7 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
             <span className={`rounded px-2 py-0.5 text-xs font-medium capitalize ${STATUS_TONE[job.status] ?? "bg-gray-100 text-gray-700"}`}>{job.status.replace("_", " ")}</span>
             {address}
-            {job.lead.customer.phone ? ` · ${formatPhone(job.lead.customer.phone)}` : ""}
+            {job.lead.customer.phone ? `, ${formatPhone(job.lead.customer.phone)}` : ""}
           </p>
         </div>
 
@@ -169,8 +169,8 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
           <p>Total {formatCents(job.totalCents, { cents: true })}</p>
           {job.payments.map((p) => (
             <p key={p.id} className={p.status === "succeeded" ? "text-gray-700" : "text-red-700"}>
-              {p.kind} · {p.method.replace("_", " ")}
-              {p.cardLast4 ? ` •••• ${p.cardLast4}` : ""} · {formatCents(p.amountCents, { cents: true })} {p.status !== "succeeded" ? `(${p.status})` : ""}
+              {p.kind}, {p.method.replace("_", " ")}
+              {p.cardLast4 ? ` •••• ${p.cardLast4}` : ""}, {formatCents(p.amountCents, { cents: true })} {p.status !== "succeeded" ? `(${p.status})` : ""}
             </p>
           ))}
           <p className="pt-1 font-semibold">Balance {formatCents(Math.max(0, balance), { cents: true })}</p>
@@ -190,7 +190,7 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
                 return (
                   <li key={m.id} className="flex min-h-11 items-center justify-between gap-2 py-1.5">
                     <span>
-                      {m.label} <span className="text-gray-600">· {m.percent}% · {formatCents(m.amountCents ?? percentOf(job.totalCents, m.percent), { cents: true })}</span>
+                      {m.label} <span className="text-gray-600">, {m.percent}%, {formatCents(m.amountCents ?? percentOf(job.totalCents, m.percent), { cents: true })}</span>
                       {m.paidAt ? (
                         <span className="block text-xs text-green-800">Paid</span>
                       ) : m.invoiceId ? (

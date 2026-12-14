@@ -280,7 +280,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                 <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span>
                     <Link href={`/quotes/${q.id}`} className="font-medium text-brand hover:underline">
-                      {q.number} · {q.displayName || job.title}
+                      {q.number}, {q.displayName || job.title}
                     </Link>
                     <span className="ml-2">
                       <Badge label={q.expired ? "Expired" : QUOTE_STATUS_LABEL[q.status]} tone={QUOTE_STATUS_TONE[q.status]} />
@@ -337,7 +337,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                       <p className="font-semibold text-gray-900">
                         {formatYmd(e.startDate)}
                         {e.endDate !== e.startDate ? ` – ${formatYmd(e.endDate)}` : ""}
-                        {e.startTime ? ` · ${e.startTime}${e.endTime ? `–${e.endTime}` : ""}` : ""}
+                        {e.startTime ? `, ${e.startTime}${e.endTime ? `–${e.endTime}` : ""}` : ""}
                       </p>
                       <p>
                         <Badge tone="bg-gray-100 text-gray-700" label={JOB_EVENT_LABEL[e.type]} /> {e.title}
@@ -401,7 +401,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                       </p>
                       <p className="text-gray-500">
                         {formatDateTime(f.createdAt)}
-                        {f.uploadedByName ? ` · ${f.uploadedByName}` : ""}
+                        {f.uploadedByName ? `, ${f.uploadedByName}` : ""}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         <ActionButton className="btn-secondary px-2 py-1 text-xs" label={`${f.onWorkOrder ? "Take off" : "Put on"} the work order: ${f.name}`} action={jobFileWorkOrderAction.bind(null, job.id, f.id, !f.onWorkOrder)}>
@@ -450,7 +450,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                   <li key={a.id}>
                     {a.body}
                     <div className="text-xs text-gray-500">
-                      {a.user?.name ?? "System"} · {formatDateTime(a.createdAt)}
+                      {a.user?.name ?? "System"}, {formatDateTime(a.createdAt)}
                     </div>
                   </li>
                 ))}

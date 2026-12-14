@@ -207,9 +207,9 @@ function UnscheduledCard({ item }: { item: Unscheduled }) {
       <p className="font-medium">{item.customer}</p>
       <p className="text-gray-600">{item.title}</p>
       <p className="text-gray-500">
-        {item.kind === "job" ? "Job" : "Service call"} · {item.minutes / 60} h{item.address ? ` · ${item.address.split(",")[0]}` : ""}
+        {item.kind === "job" ? "Job" : "Service call"}, {item.minutes / 60} h{item.address ? `, ${item.address.split(",")[0]}` : ""}
       </p>
-      {item.requested && <p className={`mt-0.5 font-medium ${item.visitId ? "text-red-700" : "text-amber-700"}`}>{item.visitId ? `Booked ${item.requested} · needs a tech` : `Requested ${item.requested}`}</p>}
+      {item.requested && <p className={`mt-0.5 font-medium ${item.visitId ? "text-red-700" : "text-amber-700"}`}>{item.visitId ? `Booked ${item.requested}, needs a tech` : `Requested ${item.requested}`}</p>}
     </li>
   );
 }
@@ -231,13 +231,13 @@ function VisitBlock({ v, color, style, compact }: { v: Visit; color: string; sty
       data-visit={v.id}
       style={{ ...style, borderLeftColor: color, transform: transform ? `translate(${transform.x}px, ${transform.y}px)` : undefined }}
       className={`cursor-grab overflow-hidden rounded border border-l-4 bg-white px-1.5 py-0.5 text-xs leading-tight shadow-sm ${isDragging ? "z-50 shadow-lg" : "z-10"} ${v.status === "done" ? "opacity-60" : ""}`}
-      title={`${v.customer} · ${v.title} · ${TIME.format(v.start)}–${TIME.format(v.end)}`}
+      title={`${v.customer}, ${v.title}, ${TIME.format(v.start)}–${TIME.format(v.end)}`}
     >
       <p className="font-semibold">{v.customer}</p>
       {!compact && <p className="truncate text-gray-600">{v.title}</p>}
       <p className="text-gray-500">
         {TIME.format(v.start)}
-        {v.kind === "estimate" ? " · est." : ""}
+        {v.kind === "estimate" ? ", est." : ""}
       </p>
     </div>
   );
@@ -461,7 +461,7 @@ function SlotFinder({ items, onBook }: { items: Unscheduled[]; onBook: (s: SlotR
                 </p>
                 <p className="text-xs text-gray-500">
                   {s.techName}
-                  {s.driveMinutes != null ? ` · ~${s.driveMinutes} min from ${s.fromWhere}` : ""}
+                  {s.driveMinutes != null ? `, ~${s.driveMinutes} min from ${s.fromWhere}` : ""}
                 </p>
               </div>
               <button className="btn-primary px-2 py-1 text-xs" onClick={() => onBook(s, item!)}>

@@ -72,10 +72,10 @@ export function TaskList({ tasks, users, today, about = true, empty = "No tasks.
             <div className="min-w-0 flex-1 text-sm">
               <p className={`font-medium ${t.doneAt ? "text-gray-500 line-through" : "text-gray-900"}`}>{t.title}</p>
               <p className="text-xs text-gray-500">
-                {t.dueOn && <span className={late ? "font-semibold text-red-700" : ""}>{late ? "Overdue · " : "Due "}{formatYmd(t.dueOn)}</span>}
-                {t.dueOn && " · "}
+                {t.dueOn && <span className={late ? "font-semibold text-red-700" : ""}>{late ? "Overdue, " : "Due "}{formatYmd(t.dueOn)}</span>}
+                {t.dueOn && ", "}
                 {t.assignedTo?.name ?? "Anyone"}
-                {t.doneAt && ` · done by ${t.doneByName || "someone"}`}
+                {t.doneAt && `, done by ${t.doneByName || "someone"}`}
               </p>
               {about && (t.deal || t.job) && (
                 <p className="text-xs">

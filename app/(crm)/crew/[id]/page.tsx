@@ -46,7 +46,7 @@ export default async function CrewMemberPage({ params }: PageProps<"/crew/[id]">
         </div>
         <p className="text-sm text-gray-600">
           {[WORKER_KIND_LABEL[w.kind], w.trade, w.businessName, payLine(w)].filter(Boolean).join(", ")}
-          {" · "}
+          {", "}
           <a href={`tel:${w.phone}`} className="underline">
             {formatPhone(w.phone)}
           </a>
@@ -213,7 +213,7 @@ export default async function CrewMemberPage({ params }: PageProps<"/crew/[id]">
                   {l.action}
                   {l.detail && <span className="text-gray-600">: {l.detail}</span>}
                   <div className="text-xs text-gray-500">
-                    {l.actorName} · {formatDateTime(l.createdAt)}
+                    {l.actorName}, {formatDateTime(l.createdAt)}
                   </div>
                 </li>
               ))}

@@ -39,7 +39,7 @@ export default async function CustomerQuotePage({ params }: PageProps<"/q/[token
                   <span>
                     <Link href={`/co/${c.token}`} className="font-medium text-brand underline">
                       {c.number}
-                      {c.title ? ` · ${c.title}` : ""}
+                      {c.title ? `, ${c.title}` : ""}
                     </Link>
                     <span className="ml-2 text-gray-500">{c.status === "sent" ? "Waiting for your approval" : CHANGE_ORDER_STATUS_LABEL[c.status]}</span>
                   </span>

@@ -127,8 +127,8 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   "Heard about us" (new lead + lead page; the sales report adds them up), Bulldog's deal Lead source offers them as you type.
   Rename carries over to the records; turning one off keeps it on them. Degree's old Source (phone/web form/Claude) stays.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
-  keeps its purple + Montserrat heads. Layouts and wiring unchanged. Remaining Hallmark items: inline middle-dot meta lines
-  (about 100, six are checked by tests), status colours (emerald/amber/red) still Tailwind defaults.
+  keeps its purple + Montserrat heads. Layouts and wiring unchanged. Middle-dot meta lines are now commas (six that tests
+  check are kept); red/green/amber are remapped to the theme's error/success/ochre.
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

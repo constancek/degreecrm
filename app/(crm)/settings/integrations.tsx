@@ -88,7 +88,7 @@ export function CalendarPanel(props: { connected: boolean; email: string | null;
           <>
             <span className="text-green-700">
               Connected{props.email ? ` as ${props.email}` : ""}
-              {props.connectedAt ? ` · ${formatDateTime(props.connectedAt)}` : ""}
+              {props.connectedAt ? `, ${formatDateTime(props.connectedAt)}` : ""}
             </span>
             <form action={disconnectCalendarAction}>
               <button className="text-red-700 underline">Disconnect</button>

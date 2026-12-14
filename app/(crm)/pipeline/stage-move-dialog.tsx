@@ -65,7 +65,7 @@ export function StageMoveDialog(props: {
     scheduleEstimate: p.techId ? "Book & text customer" : "Book without a tech",
     assignTech: "Assign & text customer",
     visitStatus: plan.kind === "visitStatus" && plan.status === "en_route" ? "On my way" : "Arrived",
-    reschedule: "Cancel visit · needs reschedule",
+    reschedule: "Cancel visit (needs reschedule)",
     decline: "Mark declined",
     sendProposal: "Send proposal",
     recordApproval: "Record approval",
@@ -187,7 +187,7 @@ export function StageMoveDialog(props: {
             <select className="input" aria-label="Option approved" value={p.optionId} onChange={(e) => set({ optionId: e.target.value })}>
               {plan.options.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.title} · {o.total}
+                  {o.title}, {o.total}
                 </option>
               ))}
             </select>

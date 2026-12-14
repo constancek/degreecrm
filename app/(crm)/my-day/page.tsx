@@ -105,7 +105,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/my-day">) 
                 <div className="flex flex-col items-end gap-1.5 text-right">
                   <PhaseChip visit={stepInput(next)} />
                   <span className="text-xs text-gray-600">
-                    {next.kind === "estimate" ? "Service call" : "Job"} · {tradeLabel(next.lead.trade)}
+                    {next.kind === "estimate" ? "Service call" : "Job"}, {tradeLabel(next.lead.trade)}
                   </span>
                 </div>
               </div>

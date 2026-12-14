@@ -245,7 +245,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
             <section key={q.id} aria-label={`Proposal ${q.number}`} className="card flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
                 <Link href={`/quotes/${q.id}`} className="font-semibold text-brand hover:underline">
-                  Proposal {q.number} · {q.displayName || q.job.title}
+                  Proposal {q.number}, {q.displayName || q.job.title}
                 </Link>
                 <div className="mt-1">
                   <Badge label={q.expired ? "Expired" : QUOTE_STATUS_LABEL[q.status]} tone={QUOTE_STATUS_TONE[q.status]} />
@@ -302,7 +302,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
                     {cat && <div className="mb-1 text-xs font-medium text-gray-500">{cat}</div>}
                     <p className="break-words whitespace-pre-line">{a.body ?? a.type.replaceAll("_", " ")}</p>
                     <div className="mt-1 text-xs text-gray-500">
-                      {a.user?.name ?? (a.data && (a.data as { source?: string }).source === "dripjobs" ? "From DripJobs" : "System")} · {formatDateTime(a.createdAt)}
+                      {a.user?.name ?? (a.data && (a.data as { source?: string }).source === "dripjobs" ? "From DripJobs" : "System")}, {formatDateTime(a.createdAt)}
                     </div>
                   </li>
                 );

@@ -442,7 +442,7 @@ function ApproveDialog({ q, totals, packageName, onClose, onSubmit }: { q: Clien
           </p>
           <p className="mt-1 font-semibold">
             Total {formatCents(totals.totalCents, { cents: true })}
-            {totals.depositCents > 0 && ` · deposit to start ${formatCents(totals.depositCents, { cents: true })}`}
+            {totals.depositCents > 0 && `, deposit to start ${formatCents(totals.depositCents, { cents: true })}`}
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">

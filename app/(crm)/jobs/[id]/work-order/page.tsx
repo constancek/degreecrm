@@ -88,7 +88,7 @@ export default async function WorkOrderPage({ params }: PageProps<"/jobs/[id]/wo
                   <td className="py-1.5 pr-3 whitespace-nowrap">
                     {formatYmd(d.startDate)}
                     {d.endDate !== d.startDate ? ` – ${formatYmd(d.endDate)}` : ""}
-                    {d.startTime ? ` · ${d.startTime}${d.endTime ? `–${d.endTime}` : ""}` : ""}
+                    {d.startTime ? `, ${d.startTime}${d.endTime ? `–${d.endTime}` : ""}` : ""}
                   </td>
                   <td className="py-1.5 pr-3">
                     <span className="font-medium">{JOB_EVENT_LABEL[d.type]}</span>
@@ -112,8 +112,8 @@ export default async function WorkOrderPage({ params }: PageProps<"/jobs/[id]/wo
           <div key={q.number} className="space-y-2">
             <h3 className="font-semibold">
               Proposal {q.number}
-              {q.title ? ` · ${q.title}` : ""}
-              {q.packageName ? ` · ${q.packageName}` : ""}
+              {q.title ? `, ${q.title}` : ""}
+              {q.packageName ? `, ${q.packageName}` : ""}
             </h3>
             <ol className="list-decimal space-y-1.5 pl-5 text-sm">
               {q.items.map((i, n) => (
@@ -136,7 +136,7 @@ export default async function WorkOrderPage({ params }: PageProps<"/jobs/[id]/wo
           <div key={c.number} className="space-y-2">
             <h3 className="font-semibold">
               Change order {c.number}
-              {c.title ? ` · ${c.title}` : ""}
+              {c.title ? `, ${c.title}` : ""}
             </h3>
             <ul className="list-disc space-y-1.5 pl-5 text-sm">
               {c.items.map((i, n) => (

@@ -79,7 +79,7 @@ export function DripJobsImport() {
                 <Link href="/quotes" className="text-brand underline">
                   See the proposals
                 </Link>
-                {" · "}
+                {", "}
               </>
             )}
             {done.deals.add > 0 && (
@@ -87,7 +87,7 @@ export function DripJobsImport() {
                 <Link href="/sales" className="text-brand underline">
                   See the sales pipeline
                 </Link>
-                {" · "}
+                {", "}
               </>
             )}
             <Link href="/jobs/board" className="text-brand underline">

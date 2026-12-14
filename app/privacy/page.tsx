@@ -4,7 +4,7 @@ import { getCompany, companyAddressLine } from "@/lib/services/company";
 import { formatPhone } from "@/lib/phone";
 
 export const metadata: Metadata = {
-  title: { absolute: "Privacy Policy · Degree of Comfort" },
+  title: { absolute: "Privacy Policy | Degree of Comfort" },
   description: "How Degree of Comfort collects, uses and protects information in its customer management system.",
 };
 

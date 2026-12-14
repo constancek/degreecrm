@@ -64,7 +64,7 @@ export default async function AppointmentPage({ params }: PageProps<"/my-day/[id
             <span className="font-semibold text-brand tabular-nums">
               {DAY.format(v.start)}, {visitWhen(v)}
             </span>{" "}
-            · {v.kind === "estimate" ? "Service call" : "Job"} · {tradeLabel(v.lead.trade)}
+            , {v.kind === "estimate" ? "Service call" : "Job"}, {tradeLabel(v.lead.trade)}
           </p>
         </div>
         <PhaseChip visit={stepInput(v)} />
@@ -181,7 +181,7 @@ async function Brief({ actor, visitId }: { actor: Actor; visitId: string }) {
             <Row k="Jobs done" v={String(history.jobsDone)} />
             <Row k="Paid to date" v={formatCents(history.paidCents)} />
             <Row k="Other requests" v={String(history.otherRequests)} />
-            {history.lastVisit && <Row k="Last visit" v={`${MONTH_YEAR.format(history.lastVisit.when)} · ${history.lastVisit.title}`} />}
+            {history.lastVisit && <Row k="Last visit" v={`${MONTH_YEAR.format(history.lastVisit.when)}, ${history.lastVisit.title}`} />}
           </dl>
           {history.declined.length > 0 && (
             <div className="mt-3 text-sm">
@@ -190,7 +190,7 @@ async function Brief({ actor, visitId }: { actor: Actor; visitId: string }) {
                 {history.declined.map((d) => (
                   <li key={d.title + d.when.toISOString()}>
                     {d.title}
-                    {d.reason && <span className="text-gray-600"> · {d.reason}</span>}
+                    {d.reason && <span className="text-gray-600">, {d.reason}</span>}
                   </li>
                 ))}
               </ul>
@@ -223,7 +223,7 @@ function factRows(f: PropertyFacts | null): [string, string][] {
     ["Floors", f.floorCount ? String(f.floorCount) : null],
     ["Heating", f.heatingType ?? null],
     ["Cooling", f.coolingType ?? null],
-    ["Last sold", f.lastSaleDate ? `${MONTH_YEAR.format(new Date(f.lastSaleDate))}${f.lastSalePrice ? ` · ${dollars(f.lastSalePrice)}` : ""}` : null],
+    ["Last sold", f.lastSaleDate ? `${MONTH_YEAR.format(new Date(f.lastSaleDate))}${f.lastSalePrice ? `, ${dollars(f.lastSalePrice)}` : ""}` : null],
     ["Est. value", f.valueEstimate ? dollars(f.valueEstimate) : null],
     ["Owner on record", f.ownerNames?.length ? f.ownerNames.join(", ") : null],
     ["Owner lives here", f.ownerOccupied == null ? null : f.ownerOccupied ? "Yes" : "No"],

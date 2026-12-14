@@ -9,7 +9,7 @@ const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["lati
 const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"], weight: ["500", "600", "700"] });
 
 export const metadata: Metadata = {
-  title: { default: "Degree of Comfort", template: "%s · Degree of Comfort" },
+  title: { default: "Degree of Comfort", template: "%s | Degree of Comfort" },
   robots: { index: false, follow: false },
 };
 

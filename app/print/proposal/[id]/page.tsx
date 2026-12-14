@@ -63,7 +63,7 @@ export default async function PrintProposal({ params, searchParams }: PageProps<
       <ProposalIntro view={view} />
 
       <section className="mt-6 rounded-lg border-2 border-brand p-5 break-inside-avoid">
-        <p className="text-xs font-semibold text-gray-500">Selected package · {TIER_LABELS[option.tier]}</p>
+        <p className="text-xs font-semibold text-gray-500">Selected package, {TIER_LABELS[option.tier]}</p>
         <div className="mt-1 flex items-start justify-between gap-6">
           <h2 className="text-xl font-semibold">{option.title}</h2>
           <OptionPrice option={option} taxLabel={view.taxLabel} />
@@ -120,7 +120,7 @@ export default async function PrintProposal({ params, searchParams }: PageProps<
             {view.termsVersion ? ` (version ${view.termsVersion})` : ""} in this document.
           </p>
           <p className="mt-1 text-xs text-gray-500">
-            {view.customerName} · {view.address} · Estimate {view.number}
+            {view.customerName}, {view.address}, Estimate {view.number}
           </p>
         </div>
         <div className="flex" style={{ gap: "0.5in" }}>
@@ -155,7 +155,7 @@ export default async function PrintProposal({ params, searchParams }: PageProps<
           <dl className="mt-4 grid grid-cols-[2.2in_1fr] gap-x-4 gap-y-1.5">
             <dt className="text-gray-500">Document</dt>
             <dd>
-              Estimate {view.number} for {view.customerName} · {option.title} · {formatCents(option.totalCents, { cents: true })}
+              Estimate {view.number} for {view.customerName}, {option.title}, {formatCents(option.totalCents, { cents: true })}
             </dd>
             <dt className="text-gray-500">Signed by</dt>
             <dd>
@@ -197,9 +197,9 @@ export default async function PrintProposal({ params, searchParams }: PageProps<
               const d = (a.data ?? {}) as { ip?: string };
               return (
                 <li key={a.id}>
-                  {AUDIT_TIME.format(a.createdAt)} · {AUDIT_LABEL[a.type] ?? a.type}
-                  {a.body ? ` · ${a.body}` : ""}
-                  {d.ip ? ` · IP ${d.ip}` : ""}
+                  {AUDIT_TIME.format(a.createdAt)}, {AUDIT_LABEL[a.type] ?? a.type}
+                  {a.body ? `, ${a.body}` : ""}
+                  {d.ip ? `, IP ${d.ip}` : ""}
                 </li>
               );
             })}

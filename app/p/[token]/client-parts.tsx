@@ -181,7 +181,7 @@ export function ProposalChooser({
         <section id="approve" className="mt-8 scroll-mt-4 rounded-xl border border-gray-200 bg-gray-50 p-5">
           <h2 className="text-lg font-semibold">You chose: {chosen.title}</h2>
           <p className="mt-1 text-sm text-gray-700">
-            Total {formatCents(chosen.totalCents, { cents: true })} · Deposit due on approval{" "}
+            Total {formatCents(chosen.totalCents, { cents: true })} . Deposit due on approval{" "}
             <strong>{formatCents(chosen.depositCents, { cents: true })}</strong> ({chosen.depositPercent}%)
           </p>
           {chosen.schedule.length > 0 && (

@@ -5,7 +5,7 @@ import { currentTerms } from "@/lib/services/terms";
 import { formatPhone } from "@/lib/phone";
 
 export const metadata: Metadata = {
-  title: { absolute: "Terms of Service · Degree of Comfort" },
+  title: { absolute: "Terms of Service | Degree of Comfort" },
   description: "Terms for using Degree of Comfort's booking form, proposal pages and staff CRM.",
 };
 

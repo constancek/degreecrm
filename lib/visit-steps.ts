@@ -63,7 +63,7 @@ export function visitSteps(v: VisitStepInput): Step[] {
 
 export const OUTCOME_LABEL: Record<string, string> = {
   work_now: "Work done the same visit",
-  return_visit: "Signed · return visit to schedule",
+  return_visit: "Signed, return visit to schedule",
   declined: "Estimate declined",
   estimate_later: "Estimate to follow",
   no_show: "Customer not home",

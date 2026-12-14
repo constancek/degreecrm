@@ -65,7 +65,7 @@ export default async function HomePage() {
               <Empty text="Nothing on the schedule today." />
             ) : (
               h.visits.map((v) => (
-                <Row key={v.id} href={`/leads/${v.leadId}`} title={`${clock(v.start)} · ${v.lead.customer.name}`} sub={[v.kind === "estimate" ? "Estimate" : "Job visit", v.tech?.name ?? "Needs tech", formatAddress(v.lead.property)].filter(Boolean).join(", ")} right={VISIT_STATUS[v.status] ?? v.status} />
+                <Row key={v.id} href={`/leads/${v.leadId}`} title={`${clock(v.start)}, ${v.lead.customer.name}`} sub={[v.kind === "estimate" ? "Estimate" : "Job visit", v.tech?.name ?? "Needs tech", formatAddress(v.lead.property)].filter(Boolean).join(", ")} right={VISIT_STATUS[v.status] ?? v.status} />
               ))
             )}
           </Panel>
@@ -73,7 +73,7 @@ export default async function HomePage() {
             {h.waiting.length === 0 ? (
               <Empty text="No estimates out right now." />
             ) : (
-              h.waiting.map((p) => <Row key={p.id} href={`/leads/${p.leadId}`} title={p.lead.customer.name} sub={`${p.lead.title} · ${p.status === "viewed" ? "Opened" : "Sent"} ${p.sentAt ? timeAgo(p.sentAt) : ""}`} />)
+              h.waiting.map((p) => <Row key={p.id} href={`/leads/${p.leadId}`} title={p.lead.customer.name} sub={`${p.lead.title}, ${p.status === "viewed" ? "Opened" : "Sent"} ${p.sentAt ? timeAgo(p.sentAt) : ""}`} />)
             )}
           </Panel>
           {h.money && h.unread > 0 && (
@@ -90,10 +90,10 @@ export default async function HomePage() {
             ) : (
               <>
                 {h.appointments.map((d) => (
-                  <Row key={d.id} href={`/sales/${d.id}`} title={`${clock(d.appointmentAt!)} · ${d.customer.name}`} sub={[d.appointmentType || "Appointment", d.title, d.appointmentWith && `with ${d.appointmentWith}`].filter(Boolean).join(", ")} />
+                  <Row key={d.id} href={`/sales/${d.id}`} title={`${clock(d.appointmentAt!)}, ${d.customer.name}`} sub={[d.appointmentType || "Appointment", d.title, d.appointmentWith && `with ${d.appointmentWith}`].filter(Boolean).join(", ")} />
                 ))}
                 {h.scheduleToday.map((e) => (
-                  <Row key={e.id} href={`/jobs/${e.job.id}?tab=schedule`} title={`${e.startTime ? `${e.startTime} · ` : ""}${e.title || e.job.title}`} sub={[JOB_EVENT_LABEL[e.type], e.job.number, e.job.customer?.name].filter(Boolean).join(", ")} />
+                  <Row key={e.id} href={`/jobs/${e.job.id}?tab=schedule`} title={`${e.startTime ? `${e.startTime}, ` : ""}${e.title || e.job.title}`} sub={[JOB_EVENT_LABEL[e.type], e.job.number, e.job.customer?.name].filter(Boolean).join(", ")} />
                 ))}
               </>
             )}
@@ -112,7 +112,7 @@ export default async function HomePage() {
               <Empty text="No open jobs." />
             ) : (
               h.openJobs.map((j) => (
-                <Row key={j.id} href={`/jobs/${j.id}`} title={`${j.number ?? ""} · ${j.title}`} sub={[j.customer?.name, j.startDate ? `Starts ${formatYmd(j.startDate)}` : ""].filter(Boolean).join(", ")} right={<Badge label={JOB_STATUS_LABEL[j.status]} tone={JOB_STATUS_TONE[j.status]} />} />
+                <Row key={j.id} href={`/jobs/${j.id}`} title={`${j.number ?? ""}, ${j.title}`} sub={[j.customer?.name, j.startDate ? `Starts ${formatYmd(j.startDate)}` : ""].filter(Boolean).join(", ")} right={<Badge label={JOB_STATUS_LABEL[j.status]} tone={JOB_STATUS_TONE[j.status]} />} />
               ))
             )}
           </Panel>

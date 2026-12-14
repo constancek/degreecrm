@@ -151,7 +151,7 @@ export function TermsSettings({ version, body, keyTerms }: { version: number | n
   const [state, action, pending] = useActionState(saveTermsAction, undefined);
   return (
     <section className="card p-4">
-      <h2 className="font-semibold">Terms &amp; Conditions {version ? <span className="text-sm font-normal text-gray-500">· version {version}</span> : null}</h2>
+      <h2 className="font-semibold">Terms &amp; Conditions {version ? <span className="text-sm font-normal text-gray-500">(version {version})</span> : null}</h2>
       <p className="mt-1 text-sm text-gray-600">
         Saving creates a new version. Proposals keep the version they were sent with, so a customer&apos;s agreement never
         changes after the fact. Have an attorney review this before real customers sign.

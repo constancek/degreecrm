@@ -5,7 +5,7 @@ import { formatPhone } from "@/lib/phone";
 import { BookingForm } from "./booking-form";
 
 export const metadata: Metadata = {
-  title: { absolute: "Request an appointment · Degree of Comfort" },
+  title: { absolute: "Request an appointment | Degree of Comfort" },
   robots: { index: false, follow: false },
 };
 

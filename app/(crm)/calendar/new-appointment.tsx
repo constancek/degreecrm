@@ -164,7 +164,7 @@ export function NewAppointmentDialog({
                             <span className="font-semibold">{r.customer}</span> – {r.title}
                             <span className="block text-gray-500">
                               {[r.address, r.phone].filter(Boolean).join(", ")}
-                              {disabled ? " · no job yet (the deposit creates it)" : ""}
+                              {disabled ? ", no job yet (the deposit creates it)" : ""}
                             </span>
                           </button>
                         </li>

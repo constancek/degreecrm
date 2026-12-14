@@ -46,7 +46,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
         [...days].map(([day, list]) => (
           <section key={day} aria-label={dayFmt.format(list[0]!.appointmentAt!)} className="card p-4">
             <h2 className="font-semibold">
-              {day === today ? "Today · " : ""}
+              {day === today ? "Today, " : ""}
               {dayFmt.format(list[0]!.appointmentAt!)}
             </h2>
             <ul className="mt-2 divide-y divide-gray-100">

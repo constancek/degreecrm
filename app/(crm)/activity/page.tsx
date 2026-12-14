@@ -50,10 +50,10 @@ export default async function ActivityPage({ searchParams }: PageProps<"/activit
                 <li key={a.id} className="py-2.5 text-sm">
                   <p className="break-words whitespace-pre-line text-gray-900">{a.body ?? a.type.replaceAll("_", " ")}</p>
                   <p className="mt-0.5 text-xs text-gray-500">
-                    {formatDateTime(a.createdAt)} · {a.user?.name ?? (a.data && (a.data as { source?: string }).source === "dripjobs" ? "From DripJobs" : "System or customer")}
+                    {formatDateTime(a.createdAt)}, {a.user?.name ?? (a.data && (a.data as { source?: string }).source === "dripjobs" ? "From DripJobs" : "System or customer")}
                     {a.deal && (
                       <>
-                        {" · "}
+                        {", "}
                         <Link href={`/sales/${a.deal.id}`} className="text-brand hover:underline">
                           Deal: {a.deal.title}
                         </Link>
@@ -61,13 +61,13 @@ export default async function ActivityPage({ searchParams }: PageProps<"/activit
                     )}
                     {a.job && (
                       <>
-                        {" · "}
+                        {", "}
                         <Link href={`/jobs/${a.job.id}`} className="text-brand hover:underline">
                           {a.job.number} {a.job.title}
                         </Link>
                       </>
                     )}
-                    {a.customer && !a.deal && !a.job && ` · ${a.customer.name}`}
+                    {a.customer && !a.deal && !a.job && `, ${a.customer.name}`}
                   </p>
                 </li>
               ))}

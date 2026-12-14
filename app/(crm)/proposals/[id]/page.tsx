@@ -61,7 +61,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
         </h1>
         <p className="text-sm text-gray-500">
           {STATUS[p.status]}
-          {p.aiModel ? ` · drafted by Claude (${p.aiModel})` : ""} · Sales tax{" "}
+          {p.aiModel ? `, drafted by Claude (${p.aiModel})` : ""} . Sales tax{" "}
           {p.taxLabel || (p.taxRateBps ? formatRate(p.taxRateBps) : "not found for this address")}
         </p>
         <ProposalEditor
@@ -121,7 +121,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
             )}
             {changeRequests.map((a) => (
               <div key={a.id}>
-                <p className="text-xs text-gray-600">Change request · {formatDateTime(a.createdAt)}</p>
+                <p className="text-xs text-gray-600">Change request, {formatDateTime(a.createdAt)}</p>
                 <p className="whitespace-pre-line text-gray-900">{(a.body ?? "").replace(/^Change request on estimate [^:]+: /, "")}</p>
               </div>
             ))}
@@ -132,12 +132,12 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
           <section className="card space-y-1 border-green-600 p-4 text-sm">
             <h2 className="font-semibold text-green-700">Signed ✓</h2>
             <p>
-              <strong>{signedOption.title}</strong> · {formatCents(signedOption.totalCents, { cents: true })}
+              <strong>{signedOption.title}</strong>, {formatCents(signedOption.totalCents, { cents: true })}
             </p>
             {signature && (
               <p className="text-gray-600">
-                {signature.signerName} ({signature.signerEmail}) · {formatDateTime(signature.signedAt)} · T&amp;C v{signature.termsVersion}
-                {signature.ip ? ` · IP ${signature.ip}` : ""}
+                {signature.signerName} ({signature.signerEmail}), {formatDateTime(signature.signedAt)}, T&amp;C v{signature.termsVersion}
+                {signature.ip ? `, IP ${signature.ip}` : ""}
               </p>
             )}
             <p className="pt-1">
@@ -150,7 +150,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
                 {p.depositInvoiceLink && (
                   <>
                     {" "}
-                    ·{" "}
+                    ,{" "}
                     <a href={p.depositInvoiceLink} target="_blank" rel="noreferrer" className="text-brand underline">
                       invoice
                     </a>
@@ -228,13 +228,13 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
                   : "Not texted. Copy the link and send it yourself."}
             </p>
             <p className="text-gray-600">
-              Sent {p.sentAt ? formatDateTime(p.sentAt) : "—"} · expires {p.expiresAt ? formatDateTime(p.expiresAt) : "—"}
+              Sent {p.sentAt ? formatDateTime(p.sentAt) : "—"}, expires {p.expiresAt ? formatDateTime(p.expiresAt) : "—"}
             </p>
             <p className="text-gray-600">
               {p.viewCount
-                ? `Viewed ${p.viewCount}× · last ${formatDateTime(p.lastViewedAt!)}`
+                ? `Viewed ${p.viewCount}×, last ${formatDateTime(p.lastViewedAt!)}`
                 : "Not opened yet"}
-              {p.lockedAt ? " · LOCKED after wrong answers" : ""}
+              {p.lockedAt ? ", LOCKED after wrong answers" : ""}
             </p>
             {p.selectedOptionId && (
               <p className="text-gray-600">

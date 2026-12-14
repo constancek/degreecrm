@@ -6,7 +6,7 @@ import { phaseLabel, visitPhase, visitSteps, type VisitStepInput } from "@/lib/v
 
 /**
  * "On the way · On site · Estimate · Signed · Wrapped up" with the current step marked. Phones show the bars
- * plus "Step 3 of 5 · Estimate"; wider screens label every step.
+ * plus "Step 3 of 5, Estimate"; wider screens label every step.
  */
 export function StepStrip({ visit }: { visit: VisitStepInput }) {
   const steps = visitSteps(visit);
@@ -32,7 +32,7 @@ export function StepStrip({ visit }: { visit: VisitStepInput }) {
       </ol>
       {at >= 0 && (
         <p aria-hidden className="mt-1.5 text-xs text-gray-600 sm:hidden">
-          Step {at + 1} of {steps.length} · <span className="font-semibold text-gray-900">{steps[at]!.label}</span>
+          Step {at + 1} of {steps.length}, <span className="font-semibold text-gray-900">{steps[at]!.label}</span>
         </p>
       )}
     </div>

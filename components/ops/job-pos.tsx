@@ -50,11 +50,11 @@ export function MissingMaterials({ items }: { items: ReturnType<typeof summarize
                   {i.qty} {i.unit} · {i.description}
                 </div>
                 <div className="text-xs text-gray-500">
-                  {i.location && `${i.location} · `}
+                  {i.location && `${i.location}, `}
                   <Link href={`/purchase-orders/${i.poId}`} className="underline">
                     {i.poNumber}
                   </Link>
-                  {i.vendor && ` · ${i.vendor}`}
+                  {i.vendor && `, ${i.vendor}`}
                 </div>
               </div>
               <Badge label={ITEM_STATUS_LABEL[i.status]} tone={ITEM_STATUS_TONE[i.status]} />

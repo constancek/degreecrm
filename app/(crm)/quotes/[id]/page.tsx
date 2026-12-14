@@ -267,8 +267,8 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                   {pk.description && <p className="mt-1 text-sm text-gray-600">{pk.description}</p>}
                   <p className="mt-2 text-xs text-gray-500">
                     {lines.length} line{lines.length === 1 ? "" : "s"}
-                    {pk.priceCents !== null ? " · typed price" : " · price adds up its lines"}
-                    {pk.priceCents !== null && !pk.taxManual ? " · no tax on the price" : ""}
+                    {pk.priceCents !== null ? ", typed price" : ", price adds up its lines"}
+                    {pk.priceCents !== null && !pk.taxManual ? ", no tax on the price" : ""}
                   </p>
                   {!ro && (
                     <div className="mt-3 flex gap-2">
@@ -486,7 +486,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
               <li key={a.id} className="text-sm">
                 <p className="text-gray-900">{a.body}</p>
                 <p className="text-xs text-gray-500">
-                  {formatDateTime(a.createdAt)} · {a.user?.name ?? ((a.data as { system?: string } | null)?.system || "System")}
+                  {formatDateTime(a.createdAt)}, {a.user?.name ?? ((a.data as { system?: string } | null)?.system || "System")}
                 </p>
               </li>
             ))}

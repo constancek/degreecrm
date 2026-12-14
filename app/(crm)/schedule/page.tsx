@@ -68,7 +68,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
     return `/schedule?${next}`;
   };
   const step = view === "month" ? (n: number) => addDaysYmd(`${date.slice(0, 7)}-15`, n * 30).slice(0, 7) + "-01" : (n: number) => addDaysYmd(date, n * 3);
-  const jobOptions = jobs.map((j) => ({ id: j.id, label: `${j.number} · ${j.title}${j.customer ? ` (${j.customer.name})` : ""}` }));
+  const jobOptions = jobs.map((j) => ({ id: j.id, label: `${j.number}, ${j.title}${j.customer ? ` (${j.customer.name})` : ""}` }));
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
@@ -164,12 +164,12 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
                     <Link key={e.id} href={`/jobs/${e.job.id}?tab=schedule`} className={`block rounded-md border-l-4 p-2 text-sm hover:brightness-95 ${TONE[e.type]}`}>
                       <span className="block text-xs font-semibold opacity-70">
                         {JOB_EVENT_LABEL[e.type]}
-                        {e.startTime && d === e.startDate ? ` · ${time12(e.startTime)}${e.endTime ? `–${time12(e.endTime)}` : ""}` : ""}
+                        {e.startTime && d === e.startDate ? `, ${time12(e.startTime)}${e.endTime ? `–${time12(e.endTime)}` : ""}` : ""}
                       </span>
                       <span className="block font-semibold">{e.title || e.job.title}</span>
                       <span className="block text-xs">
-                        {e.job.number} · {e.job.customer?.name}
-                        {e.job.property ? ` · ${e.job.property.street}, ${e.job.property.city}` : ""}
+                        {e.job.number}, {e.job.customer?.name}
+                        {e.job.property ? `, ${e.job.property.street}, ${e.job.property.city}` : ""}
                       </span>
                       {e.crew.length > 0 && <span className="block text-xs">Crew: {e.crew.join(", ")}</span>}
                       {e.user && <span className="block text-xs">In charge: {e.user.name}</span>}
@@ -191,11 +191,11 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
               {toSchedule.map((j) => (
                 <li key={j.id} className="py-2 text-sm">
                   <Link href={`/jobs/${j.id}?tab=schedule`} className="font-medium text-brand hover:underline">
-                    {j.number} · {j.title}
+                    {j.number}, {j.title}
                   </Link>
                   <span className="block text-xs text-gray-500">
                     {j.customer?.name}
-                    {j.startDate ? ` · planned start ${j.startDate}` : ""}
+                    {j.startDate ? `, planned start ${j.startDate}` : ""}
                   </span>
                 </li>
               ))}
@@ -210,11 +210,11 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
 
 function Chip({ e, d }: { e: ScheduleEvent; d: string }) {
   const starts = d === e.startDate;
-  const label = `${e.title || e.job.title} · ${e.job.customer?.name ?? e.job.number}`;
+  const label = `${e.title || e.job.title}, ${e.job.customer?.name ?? e.job.number}`;
   return (
     <Link
       href={`/jobs/${e.job.id}?tab=schedule`}
-      title={`${JOB_EVENT_LABEL[e.type]}: ${e.title || e.job.title} (${e.job.customer?.name ?? ""})${e.crew.length ? ` · Crew: ${e.crew.join(", ")}` : ""}`}
+      title={`${JOB_EVENT_LABEL[e.type]}: ${e.title || e.job.title} (${e.job.customer?.name ?? ""})${e.crew.length ? `, Crew: ${e.crew.join(", ")}` : ""}`}
       className={`block truncate rounded border-l-4 px-1.5 py-0.5 font-medium hover:brightness-95 ${TONE[e.type]} ${starts ? "" : "opacity-80"}`}
     >
       {starts && e.startTime ? `${time12(e.startTime)} ` : ""}

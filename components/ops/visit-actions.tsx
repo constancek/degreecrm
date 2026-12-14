@@ -255,7 +255,7 @@ export function VisitActions(props: {
                 )
               }
             >
-              Cancel visit · needs reschedule
+              Cancel visit (needs reschedule)
             </button>
             <p className="text-gray-700">The office gets an alert to rebook it.</p>
           </div>

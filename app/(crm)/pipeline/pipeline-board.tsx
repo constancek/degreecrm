@@ -219,7 +219,7 @@ function Card({ lead }: { lead: BoardLead }) {
       {(lead.noTech || lead.late || lead.fee) && (
         <div className="mt-1 flex flex-wrap gap-1 text-xs font-medium">
           {lead.noTech && <span className="rounded bg-red-100 px-1.5 py-0.5 text-red-800">No tech</span>}
-          {lead.late && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">Late · ~{lead.late}</span>}
+          {lead.late && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">Late, ~{lead.late}</span>}
           {lead.fee && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-700">{lead.fee}</span>}
         </div>
       )}

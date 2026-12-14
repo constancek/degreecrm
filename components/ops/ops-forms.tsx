@@ -90,7 +90,7 @@ export function VisitList({ visits, canEdit, techs = [], canText = false }: { vi
               <span className="text-gray-600">{v.kind === "estimate" ? "Service call" : "Job"}</span>
               <span className={v.techId ? "" : "font-medium text-red-700"}>{v.techName}</span>
               <span className="rounded bg-gray-100 px-1.5 text-xs capitalize">{v.status.replace("_", " ")}</span>
-              {v.lateEta && upcoming && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-800">Late · ~{v.lateEta}</span>}
+              {v.lateEta && upcoming && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-800">Late, ~{v.lateEta}</span>}
               {v.outcome && <span className="rounded bg-gray-100 px-1.5 text-xs">{v.outcome}</span>}
               {v.fee && <span className="rounded bg-gray-100 px-1.5 text-xs">{v.fee}</span>}
               {v.techId && (
@@ -190,7 +190,7 @@ function FlagRescheduleForm({ visitId, canText, onDone }: { visitId: string; can
             })
           }
         >
-          Cancel visit · needs reschedule
+          Cancel visit (needs reschedule)
         </button>
         <Status state={state} />
       </div>
@@ -273,8 +273,8 @@ export function TextThread({ send, messages, canText, reason, tall }: { send: (p
               <p className="whitespace-pre-wrap">{m.body}</p>
               <p className={`mt-0.5 text-xs ${m.direction === "out" ? "text-white/80" : "text-gray-500"}`}>
                 {m.when}
-                {m.by ? ` · ${m.by}` : ""}
-                {m.direction === "out" && m.status !== "sent" ? ` · ${m.status}` : ""}
+                {m.by ? `, ${m.by}` : ""}
+                {m.direction === "out" && m.status !== "sent" ? `, ${m.status}` : ""}
               </p>
             </div>
           </li>

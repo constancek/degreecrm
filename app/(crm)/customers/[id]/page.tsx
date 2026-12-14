@@ -658,7 +658,7 @@ export default async function CustomerPage({
                 <li key={a.id}>
                   {a.body ?? a.type.replaceAll("_", " ")}
                   <div className="text-xs text-gray-500">
-                    {a.user?.name ?? "System"} · {formatDateTime(a.createdAt)}
+                    {a.user?.name ?? "System"}, {formatDateTime(a.createdAt)}
                   </div>
                 </li>
               ))}

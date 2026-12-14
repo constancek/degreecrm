@@ -52,7 +52,7 @@ export function buildProposalView(p: SourceProposal, company: CompanyProfile, fa
   return {
     id: p.id,
     version: p.version,
-    /** "#1001" or "#1001 · rev 2". */
+    /** "#1001" or "#1001, rev 2". */
     number: estimateNumber(p),
     /** Issue date: when it was sent, else when it was written (preview of a draft). */
     issuedOn: DATE.format(p.sentAt ?? p.createdAt),

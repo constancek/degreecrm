@@ -32,7 +32,7 @@ export function SignedView(props: {
         <TierBadge tier={option.tier} recommended={false} />
         <h1 className="mt-1 text-xl font-semibold">{option.title}</h1>
         <p className="text-sm text-gray-700">
-          Total {formatCents(option.totalCents, { cents: true })} · {props.view.address}
+          Total {formatCents(option.totalCents, { cents: true })}, {props.view.address}
         </p>
         <details className="mt-3 text-sm">
           <summary className="cursor-pointer text-brand">What&apos;s included</summary>

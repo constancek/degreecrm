@@ -66,7 +66,7 @@ export default async function PortalPage({ params }: PageProps<"/portal/[token]"
             <h2 className="pt-2 text-lg font-semibold">Proposals</h2>
             <ul className="divide-y divide-gray-100">
               {p.quotes.map((q) => (
-                <Row key={q.token} href={`/q/${q.token}`} title={`${q.title} · ${q.number}`} sub={`${q.expired ? "Expired" : q.status === "sent" ? "Waiting for your answer" : QUOTE_STATUS_LABEL[q.status]} · ${day(q.date)}`} amount={money(q.totalCents)} note={q.status === "sent" && !q.expired ? "Needs your answer" : undefined} />
+                <Row key={q.token} href={`/q/${q.token}`} title={`${q.title}, ${q.number}`} sub={`${q.expired ? "Expired" : q.status === "sent" ? "Waiting for your answer" : QUOTE_STATUS_LABEL[q.status]}, ${day(q.date)}`} amount={money(q.totalCents)} note={q.status === "sent" && !q.expired ? "Needs your answer" : undefined} />
               ))}
             </ul>
           </section>
@@ -77,7 +77,7 @@ export default async function PortalPage({ params }: PageProps<"/portal/[token]"
             <h2 className="pt-2 text-lg font-semibold">Change orders</h2>
             <ul className="divide-y divide-gray-100">
               {p.changeOrders.map((c) => (
-                <Row key={c.token} href={`/co/${c.token}`} title={`${c.title || "Change order"} · ${c.number}`} sub={`${c.status === "sent" ? "Waiting for your approval" : CHANGE_ORDER_STATUS_LABEL[c.status]} · ${day(c.date)}`} amount={money(c.totalCents)} note={c.status === "sent" ? "Needs your approval" : undefined} />
+                <Row key={c.token} href={`/co/${c.token}`} title={`${c.title || "Change order"}, ${c.number}`} sub={`${c.status === "sent" ? "Waiting for your approval" : CHANGE_ORDER_STATUS_LABEL[c.status]}, ${day(c.date)}`} amount={money(c.totalCents)} note={c.status === "sent" ? "Needs your approval" : undefined} />
               ))}
             </ul>
           </section>
@@ -88,7 +88,7 @@ export default async function PortalPage({ params }: PageProps<"/portal/[token]"
             <h2 className="pt-2 text-lg font-semibold">Invoices</h2>
             <ul className="divide-y divide-gray-100">
               {p.invoices.map((i) => (
-                <Row key={i.token} href={`/i/${i.token}`} title={`${i.title} · Invoice ${i.number}`} sub={`${INVOICE_STATE_LABEL[i.state]} · due ${formatYmd(i.dueOn)}`} amount={money(i.totalCents)} note={i.balanceCents > 0 ? `${money(i.balanceCents)} left to pay` : undefined} />
+                <Row key={i.token} href={`/i/${i.token}`} title={`${i.title}, Invoice ${i.number}`} sub={`${INVOICE_STATE_LABEL[i.state]}, due ${formatYmd(i.dueOn)}`} amount={money(i.totalCents)} note={i.balanceCents > 0 ? `${money(i.balanceCents)} left to pay` : undefined} />
               ))}
             </ul>
           </section>

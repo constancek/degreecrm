@@ -299,7 +299,7 @@ function OptionEditor(props: {
         </div>
         <p className="mt-1 text-xs text-gray-600">
           {o.priceCents
-            ? `${formatCents(totals.subtotalCents, { cents: true })} + ${formatCents(totals.taxCents, { cents: true })} tax · deposit ${depositPct}%`
+            ? `${formatCents(totals.subtotalCents, { cents: true })} + ${formatCents(totals.taxCents, { cents: true })} tax, deposit ${depositPct}%`
             : "Enter the price the customer pays for this package."}
         </p>
       </div>

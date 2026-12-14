@@ -158,7 +158,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                       </span>
                     )}
                     <span className="text-gray-500">
-                      {p.viewCount ? `Viewed ${p.viewCount}× · last ${formatDateTime(p.lastViewedAt!)}` : p.sentAt ? "Not opened yet" : ""}
+                      {p.viewCount ? `Viewed ${p.viewCount}×, last ${formatDateTime(p.lastViewedAt!)}` : p.sentAt ? "Not opened yet" : ""}
                     </span>
                   </li>
                 );
@@ -176,7 +176,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                   <Link href={`/jobs/${j.id}`} className="font-medium text-brand hover:underline">
                     {j.title}
                   </Link>{" "}
-                  <span className="capitalize text-gray-600">· {j.status.replace("_", " ")}</span>
+                  <span className="capitalize text-gray-600">({j.status.replace("_", " ")})</span>
                 </li>
               ))}
             </ul>

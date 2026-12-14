@@ -356,7 +356,7 @@ function UploadBox({ label, hint, kind, s, upload, removeDoc, busy, extra, captu
       {extra}
       {doc ? (
         <div className="mt-3 flex items-center justify-between gap-2 text-sm">
-          <span className="truncate text-gray-600">{doc.filename}{doc.expiresOn ? ` · expires ${doc.expiresOn}` : ""}</span>
+          <span className="truncate text-gray-600">{doc.filename}{doc.expiresOn ? `, expires ${doc.expiresOn}` : ""}</span>
           <button type="button" className="shrink-0 text-rose-700 underline" disabled={busy} onClick={() => removeDoc(doc.id)}>Remove</button>
         </div>
       ) : (
