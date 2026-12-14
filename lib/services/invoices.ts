@@ -92,7 +92,7 @@ const invoiceInput = z
     dueOn: ymd,
     taxCents: cents,
     notes: z.string().trim().max(4000),
-    items: z.array(z.object({ description: z.string().trim().max(1000), qty: z.number().min(0, "Quantity can't be negative").max(1_000_000), unitCents: cents })).max(200, "An invoice can have up to 200 lines"),
+    items: z.array(z.object({ description: z.string().trim().max(1000), details: z.string().trim().max(8000).default(""), qty: z.number().min(0, "Quantity can't be negative").max(1_000_000), unitCents: cents })).max(200, "An invoice can have up to 200 lines"),
   })
   .refine((v) => v.dueOn >= v.issuedOn, { message: "The due date is before the invoice date", path: ["dueOn"] });
 export type InvoiceInput = z.input<typeof invoiceInput>;
@@ -227,9 +227,10 @@ export async function invoiceByToken(token: string) {
 }
 export const markInvoiceViewed = (id: string) => db.invoice.updateMany({ where: { id, viewedAt: null }, data: { viewedAt: new Date() } });
 
-export async function saveInvoiceSettings(actor: Actor, companyId: string, raw: { payInstructions: string; invoiceDueDays: number }) {
+export async function saveInvoiceSettings(actor: Actor, companyId: string, raw: { payInstructions: string; invoiceDueDays: number; address?: string }) {
   if (!isOwner(actor)) throw new ForbiddenError("Only the owner can change settings");
   const days = raw.invoiceDueDays;
   if (!Number.isInteger(days) || days < 0 || days > 120) throw new ValidationError("Days until due should be a whole number from 0 to 120");
-  await db.company.update({ where: { id: companyId }, data: { payInstructions: raw.payInstructions.trim().slice(0, 2000), invoiceDueDays: days } });
+  const address = raw.address === undefined ? undefined : raw.address.replace(/\r/g, "").trim().split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 5).join("\n").slice(0, 300);
+  await db.company.update({ where: { id: companyId }, data: { payInstructions: raw.payInstructions.trim().slice(0, 2000), invoiceDueDays: days, ...(address === undefined ? {} : { address }) } });
 }

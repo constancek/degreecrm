@@ -161,6 +161,26 @@ const fileSchema = z.object({
 });
 type ImportFile = z.infer<typeof fileSchema>;
 
+/** Scope text for a copied invoice line: the same-named line of the job's DripJobs proposal (the approved package's
+ *  first), its package, or its change order ("<name> Change order ..."). Empty when nothing matches. */
+export function invoiceLineDetails(quote: ImportFile["quotes"][number] | undefined, line: string): string {
+  if (!quote) return "";
+  const key = (s: string) => s.trim().toLowerCase();
+  const want = key(line);
+  const accepted = quote.accepted?.packageKey ?? null;
+  const items = [...quote.items].sort((a, b) => Number(b.packageKey === accepted || b.packageKey === null) - Number(a.packageKey === accepted || a.packageKey === null));
+  const hit = items.find((i) => key(i.name) === want && i.description.trim());
+  if (hit) return hit.description.trim();
+  const pkg = quote.packages.find((x) => key(x.name) === want && x.description.trim());
+  if (pkg) return pkg.description.trim();
+  const coName = want.replace(/\s+change order\b.*$/, "");
+  for (const co of quote.changeOrders) {
+    const i = co.items.find((x) => key(x.name) === coName && x.description.trim());
+    if (i) return i.description.trim();
+  }
+  return "";
+}
+
 export type DripJobsSummary = {
   customers: { add: number; matched: number; already: number };
   notes: number;
@@ -308,6 +328,7 @@ export async function importDripJobs(actor: Actor, raw: string) {
       const company = await bulldog(tx);
       const p = await plan(tx, file);
       const byRef = new Map(file.customers.map((c) => [c.ref, c]));
+      const quoteOfJob = new Map(file.quotes.map((q) => [q.jobRef, q]));
 
       // Customers: new ones get their address, lead source and DripJobs start date; existing ones are left as they are.
       const made = new Set<string>();
@@ -402,7 +423,7 @@ export async function importDripJobs(actor: Actor, raw: string) {
               sentAt: day(i.issuedOn),
               createdByName: "Copied from DripJobs",
               createdAt: day(i.issuedOn),
-              items: { create: i.items.map((it, n) => ({ sortOrder: n, description: it.description, qty: it.qty, unitCents: it.unitCents })) },
+              items: { create: i.items.map((it, n) => ({ sortOrder: n, description: it.description, details: invoiceLineDetails(quoteOfJob.get(j.ref), it.description), qty: it.qty, unitCents: it.unitCents })) },
             },
           });
           for (const pay of i.payments)

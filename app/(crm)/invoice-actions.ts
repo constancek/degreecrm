@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
 import { createInvoice, deleteDraftInvoice, deleteInvoicePayment, markSent, recordInvoicePayment, saveInvoice, saveInvoiceSettings, textInvoice, voidInvoice, type InvoiceInput, type InvoicePaymentInput } from "@/lib/services/invoices";
+import { removeCompanyLogo, saveCompanyLogo } from "@/lib/services/companies";
 import { requireOffice, type StaffActor } from "@/lib/session";
 
 async function run(id: string, fn: (user: StaffActor) => Promise<unknown>): Promise<{ error?: string; ok?: string }> {
@@ -68,10 +69,33 @@ export async function deleteInvoicePaymentAction(id: string, paymentId: string) 
 export async function saveInvoiceSettingsAction(companyId: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
   const user = await requireOffice();
   try {
-    await saveInvoiceSettings(user, companyId, { payInstructions: String(fd.get("payInstructions") ?? ""), invoiceDueDays: Number(String(fd.get("invoiceDueDays") ?? "").trim() || "NaN") });
+    await saveInvoiceSettings(user, companyId, { payInstructions: String(fd.get("payInstructions") ?? ""), invoiceDueDays: Number(String(fd.get("invoiceDueDays") ?? "").trim() || "NaN"), address: String(fd.get("address") ?? "") });
   } catch (e) {
     return { error: message(e) };
   }
   revalidatePath("/settings");
   return { ok: "Saved" };
+}
+
+export async function uploadCompanyLogoAction(companyId: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  const file = fd.get("logo");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose an image first" };
+  try {
+    await saveCompanyLogo(user, companyId, { body: Buffer.from(await file.arrayBuffer()), contentType: file.type });
+  } catch (e) {
+    return { error: message(e) };
+  }
+  revalidatePath("/settings");
+  return { ok: "Logo updated" };
+}
+
+export async function removeCompanyLogoAction(companyId: string): Promise<{ error?: string } | undefined> {
+  const user = await requireOffice();
+  try {
+    await removeCompanyLogo(user, companyId);
+  } catch (e) {
+    return { error: message(e) };
+  }
+  revalidatePath("/settings");
 }

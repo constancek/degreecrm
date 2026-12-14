@@ -94,3 +94,33 @@ export async function getProposalPdf(proposalId: string, optionId: string, opts:
   }
   return pdf;
 }
+
+// ---------- Bulldog documents (invoices, proposals) ----------
+
+export type PrintDoc = "invoice" | "quote";
+
+function signDoc(kind: PrintDoc, id: string, preview: boolean, exp: number) {
+  return createHmac("sha256", secret()).update(`print-doc:${kind}:${id}:${preview ? 1 : 0}:${exp}`).digest("base64url");
+}
+
+/** Short-lived signed URL of /print/<kind>/<id>; `preview` = the office's copy (drafts, unsent changes). */
+export function docPrintUrl(kind: PrintDoc, id: string, opts: { preview?: boolean } = {}) {
+  const exp = Date.now() + PRINT_LINK_TTL_MS;
+  const preview = Boolean(opts.preview);
+  const qs = new URLSearchParams({ exp: String(exp), sig: signDoc(kind, id, preview, exp), ...(preview ? { preview: "1" } : {}) });
+  return `${appUrl()}/print/${kind}/${id}?${qs}`;
+}
+
+export function verifyDocPrint(kind: PrintDoc, id: string, q: { exp?: unknown; sig?: unknown; preview?: unknown }): { ok: boolean; preview: boolean } {
+  const preview = q.preview === "1";
+  const expMs = Number(q.exp);
+  if (!Number.isFinite(expMs) || expMs < Date.now() || typeof q.sig !== "string") return { ok: false, preview };
+  const a = Buffer.from(q.sig);
+  const b = Buffer.from(signDoc(kind, id, preview, expMs));
+  return { ok: a.length === b.length && timingSafeEqual(a, b), preview };
+}
+
+/** The designed PDF of a Bulldog invoice or proposal (printed from its /print page, never cached: payments change it). */
+export function documentPdf(kind: PrintDoc, id: string, opts: { preview?: boolean } = {}): Promise<Buffer> {
+  return renderUrlToPdf(docPrintUrl(kind, id, opts));
+}

@@ -114,7 +114,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       <div className="space-y-4">
         <p className="text-sm text-gray-600">Degree of Comfort invoices come from QuickBooks; these settings are for Bulldog&apos;s own invoices.</p>
         {companies.map((c) => (
-          <InvoiceSettings key={c.id} companyId={c.id} name={c.name} payInstructions={c.payInstructions} dueDays={c.invoiceDueDays} />
+          <InvoiceSettings key={c.id} companyId={c.id} name={c.name} payInstructions={c.payInstructions} dueDays={c.invoiceDueDays} address={c.address} logo={c.logoPath ? `/brand/logo?company=${c.id}&v=${c.logoVersion}` : null} />
         ))}
       </div>
     );

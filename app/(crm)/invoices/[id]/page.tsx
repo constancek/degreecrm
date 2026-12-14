@@ -46,7 +46,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
           {editable ? (
             <InvoiceEditor
               key={inv.version}
-              inv={{ id, version: inv.version, sent: inv.status === "sent", title: inv.title, issuedOn: inv.issuedOn, dueOn: inv.dueOn, taxCents: inv.taxCents, notes: inv.notes, items: inv.items.map(({ id, description, qty, unitCents }) => ({ id, description, qty, unitCents })) }}
+              inv={{ id, version: inv.version, sent: inv.status === "sent", title: inv.title, issuedOn: inv.issuedOn, dueOn: inv.dueOn, taxCents: inv.taxCents, notes: inv.notes, items: inv.items.map(({ id, description, details, qty, unitCents }) => ({ id, description, details, qty, unitCents })) }}
               contractCents={inv.job.totalCents}
               leftToBillCents={contract.toBillCents}
             />

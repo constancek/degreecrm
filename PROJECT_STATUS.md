@@ -186,7 +186,11 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   it over native apps), both companies, everyone signed in (techs: their work). Categories Estimate / Project / Uncategorized;
   photos wait on the phone without signal and upload later. /photos, /photos/take, Photos section on lead/deal/job/visit pages.
   Later ideas, not built: GPS/address auto-pick, drawing on photos, before/after pairs, sharing a photo page with the customer.
-  Owner also asked (2026-12-14): DripJobs invoices are missing from the CRM, and the PDF looks too simple. Next up.
+- Bulldog document PDFs (2026-12-14): invoices and proposals print from designed pages (/print/invoice, /print/quote) with the
+  company logo, address, accent colour, line details, totals, payments, how to pay, terms and the approval. Logo + address per
+  company in Settings -> Invoices. Invoice lines have optional details (scope text). The DripJobs copy fills them from the
+  matching proposal / change order line. The owner still has to run Settings -> Copy from DripJobs (invoices + change orders
+  are in ~/Downloads/dripjobs-import.json; nothing was copied to production yet). Change orders have no PDF yet.
 
 ## Next
 0. TODO (owner parked it 2026-12-14): deploy the status page (~/degreecrm-status/README.md checklist: Cloudflare account, DNS, Resend sender, secrets, Vercel STATUS_SYNC_*).

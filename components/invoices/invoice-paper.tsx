@@ -45,6 +45,7 @@ export function InvoicePaper({ inv }: { inv: InvoiceView }) {
           <li key={i.id} className="flex justify-between gap-4 py-3">
             <div className="min-w-0">
               <div className="break-words whitespace-pre-line">{i.description}</div>
+              {i.details && <div className="mt-1 break-words whitespace-pre-line text-gray-600">{i.details}</div>}
               {i.qty !== 1 && (
                 <div className="text-gray-500">
                   {i.qty} at {usd(i.unitCents)}

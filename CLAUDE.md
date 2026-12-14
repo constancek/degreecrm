@@ -39,6 +39,8 @@ app/api/cron/tick         Vercel Cron, every minute (Bearer CRON_SECRET) → lib
 app/p/[token]             client proposal page: gate, options, key terms, PDF (pdf/route.ts); actions.ts
 app/terms/[version]       public T&C version (markdown from the DB)
 app/print/proposal/[id]   print-only page the PDF renderer opens via a short-lived HMAC link (lib/pdf.ts)
+app/print/invoice|quote/[id]  Bulldog invoice / proposal PDFs (lib/pdf.ts documentPdf, components/print/doc-parts.tsx);
+                          logo + address per company from Settings -> Invoices (Company.logoPath / address)
 app/brand/logo            company logo from private Blob, served on both hosts
 app/(crm)/proposals/[id]  editor, send panel, preview, staff PDF
 app/(crm)/pricebook       price book

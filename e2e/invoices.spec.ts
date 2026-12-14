@@ -10,7 +10,8 @@ test("bill part of a contract, the customer opens it, the office records the pay
   const stamp = Date.now();
 
   await page.goto("/settings?section=invoices");
-  await page.getByText(/: invoices$/).click();
+  await page.getByText(/: invoices and proposals$/).click();
+  await page.getByLabel("Company address, printed on invoices and proposals").fill("100 Test Street\nCincinnati, OH 45202");
   await page.getByLabel("How to pay, printed on every invoice").fill("Checks to Bulldog Remodel Group");
   await page.locator("form", { has: page.getByLabel("Days until due") }).getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();

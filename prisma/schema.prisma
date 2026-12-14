@@ -48,6 +48,11 @@ model Company {
   agreementVersion   Int               @default(1)
   /// How customers can pay, shown on every invoice, e.g. "Checks to Bulldog Remodel Group".
   payInstructions    String            @default("")
+  /// Mailing address printed on invoices and proposals (lines as typed).
+  address            String            @default("")
+  /// Logo on invoices and proposals (private blob, served by /brand/logo?company=<id>). Degree's customer pages use its profile logo.
+  logoPath           String?
+  logoVersion        Int               @default(0)
   /// Days until a new invoice is due.
   invoiceDueDays     Int               @default(7)
   /// Bulldog proposals: terms printed on every proposal (markdown), default sales tax and deposit, days until a proposal expires (0 = never).
@@ -1434,6 +1439,8 @@ model InvoiceItem {
   invoiceId   String
   sortOrder   Int
   description String
+  /// Scope of work under the line (markdown), e.g. copied from the proposal line.
+  details     String @default("")
   qty         Float  @default(1)
   unitCents   Int    @default(0)
 

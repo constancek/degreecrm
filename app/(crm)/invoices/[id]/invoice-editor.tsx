@@ -4,11 +4,11 @@ import { useEffect, useState, useTransition } from "react";
 import { formatCents, lineTotalCents, parseDollars, percentOf } from "@/lib/money";
 import { saveInvoiceAction } from "../../invoice-actions";
 
-type Inv = { id: string; version: number; sent: boolean; title: string; issuedOn: string; dueOn: string; taxCents: number; notes: string; items: { id: string; description: string; qty: number; unitCents: number }[] };
-type Line = { key: string; description: string; qty: string; price: string };
+type Inv = { id: string; version: number; sent: boolean; title: string; issuedOn: string; dueOn: string; taxCents: number; notes: string; items: { id: string; description: string; details: string; qty: number; unitCents: number }[] };
+type Line = { key: string; description: string; details: string; qty: string; price: string };
 
 let nextKey = 0;
-const blank = (): Line => ({ key: `new-${nextKey++}`, description: "", qty: "1", price: "" });
+const blank = (): Line => ({ key: `new-${nextKey++}`, description: "", details: "", qty: "1", price: "" });
 const show = (cents: number) => (cents ? (cents / 100).toFixed(2) : "");
 /** Blank is zero; null means it isn't a number, so it gets flagged instead of saved as $0. */
 const money = (s: string) => (s.trim() ? parseDollars(s) : 0);
@@ -16,7 +16,7 @@ const quantity = (s: string) => (/^\d+(\.\d+)?$/.test(s.trim()) ? Number(s) : nu
 
 export function InvoiceEditor({ inv, contractCents, leftToBillCents }: { inv: Inv; contractCents: number; leftToBillCents: number }) {
   const [h, setH] = useState({ title: inv.title, issuedOn: inv.issuedOn, dueOn: inv.dueOn, tax: show(inv.taxCents), notes: inv.notes });
-  const [lines, setLines] = useState<Line[]>(() => (inv.items.length ? inv.items.map((i) => ({ key: i.id, description: i.description, qty: String(i.qty), price: show(i.unitCents) })) : [{ ...blank(), key: "first" }]));
+  const [lines, setLines] = useState<Line[]>(() => (inv.items.length ? inv.items.map((i) => ({ key: i.id, description: i.description, details: i.details, qty: String(i.qty), price: show(i.unitCents) })) : [{ ...blank(), key: "first" }]));
   const [percent, setPercent] = useState("");
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
@@ -61,14 +61,14 @@ export function InvoiceEditor({ inv, contractCents, leftToBillCents }: { inv: In
   function save() {
     const taxCents = money(h.tax);
     if (taxCents == null) return setError("Sales tax isn't a dollar amount");
-    const items: { description: string; qty: number; unitCents: number }[] = [];
+    const items: { description: string; details: string; qty: number; unitCents: number }[] = [];
     for (const l of lines) {
       const name = l.description.trim() || "A line with no description";
       const unitCents = money(l.price);
       const qty = quantity(l.qty);
       if (unitCents == null) return setError(`${name}: the price isn't a dollar amount`);
       if (qty == null) return setError(`${name}: the quantity isn't a number`);
-      items.push({ description: l.description, qty, unitCents });
+      items.push({ description: l.description, details: l.details, qty, unitCents });
     }
     setError("");
     start(async () => {
@@ -137,6 +137,14 @@ export function InvoiceEditor({ inv, contractCents, leftToBillCents }: { inv: In
               >
                 ✕
               </button>
+              <textarea
+                aria-label="Details"
+                rows={1}
+                placeholder="Details for the customer (optional: scope, materials; - starts a bullet)"
+                className="input col-span-4 field-sizing-content text-sm sm:col-span-4"
+                value={l.details}
+                onChange={(e) => line(l.key, { details: e.target.value })}
+              />
             </li>
           ))}
         </ul>

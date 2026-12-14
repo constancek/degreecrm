@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { importDripJobs, previewDripJobsImport } from "@/lib/services/dripjobs-import";
+import { importDripJobs, invoiceLineDetails, previewDripJobsImport } from "@/lib/services/dripjobs-import";
 import { customerMoney } from "@/lib/services/customers";
 import { invoiceSums } from "@/lib/invoice-labels";
 import { makeUser, resetDb } from "./helpers";
@@ -181,5 +181,22 @@ describe("copy from DripJobs", () => {
     const lostDeal = structuredClone(FILE);
     lostDeal.deals[0]!.customerRef = "dj-contact:nobody";
     await expect(previewDripJobsImport(owner, JSON.stringify(lostDeal))).rejects.toThrow(/Deal "Chimney" points to a customer/);
+  });
+});
+
+describe("invoice line details from the proposal", () => {
+  const item = (name: string, description: string, packageKey: string | null) => ({ name, description, qty: 1, unit: "", unitCents: 100, taxable: true, optional: false, textOnly: false, packageKey });
+  const quote = {
+    accepted: { packageKey: "gold", totalCents: 100, on: null },
+    items: [item("Tile floor", "Basic tile", "silver"), item("Tile floor", "Porcelain tile, heated", "gold"), item("Haul away", "", null)],
+    packages: [{ key: "gold", name: "Gold Package", description: "Everything in Silver, plus heat", priceCents: null, taxManual: false, hideNotIncluded: false }],
+    changeOrders: [{ items: [{ name: "Extra outlet", description: "One GFCI outlet by the sink", qty: 1, unit: "", unitCents: 100, taxable: true }] }],
+  } as unknown as Parameters<typeof invoiceLineDetails>[0];
+  it("prefers the approved package's line, then packages, then change orders", () => {
+    expect(invoiceLineDetails(quote, "Tile floor")).toBe("Porcelain tile, heated");
+    expect(invoiceLineDetails(quote, "gold package")).toBe("Everything in Silver, plus heat");
+    expect(invoiceLineDetails(quote, "Extra outlet Change order from change order #12")).toBe("One GFCI outlet by the sink");
+    expect(invoiceLineDetails(quote, "Haul away")).toBe("");
+    expect(invoiceLineDetails(undefined, "Tile floor")).toBe("");
   });
 });
