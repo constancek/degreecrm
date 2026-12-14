@@ -13,7 +13,7 @@ test("invoice list: new job + invoice in one step, amount filter, receive paymen
   const create = page.getByRole("dialog", { name: "Create new invoice" });
   await create.getByLabel("Job name").fill(`List job ${stamp}`);
   await create.getByLabel("Customer name").fill(`Lee ${stamp}`);
-  await create.getByLabel("Phone").fill("5135550177");
+  await create.getByLabel("Phone").fill("5135550193");
   await create.getByLabel("Job address").fill("12 Oak St");
   await create.getByLabel("City").fill("Mason");
   if (shots) await page.screenshot({ path: `${shots}/invoice-new-dialog.png` });
