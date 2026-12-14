@@ -41,7 +41,7 @@ test("owner copies records in from DripJobs: preview, copy, then it shows on the
   await expect(card).toContainText("$6,000");
   await card.getByRole("link", { name: `DJ Sample ${stamp}` }).click();
   await expect(page.getByRole("region", { name: "Money" })).toContainText("$6,000.00");
-  await page.getByRole("navigation", { name: "Customer sections" }).getByRole("link", { name: "Activity" }).click();
+  await page.getByRole("navigation", { name: "Customer sections" }).getByRole("link", { name: /^Notes/ }).click();
   await expect(page.getByText(`Prefers mornings ${stamp}`)).toBeVisible();
   await switchCompany(page, "Degree");
 });
