@@ -10,9 +10,11 @@ import { createMockEmailClient, setEmailClient } from "@/lib/integrations/email"
 import { makeUser, resetDb } from "./helpers";
 
 beforeEach(resetDb);
-afterEach(() => {
+afterEach(async () => {
   setQuoClient(null);
   setEmailClient(null);
+  // The e2e run shares this database and expects Bulldog without a texting number.
+  await db.company.update({ where: { id: "bulldog" }, data: { textFrom: "" } });
 });
 afterAll(() => db.$disconnect());
 
