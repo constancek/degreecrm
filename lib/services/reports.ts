@@ -28,7 +28,7 @@ const daysLate = (dueOn: string, today: string) => Math.round((Date.parse(today)
 export async function moneyIn(actor: Actor, companyId: string, d: Dates) {
   ownerOnly(actor);
   const invoices = await db.invoicePayment.findMany({ where: { paidOn: between(d), invoice: { companyId } }, include: { invoice: { include: { job: { include: { customer: true } } } } } });
-  const rows = invoices.map((p) => ({ date: p.paidOn, who: p.invoice.job.customer?.name ?? p.invoice.job.title, what: `Invoice ${p.invoice.number}`, method: PAY_METHOD_LABEL[p.method], amountCents: p.amountCents }));
+  const rows = invoices.map((p) => ({ date: p.paidOn, who: p.invoice.job.customer?.name ?? p.invoice.job.title, what: `Invoice ${p.invoice.number}`, method: PAY_METHOD_LABEL[p.method], amountCents: p.amountCents - p.refundedCents }));
   if (companyId === "degree") {
     const who = { select: { title: true, customer: { select: { name: true } } } } as const;
     const [payments, bills] = await Promise.all([

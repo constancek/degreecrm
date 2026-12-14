@@ -26,6 +26,8 @@ export type CheckoutSession = {
   paymentStatus: string;
   amountTotal: number;
   metadata: Record<string, string>;
+  /** pi_… once paid (for refunds). */
+  paymentIntent: string | null;
 };
 
 export interface StripeClient {
@@ -33,12 +35,14 @@ export interface StripeClient {
   mode: string;
   createCheckout(input: CheckoutInput): Promise<CheckoutSession>;
   getCheckout(id: string): Promise<CheckoutSession>;
+  /** Refunds part or all of a paid PaymentIntent. */
+  refund(paymentIntent: string, amountCents: number, metadata: Record<string, string>): Promise<{ id: string; status: string }>;
 }
 
 export class StripeError extends Error {}
 
-type Raw = { id: string; url: string | null; status: string; payment_status: string; amount_total: number | null; metadata: Record<string, string> | null };
-const fromRaw = (r: Raw): CheckoutSession => ({ id: r.id, url: r.url, status: r.status, paymentStatus: r.payment_status, amountTotal: r.amount_total ?? 0, metadata: r.metadata ?? {} });
+type Raw = { id: string; url: string | null; status: string; payment_status: string; amount_total: number | null; metadata: Record<string, string> | null; payment_intent?: string | { id: string } | null };
+const fromRaw = (r: Raw): CheckoutSession => ({ id: r.id, url: r.url, status: r.status, paymentStatus: r.payment_status, amountTotal: r.amount_total ?? 0, metadata: r.metadata ?? {}, paymentIntent: typeof r.payment_intent === "string" ? r.payment_intent : (r.payment_intent?.id ?? null) });
 
 function form(input: CheckoutInput): URLSearchParams {
   const f = new URLSearchParams();
@@ -82,18 +86,30 @@ export function createStripeRestClient(secretKey: string): StripeClient {
       if (!/^cs_[\w]+$/.test(id)) throw new StripeError("Unknown checkout");
       return fromRaw(await call("GET", `/checkout/sessions/${id}`));
     },
+    async refund(paymentIntent, amountCents, metadata) {
+      const f = new URLSearchParams({ payment_intent: paymentIntent, amount: String(amountCents) });
+      for (const [k, v] of Object.entries(metadata)) f.set(`metadata[${k}]`, v);
+      const r = (await call("POST", "/refunds", f)) as unknown as { id: string; status: string };
+      return { id: r.id, status: r.status };
+    },
   };
 }
 
 /** The stand-in: sessions live in this process; `complete` is what its checkout page (or a test) calls. */
-export function createMockStripeClient(): StripeClient & { complete(id: string, outcome?: "paid" | "processing" | "failed"): CheckoutSession; sessions: Map<string, CheckoutSession & { input: CheckoutInput }> } {
+export function createMockStripeClient(): StripeClient & { complete(id: string, outcome?: "paid" | "processing" | "failed"): CheckoutSession; sessions: Map<string, CheckoutSession & { input: CheckoutInput }>; refunds: { paymentIntent: string; amountCents: number }[] } {
   const sessions = ((globalThis as Record<string, unknown>).__mockStripe ??= new Map()) as Map<string, CheckoutSession & { input: CheckoutInput }>;
+  const refunds = ((globalThis as Record<string, unknown>).__mockStripeRefunds ??= []) as { paymentIntent: string; amountCents: number }[];
   return {
     mode: "mock",
     sessions,
+    refunds,
+    async refund(paymentIntent, amountCents) {
+      refunds.push({ paymentIntent, amountCents });
+      return { id: `re_mock_${refunds.length}`, status: "succeeded" };
+    },
     async createCheckout(input) {
       const id = `mock_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-      const s = { id, url: `${appUrl()}/api/dev/stripe-checkout/${id}`, status: "open", paymentStatus: "unpaid", amountTotal: input.amountCents + input.feeCents, metadata: input.metadata, input };
+      const s = { id, url: `${appUrl()}/api/dev/stripe-checkout/${id}`, status: "open", paymentStatus: "unpaid", amountTotal: input.amountCents + input.feeCents, metadata: input.metadata, paymentIntent: null as string | null, input };
       sessions.set(id, s);
       return s;
     },
@@ -107,6 +123,7 @@ export function createMockStripeClient(): StripeClient & { complete(id: string, 
       if (!s) throw new StripeError("Unknown checkout");
       s.status = outcome === "failed" ? "expired" : "complete";
       s.paymentStatus = outcome === "paid" ? "paid" : "unpaid";
+      if (outcome === "paid") s.paymentIntent = `pi_mock_${id}`;
       if (outcome === "processing") s.metadata = { ...s.metadata, mockAsync: "1" };
       return s;
     },

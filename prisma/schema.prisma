@@ -1488,19 +1488,21 @@ model InvoiceItem {
 
 /// Money received, typed in by the office. Nothing is charged here.
 model InvoicePayment {
-  id          String           @id @default(cuid())
-  invoiceId   String
-  amountCents Int
-  paidOn      String
-  method      InvoicePayMethod
+  id            String           @id @default(cuid())
+  invoiceId     String
+  amountCents   Int
+  paidOn        String
+  method        InvoicePayMethod
   /// Check number, confirmation…
-  reference   String           @default("")
-  addedByName String           @default("")
+  reference     String           @default("")
+  addedByName   String           @default("")
   /// Convenience fee the customer paid on top (online payments); not part of the invoice.
-  feeCents    Int              @default(0)
+  feeCents      Int              @default(0)
   /// Online payments: the PaymentCheckout it came from.
-  checkoutId  String?          @unique
-  createdAt   DateTime         @default(now())
+  checkoutId    String?          @unique
+  /// Online payments: how much of `amountCents` was refunded through Stripe (counts as not paid).
+  refundedCents Int              @default(0)
+  createdAt     DateTime         @default(now())
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
 
@@ -2526,21 +2528,23 @@ model NotifyPref {
 
 /// One online payment attempt (Stripe Checkout) on an invoice. The payment is recorded once Stripe says it's paid.
 model PaymentCheckout {
-  id          String   @id @default(cuid())
-  companyId   String
-  invoiceId   String
-  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  id              String   @id @default(cuid())
+  companyId       String
+  invoiceId       String
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   /// Stripe Checkout Session id (cs_test_… / mock_…).
-  sessionId   String   @unique
+  sessionId       String   @unique
   /// card | ach
-  method      String
-  amountCents Int
-  feeCents    Int      @default(0)
+  method          String
+  amountCents     Int
+  feeCents        Int      @default(0)
   /// open | processing (bank payment on its way) | paid | failed | expired
-  status      String   @default("open")
-  paymentId   String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  status          String   @default("open")
+  paymentId       String?
+  /// Stripe PaymentIntent (pi_…), for refunds.
+  paymentIntentId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   @@index([invoiceId, createdAt])
 }

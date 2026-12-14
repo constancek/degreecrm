@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, switchCompany } from "./helpers";
+import { ORIGIN, login, switchCompany } from "./helpers";
 
 const shots = process.env.SHOTS;
 
@@ -68,6 +68,15 @@ test("online payments: the owner turns on card payments; the customer pays part 
   await expect(page.getByRole("listitem", { name: "Payment of $400.00" })).toContainText("+ $12.40 fee paid by the customer");
   await expect(page.getByRole("list", { name: "Online payment attempts" })).toContainText("Paid");
   if (shots) await page.screenshot({ path: `${shots}/invoice-office-online.png`, fullPage: true });
+
+  // The owner refunds $100 of it: owed again.
+  await page.getByRole("listitem", { name: "Payment of $400.00" }).getByRole("button", { name: "Refund" }).click();
+  const r = page.getByRole("dialog", { name: "Refund the $400.00 online payment" });
+  await r.getByLabel("Amount to refund ($)").fill("100");
+  await r.getByRole("button", { name: "Refund" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("$700.00 owed")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "Payment of $400.00" })).toContainText("Refunded $100.00");
   await ctx.close();
 });
 
@@ -125,4 +134,53 @@ test("Approve & Pay: the customer signs the proposal and pays the deposit by car
   await expect(c.getByRole("status").first()).toContainText("Your payment of $2,000.00 went through");
   await expect(c.getByRole("region", { name: "Pay your deposit" })).toHaveCount(0);
   await ctx.close();
+});
+
+test("financing: the widget shows on a sent proposal; Check my rate is logged and listed", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await switchCompany(page, "Bulldog", "/home");
+
+  await page.goto("/settings?section=payments");
+  const s = page.getByRole("region", { name: "Bulldog Remodel Group payments" });
+  await s.getByLabel("Add the financing widget to proposals").check();
+  await s.getByLabel("Your Acorn link").fill("https://acorn.example/apply/bulldog");
+  await s.getByLabel("Example rate for the estimate (APR %)").fill("9.99");
+  await s.getByLabel("Example term (months)").fill("120");
+  await s.getByRole("button", { name: "Save" }).click();
+  await expect(s.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+
+  await page.goto("/quotes?new=1");
+  const d = page.getByRole("dialog");
+  await d.getByLabel("New customer").check();
+  await d.getByLabel("Customer name").fill(`Riley ${stamp}`);
+  await d.getByLabel("Project name").fill(`Basement ${stamp}`);
+  await d.getByRole("button", { name: "Create proposal" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Proposal BRG-P-\d+$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Add Item", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill("Finish basement");
+  await page.getByRole("dialog").getByLabel("Price ($)").fill("10000");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("cell", { name: /^Finish basement/ })).toBeVisible();
+  await page.getByRole("button", { name: "Send: open link and copy it" }).click();
+  const link = (await page.getByText(/\/q\/[\w-]+$/).textContent())!.replace(/^Link( copied)?: /, "");
+
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const c = await ctx.newPage();
+  await c.goto(link);
+  const w = c.getByRole("region", { name: "Financing" });
+  await expect(w.getByRole("heading")).toHaveText(/Pay over time, from \$\d{3}\.\d{2}\/month/);
+  await expect(w).toContainText("Estimate at 9.99% APR for 120 months");
+  if (shots) await c.screenshot({ path: `${shots}/financing-widget.png`, fullPage: true });
+  const href = await w.getByRole("link", { name: "Check my rate" }).getAttribute("href");
+  const go = await page.request.get(`${ORIGIN}${new URL(href!, link).pathname}`, { headers: { host: "go.localhost:3100" }, maxRedirects: 0 });
+  expect(go.status()).toBe(303);
+  expect(go.headers().location).toBe("https://acorn.example/apply/bulldog");
+  await ctx.close();
+
+  await page.goto("/financing");
+  await expect(page.getByRole("row", { name: new RegExp(`Riley ${stamp}`) })).toContainText("Opened Check my rate");
+  if (shots) await page.screenshot({ path: `${shots}/financing-list.png`, fullPage: true });
 });

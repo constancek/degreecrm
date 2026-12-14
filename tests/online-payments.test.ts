@@ -7,7 +7,10 @@ import { createMockStripeClient, getStripeClient, setStripeClient, verifyStripeW
 import { feeFor, paymentSettingsOf, payOptionsSchema } from "@/lib/payment-options";
 import { setPdfRenderer } from "@/lib/pdf";
 import { createInvoice, getInvoice, markSent, saveInvoice } from "@/lib/services/invoices";
-import { depositChoices, handleStripeEvent, payChoices, savePaymentSettings, setPayOptions, startDepositCheckout, startInvoiceCheckout, syncCheckout } from "@/lib/services/online-payments";
+import { depositChoices, financingList, handleStripeEvent, openFinancing, payChoices, quoteFinancing, refundPayment, savePaymentSettings, setPayOptions, startDepositCheckout, startInvoiceCheckout, syncCheckout } from "@/lib/services/online-payments";
+import { monthlyPayment } from "@/lib/payment-options";
+import { handleFinancingEmail } from "@/lib/services/financing";
+import { deleteInvoicePayment } from "@/lib/services/invoices";
 import { acceptQuote, createQuote, markQuoteSent, saveQuoteItem } from "@/lib/services/quotes";
 import { createRemodelJob } from "@/lib/services/remodel-jobs";
 import { makeUser, resetDb } from "./helpers";
@@ -19,6 +22,7 @@ beforeEach(async () => {
   await resetDb();
   sentEmails.length = 0;
   stripe.sessions.clear();
+  stripe.refunds.length = 0;
   setEmailClient({ async send(i) { sentEmails.push(i); return { id: "e" }; } });
   setStripeClient(stripe);
   setPdfRenderer(async () => Buffer.from("%PDF-test"));
@@ -167,5 +171,58 @@ describe("webhook signatures", () => {
     expect(verifyStripeWebhook(body, `t=${t},v1=${"0".repeat(64)}`, "whsec_x")).toBeNull();
     expect(verifyStripeWebhook(body, `t=${t - 600},v1=${sig}`, "whsec_x")).toBeNull();
     expect(verifyStripeWebhook(body, null, "whsec_x")).toBeNull();
+  });
+});
+
+describe("refunds", () => {
+  it("the owner refunds part of an online payment; it's owed again; it can't be removed or over-refunded", async () => {
+    const { owner, inv } = await billed();
+    const office = await makeUser("office", "f@x.test", ["bulldog"]);
+    const id = (await startInvoiceCheckout(inv.token, { method: "card", amount: "1000" })).split("/").pop()!;
+    stripe.complete(id);
+    await syncCheckout(id);
+    const p = (await getInvoice(owner, inv.id)).payments[0]!;
+    await expect(refundPayment(office, p.id, 10_000)).rejects.toThrow(/owner/);
+    await expect(deleteInvoicePayment(owner, p.id)).rejects.toThrow(/Refund it instead/);
+    await refundPayment(owner, p.id, 25_000);
+    expect(stripe.refunds).toEqual([{ paymentIntent: `pi_mock_${id}`, amountCents: 25_000 }]);
+    expect((await getInvoice(owner, inv.id)).balanceCents).toBe(1_000_000 - 100_000 + 25_000);
+    await expect(refundPayment(owner, p.id, 80_000)).rejects.toThrow(/At most \$750.00/);
+  });
+});
+
+describe("financing (Acorn)", () => {
+  it("estimates a monthly payment the standard way", () => {
+    expect(monthlyPayment(1_200_000, 0, 12)).toBe(100_000);
+    expect(monthlyPayment(1_000_000, 999, 120)).toBe(13_210); // $10,000 at 9.99% for 10 years
+  });
+
+  it("shows on proposals when on, logs Check my rate, and lists Acorn's emails on the job", async () => {
+    const owner = await makeUser("owner", "owner@x.test");
+    await expect(savePaymentSettings(owner, "bulldog", settings({ financingOn: true, acornLink: "" }))).rejects.toThrow(/Acorn link/);
+    await expect(savePaymentSettings(owner, "bulldog", settings({ financingOn: true, acornLink: "https://acorn.example/apply", financingAprBps: 999, financingMonths: null }))).rejects.toThrow(/both/);
+    await savePaymentSettings(owner, "bulldog", settings({ financingOn: true, acornLink: "https://acorn.example/apply", financingAprBps: 999, financingMonths: 120 }));
+    const customer = await db.customer.create({ data: { name: "Lee Sample", email: "lee@customer.test" } });
+    const q = await createQuote(owner, "bulldog", { customerId: customer.id, title: "Kitchen" });
+    await saveQuoteItem(owner, q.id, null, { name: "Cabinets", description: "", qty: 1, unit: "ea", unitCents: 1_000_000, taxable: false, optional: false, textOnly: false, packageId: null });
+    await db.quote.update({ where: { id: q.id }, data: { taxRateBps: 0 } });
+    const { getQuote } = await import("@/lib/services/quotes");
+    expect(await quoteFinancing(await getQuote(owner, q.id))).toBeNull(); // draft: not shown
+    await markQuoteSent(owner, q.id);
+    const offer = await quoteFinancing(await getQuote(owner, q.id));
+    expect(offer!.estimate).toEqual({ monthlyCents: 13_210, aprBps: 999, months: 120 });
+    await setPayOptions(owner, { quoteId: q.id }, opts({ financing: false }));
+    expect(await quoteFinancing(await getQuote(owner, q.id))).toBeNull();
+    await setPayOptions(owner, { quoteId: q.id }, null);
+
+    expect(await openFinancing(q.token)).toBe("https://acorn.example/apply");
+    await openFinancing(q.token); // once an hour is enough
+    expect(await db.activity.count({ where: { type: "financing_opened" } })).toBe(1);
+
+    await handleFinancingEmail({ subject: "Approved", text: "Lee approved" }, async () => ({ isFinancingUpdate: true, status: "approved", customerName: "Lee Sample", customerEmail: "lee@customer.test", amountDollars: 10000, summary: "Approved for $10,000" }));
+    const list = await financingList(owner, "bulldog");
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ status: "approved", amountDollars: 10000, updates: 1, customer: { name: "Lee Sample" } });
+    expect(list[0]!.opened).not.toBeNull();
   });
 });

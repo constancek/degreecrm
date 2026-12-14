@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { clientUrl } from "@/lib/env";
 import { getStripeClient, type CheckoutSession } from "@/lib/integrations/stripe";
 import { formatCents, parseDollars } from "@/lib/money";
-import { feeFor, methodsFor, paymentSettingsOf, payOptionsOf, payOptionsSchema, type OnlineMethod, type PayOptions, type PaymentSettings } from "@/lib/payment-options";
+import { feeFor, financingOffer, methodsFor, paymentSettingsOf, payOptionsOf, payOptionsSchema, type OnlineMethod, type PayOptions, type PaymentSettings } from "@/lib/payment-options";
 import { Prisma } from "@/generated/prisma/client";
 import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
 import { recordActivity } from "./activity";
@@ -40,7 +40,7 @@ const feePct = (label: string) =>
     .int()
     .min(0, `${label} can't be negative`)
     .max(1000, `${label} can be up to 10%`);
-const strictOptions = z.object({ card: z.boolean(), ach: z.boolean(), alt: z.boolean(), waiveCardFee: z.boolean(), waiveAchFee: z.boolean() });
+const strictOptions = z.object({ card: z.boolean(), ach: z.boolean(), alt: z.boolean(), waiveCardFee: z.boolean(), waiveAchFee: z.boolean(), financing: z.boolean().default(true) });
 const settingsInput = z.object({
   cardOn: z.boolean(),
   cardFeeBps: feePct("The card fee"),
@@ -51,6 +51,15 @@ const settingsInput = z.object({
   altLabel: z.string().trim().min(1, "Name the alternative payment button").max(40, "Keep the button name under 40 characters"),
   altQuoteText: z.string().trim().max(4000),
   financingText: z.string().trim().max(4000),
+  financingOn: z.boolean().default(false),
+  acornLink: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || /^https:\/\/[^\s]+$/.test(v), "The Acorn link should start with https://")
+    .default(""),
+  financingAprBps: z.number().int().min(0).max(4000, "The example rate can be up to 40%").nullable().default(null),
+  financingMonths: z.number().int().min(6, "The example term is 6 to 240 months").max(240, "The example term is 6 to 240 months").nullable().default(null),
   deposit: strictOptions,
   invoice: strictOptions,
 });
@@ -60,6 +69,8 @@ export async function savePaymentSettings(actor: Actor, companyId: string, raw: 
   if (!isOwner(actor)) throw new ForbiddenError("Only the owner changes payment settings");
   await remodelCompany(actor, companyId);
   const input = settingsInput.parse(raw);
+  if (input.financingOn && !input.acornLink) throw new ValidationError("Add your Acorn link to show financing on proposals");
+  if ((input.financingAprBps === null) !== (input.financingMonths === null)) throw new ValidationError("For the monthly estimate, give both the example rate and the number of months (or neither)");
   await db.company.update({ where: { id: companyId }, data: { payments: input as Prisma.InputJsonValue } });
   return paymentSettingsOf(input);
 }
@@ -217,7 +228,7 @@ export async function syncCheckout(sessionId: string, opts: { failed?: boolean }
     if (amountCents < row.amountCents) {
       await recordActivity(db, by, { type: "online_overpaid", jobId: inv.jobId, body: `${formatCents(row.amountCents - amountCents, { cents: true })} more than was owed on ${inv.number} came in online. Refund it in Stripe.` });
     }
-    const done = await db.paymentCheckout.update({ where: { id: row.id }, data: { status: "paid", paymentId } });
+    const done = await db.paymentCheckout.update({ where: { id: row.id }, data: { status: "paid", paymentId, paymentIntentId: s.paymentIntent } });
     if (paymentId) {
       const { emailReceipt } = await import("./outbound");
       await emailReceipt(by, paymentId);
@@ -267,4 +278,86 @@ export async function checkoutsFor(actor: Actor, invoiceId: string) {
   const inv = await db.invoice.findUnique({ where: { id: invoiceId }, select: { companyId: true } });
   if (!inv || !canWorkIn(actor, inv.companyId)) throw new NotFoundError("Invoice not found");
   return db.paymentCheckout.findMany({ where: { invoiceId }, orderBy: { createdAt: "desc" }, take: 20 });
+}
+
+// ---------- financing (Acorn) ----------
+
+/** The financing widget on a proposal link: estimate on the proposal's total (the approved total once approved). */
+export async function quoteFinancing(q: { companyId: string; payOptions: unknown; status: string; acceptedTotalCents: number | null; totals: { totalCents: number } }) {
+  const c = await db.company.findUnique({ where: { id: q.companyId }, select: { payments: true } });
+  const s = paymentSettingsOf(c?.payments);
+  if (q.status !== "sent" && q.status !== "accepted") return null;
+  return financingOffer(s, payOptionsOf(q.payOptions, s.deposit), q.acceptedTotalCents ?? q.totals.totalCents);
+}
+
+/** "Check my rate": logs it for the office (once an hour per proposal) and returns the Acorn link. */
+export async function openFinancing(token: string) {
+  const { quoteByToken } = await import("./quotes");
+  const q = await quoteByToken(token);
+  if (!q) return null;
+  const offer = await quoteFinancing(q);
+  if (!offer) return null;
+  const s = paymentSettingsOf(q.company.payments);
+  const recent = await db.activity.findFirst({ where: { type: "financing_opened", quoteId: q.id, createdAt: { gte: new Date(Date.now() - 3_600_000) } } });
+  if (!recent) {
+    await recordActivity(db, SYSTEM("Customer"), { type: "financing_opened", jobId: q.jobId, quoteId: q.id, customerId: q.job.customerId, body: `${q.job.customer?.name ?? "The customer"} opened financing (Acorn) on proposal ${q.number} for ${formatCents(q.acceptedTotalCents ?? q.totals.totalCents)}` });
+    const { flushOutboxSoon } = await import("./outbox");
+    await flushOutboxSoon();
+  }
+  return s.acornLink;
+}
+
+/** Bulldog's Financing list: who opened financing and what Acorn said, newest first, one row per customer. */
+export async function financingList(actor: Actor, companyId: string) {
+  await remodelCompany(actor, companyId);
+  const rows = await db.activity.findMany({
+    where: { type: { in: ["financing_opened", "financing"] }, job: { companyId } },
+    orderBy: { createdAt: "desc" },
+    take: 500,
+    include: { customer: { select: { id: true, name: true } }, job: { select: { id: true, title: true, number: true } } },
+  });
+  const byCustomer = new Map<string, { customer: { id: string; name: string } | null; job: { id: string; title: string; number: string | null } | null; quoteId: string | null; status: string; amountDollars: number | null; at: Date; opened: Date | null; updates: number }>();
+  for (const r of rows) {
+    const key = r.customerId ?? r.jobId ?? r.id;
+    const data = (r.data ?? {}) as { status?: string; amountDollars?: number | null };
+    const cur = byCustomer.get(key);
+    if (!cur) {
+      byCustomer.set(key, { customer: r.customer, job: r.job, quoteId: r.quoteId, status: r.type === "financing" ? (data.status ?? "update") : "opened", amountDollars: r.type === "financing" ? (data.amountDollars ?? null) : null, at: r.createdAt, opened: r.type === "financing_opened" ? r.createdAt : null, updates: r.type === "financing" ? 1 : 0 });
+    } else {
+      if (r.type === "financing_opened" && !cur.opened) cur.opened = r.createdAt;
+      if (r.type === "financing") cur.updates++;
+    }
+  }
+  return [...byCustomer.values()];
+}
+
+// ---------- refunds ----------
+
+/**
+ * Owner: refunds part or all of an online payment through Stripe. The convenience fee stays with the company; the
+ * refunded amount stops counting as paid, so the invoice owes it again.
+ */
+export async function refundPayment(actor: Actor, paymentId: string, amountCents: number) {
+  if (!isOwner(actor)) throw new ForbiddenError("Only the owner refunds payments");
+  const p = await db.invoicePayment.findUnique({ where: { id: paymentId }, include: { invoice: true } });
+  if (!p || !canWorkIn(actor, p.invoice.companyId)) throw new NotFoundError("Payment not found");
+  if (!p.checkoutId) throw new ValidationError("Only online payments are refunded here. Refund other payments the way they were paid, then remove the payment.");
+  const checkout = await db.paymentCheckout.findUnique({ where: { id: p.checkoutId } });
+  if (!checkout?.paymentIntentId) throw new ValidationError("Stripe didn't give this payment an id to refund; refund it in Stripe's dashboard");
+  const left = p.amountCents - p.refundedCents;
+  if (!Number.isInteger(amountCents) || amountCents < 1) throw new ValidationError("Enter the amount to refund");
+  if (amountCents > left) throw new ValidationError(`At most ${formatCents(left, { cents: true })} can be refunded`);
+  const client = getStripeClient();
+  if (!client) throw new ValidationError("Stripe isn't connected");
+  // Claim the amount first so two clicks can't refund twice.
+  const claimed = await db.invoicePayment.updateMany({ where: { id: p.id, refundedCents: p.refundedCents }, data: { refundedCents: p.refundedCents + amountCents } });
+  if (!claimed.count) throw new ValidationError("This payment just changed; reload and try again");
+  try {
+    await client.refund(checkout.paymentIntentId, amountCents, { invoiceId: p.invoiceId, paymentId: p.id });
+  } catch (e) {
+    await db.invoicePayment.update({ where: { id: p.id }, data: { refundedCents: p.refundedCents } });
+    console.error("[refund]", e);
+    throw new ValidationError(e instanceof Error ? `Stripe didn't refund it: ${e.message}` : "Stripe didn't refund it");
+  }
+  await recordActivity(db, actor, { type: "payment_refunded", jobId: p.invoice.jobId, body: `Refunded ${formatCents(amountCents, { cents: true })} of a ${formatCents(p.amountCents, { cents: true })} online payment on ${p.invoice.number}` });
 }

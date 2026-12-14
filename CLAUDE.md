@@ -233,6 +233,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   (lib/payment-options.ts: fees, alternative payment, deposit/invoice defaults), `Quote.payOptions` / `Invoice.payOptions` (null =
   defaults), `Invoice.quoteId` = a proposal's deposit invoice (Approve & Pay). `PaymentCheckout` = one Stripe session; `syncCheckout`
   (customer's return + /api/webhooks/stripe) records the InvoicePayment once (`feeCents`, `checkoutId`) and emails the receipt.
+  Refunds: `refundPayment` (owner, online payments only; `InvoicePayment.refundedCents` stops counting as paid in `invoiceSums`).
+  Acorn (Bulldog): `Company.payments.financingOn/acornLink/financingAprBps/financingMonths`, widget on /q (`quoteFinancing`),
+  /q/<token>/financing logs `financing_opened` and redirects; financing.ts puts Acorn emails on that job; /financing lists them.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

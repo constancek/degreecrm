@@ -25,13 +25,14 @@ export const INVOICE_STATE_TONE: Record<InvoiceState, string> = {
   void: "bg-gray-100 text-gray-600",
 };
 
-type Sums = { status: InvoiceStatus; dueOn: string; taxCents: number; items: { qty: number; unitCents: number }[]; payments: { amountCents: number }[] };
+type Sums = { status: InvoiceStatus; dueOn: string; taxCents: number; items: { qty: number; unitCents: number }[]; payments: { amountCents: number; refundedCents?: number }[] };
 
 /** Total, received, still owed, and where it stands on `today` (YYYY-MM-DD). */
 export function invoiceSums(inv: Sums, today: string) {
   const subtotalCents = inv.items.reduce((s, i) => s + lineTotalCents(i), 0);
   const totalCents = subtotalCents + inv.taxCents;
-  const paidCents = inv.payments.reduce((s, p) => s + p.amountCents, 0);
+  // Money refunded through Stripe no longer counts as paid.
+  const paidCents = inv.payments.reduce((s, p) => s + p.amountCents - (p.refundedCents ?? 0), 0);
   const balanceCents = inv.status === "void" ? 0 : totalCents - paidCents;
   const state: InvoiceState =
     inv.status !== "sent" ? inv.status : balanceCents <= 0 ? "paid" : inv.dueOn < today ? "overdue" : paidCents > 0 ? "partial" : "sent";

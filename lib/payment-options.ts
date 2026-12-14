@@ -13,6 +13,8 @@ export const payOptionsSchema = z.object({
   alt: bool(true),
   waiveCardFee: bool(false),
   waiveAchFee: bool(false),
+  /** Proposals: show the financing widget (when financing is on in Settings). */
+  financing: bool(true),
 });
 export type PayOptions = z.infer<typeof payOptionsSchema>;
 
@@ -29,6 +31,13 @@ export const paymentSettingsSchema = z.object({
   altQuoteText: z.string().max(4000).catch("").default(""),
   /** Shown on the customer's financing choice. */
   financingText: z.string().max(4000).catch("").default(""),
+  /** Acorn Finance widget on proposals (DripJobs "Add Financing widget option to proposals"). */
+  financingOn: bool(false),
+  /** The company's own Acorn application link. */
+  acornLink: z.string().max(500).catch("").default(""),
+  /** For the "From $X/month" estimate; both set or no estimate. APR in basis points (999 = 9.99%). */
+  financingAprBps: z.number().int().min(0).max(4000).nullable().catch(null).default(null),
+  financingMonths: z.number().int().min(6).max(240).nullable().catch(null).default(null),
   deposit: payOptionsSchema.catch(payOptionsSchema.parse({})).default(payOptionsSchema.parse({})),
   invoice: payOptionsSchema.catch(payOptionsSchema.parse({ card: false })).default(payOptionsSchema.parse({ card: false })),
 });
@@ -61,4 +70,19 @@ export function methodsFor(s: PaymentSettings, o: PayOptions, connected: boolean
   if (s.cardOn && o.card) out.push("card");
   if (s.achOn && o.ach) out.push("ach");
   return out;
+}
+
+/** Monthly payment on `principalCents` over `months` at `aprBps` (standard amortization), rounded up to the cent. */
+export function monthlyPayment(principalCents: number, aprBps: number, months: number): number {
+  if (principalCents <= 0 || months <= 0) return 0;
+  const r = aprBps / 10_000 / 12;
+  if (r === 0) return Math.ceil(principalCents / months);
+  return Math.ceil((principalCents * r) / (1 - Math.pow(1 + r, -months)));
+}
+
+/** The financing widget for an amount, or null when it shouldn't show. */
+export function financingOffer(s: PaymentSettings, o: PayOptions, amountCents: number) {
+  if (!s.financingOn || !o.financing || !/^https:\/\//.test(s.acornLink) || amountCents <= 0) return null;
+  const estimate = s.financingAprBps !== null && s.financingMonths !== null ? { monthlyCents: monthlyPayment(amountCents, s.financingAprBps, s.financingMonths), aprBps: s.financingAprBps, months: s.financingMonths } : null;
+  return { estimate, text: s.financingText };
 }

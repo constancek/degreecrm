@@ -11,6 +11,12 @@ import { ValidationError } from "@/lib/services/actor";
 import { savePaymentSettings, setPayOptions } from "@/lib/services/online-payments";
 
 const on = (fd: FormData, k: string) => fd.get(k) === "on";
+function months(fd: FormData) {
+  const raw = String(fd.get("financingMonths") ?? "").trim();
+  if (!raw) return null;
+  if (!/^\d{1,3}$/.test(raw)) throw new ValidationError("The example term should be a number of months, like 120");
+  return Number(raw);
+}
 function pct(fd: FormData, k: string, label: string) {
   const raw = String(fd.get(k) ?? "").trim();
   if (!raw) return 0;
@@ -18,7 +24,7 @@ function pct(fd: FormData, k: string, label: string) {
   if (v === null) throw new ValidationError(`${label} should be a percent, like 3.1`);
   return v;
 }
-const options = (fd: FormData, p: string): PayOptions => ({ card: on(fd, `${p}card`), ach: on(fd, `${p}ach`), alt: on(fd, `${p}alt`), waiveCardFee: on(fd, `${p}waiveCardFee`), waiveAchFee: on(fd, `${p}waiveAchFee`) });
+const options = (fd: FormData, p: string): PayOptions => ({ card: on(fd, `${p}card`), ach: on(fd, `${p}ach`), alt: on(fd, `${p}alt`), waiveCardFee: on(fd, `${p}waiveCardFee`), waiveAchFee: on(fd, `${p}waiveAchFee`), financing: fd.has(`${p}financingShown`) ? on(fd, `${p}financing`) : true });
 
 export async function paymentSettingsAction(companyId: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
   const user = await requireOffice();
@@ -36,6 +42,10 @@ export async function paymentSettingsAction(companyId: string, _prev: FormResult
       altLabel: String(fd.get("altLabel") ?? ""),
       altQuoteText: String(fd.get("altQuoteText") ?? ""),
       financingText: String(fd.get("financingText") ?? ""),
+      financingOn: on(fd, "financingOn"),
+      acornLink: String(fd.get("acornLink") ?? ""),
+      financingAprBps: String(fd.get("financingApr") ?? "").trim() ? pct(fd, "financingApr", "The example rate") : null,
+      financingMonths: months(fd),
       deposit: options(fd, "deposit."),
       invoice: options(fd, "invoice."),
     });
@@ -55,4 +65,18 @@ export async function payOptionsAction(what: { invoiceId?: string; quoteId?: str
   }
   revalidatePath(path);
   return { ok: "Saved" };
+}
+
+export async function refundPaymentAction(paymentId: string, path: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  try {
+    const cents = parseDollars(String(fd.get("amount") ?? ""));
+    if (cents === null) throw new ValidationError("Enter the amount to refund");
+    const { refundPayment } = await import("@/lib/services/online-payments");
+    await refundPayment(user, paymentId, cents);
+  } catch (err) {
+    return { error: message(err) };
+  }
+  revalidatePath(path);
+  return { ok: "Refunded" };
 }

@@ -193,6 +193,7 @@ export async function deleteInvoicePayment(actor: Actor, paymentId: string) {
   if (!p) throw new NotFoundError("Payment not found");
   const inv = await getInvoice(actor, p.invoiceId);
   if (!isOwner(actor)) throw new ForbiddenError("Only the owner can remove a payment");
+  if (p.checkoutId) throw new ValidationError("This was paid online. Refund it instead of removing it.");
   await db.$transaction(async (tx) => {
     await lock(tx, inv.id);
     await tx.invoicePayment.delete({ where: { id: paymentId } });

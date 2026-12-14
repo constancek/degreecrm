@@ -10,7 +10,8 @@ import { companyLook, listCompanyDocuments } from "@/lib/services/company-look";
 import { CustomerQuote } from "./quote-client";
 import { PayBox } from "@/components/payments/pay-box";
 import { CheckoutNote } from "@/components/payments/checkout-note";
-import { checkoutOutcome, depositChoices, depositInvoiceIds } from "@/lib/services/online-payments";
+import { FinancingWidget } from "@/components/payments/financing-widget";
+import { checkoutOutcome, depositChoices, depositInvoiceIds, quoteFinancing } from "@/lib/services/online-payments";
 import { payDepositAction } from "./actions";
 
 // Bulldog customers: Bulldog's tab icon and name, not Degree's.
@@ -34,6 +35,7 @@ export default async function CustomerQuotePage({ params, searchParams }: PagePr
   const depositIds = q.status === "accepted" ? await depositInvoiceIds(q.id) : [];
   const outcome = depositIds.length ? await checkoutOutcome(typeof checkout === "string" ? checkout : undefined, depositIds) : null;
   const deposit = q.status === "accepted" ? await depositChoices(q.id) : null;
+  const financing = await quoteFinancing(q);
   const changes = q.status === "accepted" ? await customerChangeOrders(q.id) : [];
   const accepted = changes.filter((c) => c.status === "accepted");
   const base = q.acceptedTotalCents ?? 0;
@@ -46,6 +48,7 @@ export default async function CustomerQuotePage({ params, searchParams }: PagePr
         {outcome && <CheckoutNote outcome={outcome} />}
         {deposit?.choices && deposit.choices.methods.length > 0 && <PayBox title="Pay your deposit" choices={deposit.choices} action={payDepositAction.bind(null, token)} fixedAmount />}
         <CustomerQuote q={clientQuote(q)} token={token} brand={brand} />
+        {financing && <FinancingWidget href={`/q/${token}/financing`} offer={financing} />}
         {changes.length > 0 && (
           <section aria-labelledby="co-heading" className="rounded-xl bg-white p-5 shadow-sm">
             <h2 id="co-heading" className="text-lg font-semibold">

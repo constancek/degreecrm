@@ -1,4 +1,6 @@
 import { PayOptionsForm } from "@/components/payments/payment-settings";
+import { FormDialog } from "@/components/ui/form-dialog";
+import { refundPaymentAction } from "../../payment-actions";
 import { paymentSettingsOf } from "@/lib/payment-options";
 import { checkoutsFor, invoicePayOptions, stripeStatus } from "@/lib/services/online-payments";
 import type { Metadata } from "next";
@@ -112,9 +114,19 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                           <span className="font-medium tabular-nums">{formatCents(p.amountCents, { cents: true })}</span> {PAY_METHOD_LABEL[p.method]}
                           {p.checkoutId ? " online" : ""}
                           {p.feeCents > 0 ? <span className="text-gray-500"> (+ {formatCents(p.feeCents, { cents: true })} fee paid by the customer)</span> : null}
+                          {p.refundedCents > 0 ? <span className="block font-medium text-rose-800">Refunded {formatCents(p.refundedCents, { cents: true })}</span> : null}
                           <span className="block text-gray-500">{[formatYmd(p.paidOn), p.reference, p.addedByName && `added by ${p.addedByName}`].filter(Boolean).join(", ")}</span>
                         </span>
-                        {user.role === "owner" && <RemovePayment id={id} paymentId={p.id} amount={formatCents(p.amountCents)} />}
+                        {user.role === "owner" && !p.checkoutId && <RemovePayment id={id} paymentId={p.id} amount={formatCents(p.amountCents)} />}
+                        {user.role === "owner" && p.checkoutId && p.amountCents > p.refundedCents && (
+                          <FormDialog button="Refund" title={`Refund the ${formatCents(p.amountCents, { cents: true })} online payment`} submit="Refund" action={refundPaymentAction.bind(null, p.id, `/invoices/${id}`)}>
+                            <p className="text-sm text-gray-600">Stripe sends the money back to the customer&apos;s card or bank. The convenience fee isn&apos;t refunded. The refunded amount is owed on the invoice again.</p>
+                            <label className="block">
+                              <span className="label">Amount to refund ($)</span>
+                              <input name="amount" className="input w-40" inputMode="decimal" required defaultValue={((p.amountCents - p.refundedCents) / 100).toFixed(2)} />
+                            </label>
+                          </FormDialog>
+                        )}
                       </div>
                       <MessagePanel actor={user} kind="receipt" id={p.id} noun="receipt" path={`/invoices/${id}`} />
                     </li>

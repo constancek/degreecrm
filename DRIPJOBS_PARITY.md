@@ -33,7 +33,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | A12 | Display toggles | Qty only, hide bottom total, hide top deposit, hide bottom deposit, allow reject, allow change requests | Same | have |
 | A13 | Countersign | Toggle + signatory; company default signatory | Countersign switch + who signs (builder Settings tab), Countersign button after approval, printed on the PDF; company default in Settings -> Proposal page | have (2026-12-14) |
 | A14 | Deposit payment options | Accept card, waive card fee, accept ACH, waive ACH fee, allow alternative payment | Proposal Totals -> "How the customer can pay the deposit": card, waive card fee, ACH, waive ACH fee, alternative payment, or the Settings defaults (2026-12-14) | have (2026-12-14; Stripe test keys needed to try it for real) |
-| A15 | Financing widget | Acorn "From $X/month" on proposal; Financing list with application status | Degree only | missing **[account: Acorn]** |
+| A15 | Financing widget | Acorn "From $X/month" on proposal; Financing list with application status | Settings -> Payments -> Financing: widget on/off, Bulldog's Acorn link, example APR + months for "From $X/month" (labeled an estimate); per-proposal on/off; Financing list (menu) = who opened it + Acorn's emailed status, matched to the job (2026-12-14) | have (2026-12-14; needs Bulldog's Acorn link and its status emails forwarded) |
 | A16 | Expiration date | Per proposal | Per proposal + default days | have |
 | A17 | Salesperson | Per proposal | Per proposal | have |
 | A18 | Display name | Per proposal | Per proposal | have |
@@ -67,7 +67,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | B11 | Request changes | Message to the office | Yes | have |
 | B12 | Change orders on the proposal page | Pending + accepted change orders, approve change order, "Create additional change request" | Linked change orders shown; approve on its own page | partial |
 | B13 | Signed PDFs | Download signed proposal / signed change order PDF | Proposal PDF and change order PDF, both with signatures | have (2026-12-14) |
-| B14 | Financing "Check my rate" | Acorn | None | missing **[account: Acorn]** |
+| B14 | Financing "Check my rate" | Acorn | "Check my rate" on the proposal link opens the Acorn link and tells the office (bell / notification "Financing") (2026-12-14) | have (2026-12-14) |
 | B15 | Language picker | Customer picks language | None | missing **[decision]** |
 | B16 | Portal menu | My proposals, My invoices, Request appointment, Email settings (unsubscribe), website, reviews, social links, call button | Portal lists proposals / change orders / invoices | partial |
 | B17 | View tracking | Proposal viewed → notification | Activity + alert bell | have |
@@ -105,6 +105,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | E7 | Payment requests | Request part of the balance by email/text; cancel request | Invoice -> Payment requests: email or text a request for any amount up to the balance ({payment-request-amount}, DripJobs wording), now or later; cancel a scheduled one; "Mark as paid" records the payment for the amount asked (2026-12-14) | have (2026-12-14) |
 | E8 | Payment schedule on invoice | Yes | Percent-of-contract lines | partial |
 | E9 | Receive payment | Date, amount, method, ref #, note, deposit flag, **receipt by email/text** | Typed payments; "Email a receipt" when recording (Receipt Email template, BCC to the receipt address), "Email receipt" on each payment later (2026-12-14). DripJobs receipts are email only too. No deposit flag | partial |
+| E10a | Refunds | Refund an online payment | Owner: Refund on an online payment (part or all) through Stripe; refunded money is owed again; fee kept (2026-12-14) | have (2026-12-14) |
 | E10 | Online pay | Card / ACH, convenience fee, waive fee per invoice, alternative payment instructions | "Pay this invoice" on the invoice link: any amount up to the balance, card / ACH through Stripe Checkout with the fee on top, alternative payment button; recorded once Stripe says paid (ACH after it clears), fee kept on the payment, receipt emailed; per-invoice choices on the office invoice page (2026-12-14) | have (2026-12-14; Stripe test keys needed) |
 | E11 | Mark as paid / void / delete / attachments | Yes | Void; payments; no attachments | partial |
 | E12 | QuickBooks sync | Sync invoice | Degree only | not copying (owner, 2026-12-14: no QuickBooks for Bulldog) |
@@ -212,7 +213,7 @@ Rates (paid, not enabled), Google-Translate language picker (needs a paid transl
    Settings -> Notifications: an on/off switch for each kind of staff notification (new appointment, proposal
    viewed / accepted / rejected, change order, invoice viewed / paid, message received), per person, by email / text /
    in app. **[account: Bulldog email sender — DNS records on Bulldog's domain]**
-3. **Online payments + Acorn** (A14, A15, B9, B14, E10, K11). Stripe in test mode: Approve & Pay deposit, pay invoice
+3. **Online payments + Acorn** (A14, A15, B9, B14, E10, K11). Part 1 released 2026-12-14 (Stripe Checkout in test mode: settings, invoice Pay, Approve & Pay); part 2 released 2026-12-14 (Acorn widget + Financing list, refunds). Stripe in test mode: Approve & Pay deposit, pay invoice
    by card / ACH, convenience fees, receipts, refunds. Acorn financing on proposals ("From $X/month", Check my rate)
    and a Financing list. **[account: Stripe live keys later; Acorn partner link]**
 4. **Invoices complete** (E). Late fee, invoice discount, custom number, payment requests, statements, credit

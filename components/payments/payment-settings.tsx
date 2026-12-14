@@ -24,6 +24,8 @@ function Switch({ name, label, on }: { name: string; label: string; on: boolean 
 function OptionSwitches({ prefix, value, deposit }: { prefix: string; value: PayOptions; deposit?: boolean }) {
   return (
     <div className="space-y-2">
+      {deposit && <input type="hidden" name={`${prefix}financingShown`} value="1" />}
+      {deposit && <Switch name={`${prefix}financing`} label="Show the financing widget" on={value.financing} />}
       <Switch name={`${prefix}card`} label={deposit ? "Accept deposit by card" : "Allow card payment"} on={value.card} />
       <Switch name={`${prefix}waiveCardFee`} label="Waive the card fee" on={value.waiveCardFee} />
       <Switch name={`${prefix}ach`} label={deposit ? "Accept deposit by bank (ACH)" : "Allow bank (ACH) payment"} on={value.ach} />
@@ -97,6 +99,26 @@ export function PaymentSettingsForm({ companyId, name, settings, stripe, payInst
           <p className="text-sm text-gray-600">
             Alternative payment invoice instructions are the &quot;How to pay&quot; text in Settings -&gt; Invoices{payInstructions ? `: “${payInstructions.slice(0, 80)}${payInstructions.length > 80 ? "…" : ""}”` : " (empty)"}.
           </p>
+        </fieldset>
+        <fieldset className="space-y-3 border p-3">
+          <legend className="px-1 font-semibold">Financing (Acorn Finance)</legend>
+          <Switch name="financingOn" label="Add the financing widget to proposals" on={settings.financingOn} />
+          <label className="block">
+            <span className="label">Your Acorn link</span>
+            <input name="acornLink" className="input" type="url" maxLength={500} defaultValue={settings.acornLink} placeholder="https://..." />
+            <span className="mt-1 block text-xs text-gray-500">The application link from your Acorn Finance account. &quot;Check my rate&quot; opens it; the office is told who opened it.</span>
+          </label>
+          <div className="flex flex-wrap gap-3">
+            <label className="block">
+              <span className="label">Example rate for the estimate (APR %)</span>
+              <input name="financingApr" className="input w-32" inputMode="decimal" defaultValue={settings.financingAprBps === null ? "" : (settings.financingAprBps / 100).toFixed(2)} placeholder="None" />
+            </label>
+            <label className="block">
+              <span className="label">Example term (months)</span>
+              <input name="financingMonths" className="input w-32" inputMode="numeric" defaultValue={settings.financingMonths ?? ""} placeholder="None" />
+            </label>
+          </div>
+          <p className="text-xs text-gray-500">With both set, proposals show &quot;From $X/month&quot; worked out from them and say it&apos;s an estimate. Leave them empty to show only &quot;Check my rate&quot;.</p>
           <label className="block">
             <span className="label">Pay with financing instructions</span>
             <textarea name="financingText" className="input" rows={2} maxLength={4000} defaultValue={settings.financingText} />
