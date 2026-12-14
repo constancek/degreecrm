@@ -71,9 +71,11 @@ async function remodelCompany(actor: Actor, companyId: string) {
   return company;
 }
 
-export async function createRemodelJob(actor: Actor, companyId: string, raw: RemodelJobInput, opts: { customerId?: string } = {}) {
+export async function createRemodelJob(actor: Actor, companyId: string, raw: RemodelJobInput, opts: { customerId?: string; templateId?: string } = {}) {
   const input = remodelJobInput.parse(raw);
   const company = await remodelCompany(actor, companyId);
+  const template = opts.templateId ? await db.checklistTemplate.findFirst({ where: { id: opts.templateId, companyId: company.id }, include: { labels: { select: { id: true } } } }) : null;
+  if (opts.templateId && !template) throw new NotFoundError("That template isn't there any more");
   return db.$transaction(async (tx) => {
     const customer = opts.customerId
       ? await getCustomer(actor, opts.customerId)
@@ -90,7 +92,11 @@ export async function createRemodelJob(actor: Actor, companyId: string, raw: Rem
       data: { companyId: company.id, number, customerId: customer.id, propertyId: property?.id ?? null, depositCents: 0, ...jobColumns(input), completedAt: input.status === "completed" ? new Date() : null },
       include,
     });
-    await recordActivity(tx, actor, { type: "job_created", jobId: job.id, body: `Job ${number} created` });
+    if (template) {
+      if (template.items.length) await tx.jobTask.createMany({ data: template.items.map((title, i) => ({ jobId: job.id, title, sortOrder: i })) });
+      if (template.labels.length) await tx.job.update({ where: { id: job.id }, data: { labels: { connect: template.labels } } });
+    }
+    await recordActivity(tx, actor, { type: "job_created", jobId: job.id, body: template ? `Job ${number} created from ${template.name}` : `Job ${number} created` });
     return job;
   });
 }

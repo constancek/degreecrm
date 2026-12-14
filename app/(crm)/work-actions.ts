@@ -53,7 +53,18 @@ export async function applyChecklistAction(jobId: string, templateId: string) {
   return run((u) => applyChecklist(u, jobId, templateId), jobId);
 }
 export async function saveChecklistAction(companyId: string, id: string | undefined, _prev: FormResult, fd: FormData): Promise<FormResult> {
-  const r = await run((u) => saveChecklistTemplate(u, companyId, { id, name: s(fd, "name"), text: s(fd, "items") }));
+  const r = await run((u) =>
+    saveChecklistTemplate(u, companyId, {
+      id,
+      name: s(fd, "name"),
+      text: s(fd, "items"),
+      jobTitle: s(fd, "jobTitle"),
+      jobNotes: s(fd, "jobNotes"),
+      materialsBudgetCents: dollars(fd, "materialsBudget", "Materials budget"),
+      labelIds: fd.getAll("labelIds").map(String),
+    }),
+  );
+  revalidatePath("/jobs/new");
   revalidatePath("/jobs/checklists");
   return r;
 }

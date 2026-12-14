@@ -35,7 +35,7 @@ export async function createJobAction(companyId: string, customerId: string | un
   const user = await requireOffice();
   let id: string;
   try {
-    id = (await createRemodelJob(user, companyId, jobInput(fd), { customerId })).id;
+    id = (await createRemodelJob(user, companyId, jobInput(fd), { customerId, templateId: String(fd.get("templateId") ?? "") || undefined })).id;
   } catch (err) {
     return { error: message(err) };
   }

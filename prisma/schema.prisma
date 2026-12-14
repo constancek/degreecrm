@@ -1317,14 +1317,19 @@ model JobTask {
 
 /// A reusable checklist, e.g. "Bathroom remodel".
 model ChecklistTemplate {
-  id        String   @id @default(cuid())
-  companyId String
-  name      String
-  items     String[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                   String   @id @default(cuid())
+  companyId            String
+  name                 String
+  items                String[]
+  /// Job template defaults, used when a new job starts from this checklist. Blank/0 = none.
+  jobTitle             String   @default("")
+  jobNotes             String   @default("")
+  materialsBudgetCents Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  company Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  labels  JobLabel[]
 
   @@index([companyId])
 }
@@ -1938,10 +1943,11 @@ model JobLabel {
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  jobs    Job[]
-  deals   Deal[]
-  leads   Lead[]
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobs               Job[]
+  deals              Deal[]
+  leads              Lead[]
+  checklistTemplates ChecklistTemplate[]
 
   @@unique([companyId, name])
 }

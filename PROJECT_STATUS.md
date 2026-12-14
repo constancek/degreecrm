@@ -118,6 +118,8 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Price book tools (PRB-01, owner, on /pricebook): Download CSV (every item, inactive too); Import CSV (same columns; matches
   by SKU, else name + trade; shows new / changed / problem rows before Apply); Change prices (percent up or down by trade and
   category, rounded to cents or dollars; preview first). Sent proposals keep their prices.
+- Job templates (JOB-05, Bulldog): a saved checklist (Jobs -> Saved checklists) can also hold a job name, notes, materials
+  budget and labels. New job -> "Start from a template" fills those in; creating the job adds the items and labels.
 - Look: Hallmark "Terrazzo" restyle (2026-12-13): warm paper, ink controls, square corners, Onest/Syne/JetBrains Mono; Bulldog
   keeps its purple + Montserrat heads. Layouts and wiring unchanged. Remaining Hallmark items: inline middle-dot meta lines
   (about 100, six are checked by tests), status colours (emerald/amber/red) still Tailwind defaults.
@@ -131,7 +133,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 
 ## Next
 3. Bulldog's live data stays in the old app: the owner declined copying it (2026-12-12).
-4. Job templates, recurring jobs, overdue reminders, then the rest of gap-analysis.md.
+4. Recurring jobs, overdue reminders, then the rest of gap-analysis.md.
 
 ## Open
 - npm audit still lists 7 high (transitive: prisma tooling, @vercel/blob -> zod); fixing needs breaking changes.

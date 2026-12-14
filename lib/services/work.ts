@@ -175,20 +175,30 @@ export async function deleteTask(actor: Actor, id: string) {
 
 export async function listChecklistTemplates(actor: Actor, companyId: string) {
   requireCompany(actor, companyId);
-  return db.checklistTemplate.findMany({ where: { companyId }, orderBy: { name: "asc" } });
+  return db.checklistTemplate.findMany({ where: { companyId }, orderBy: { name: "asc" }, include: { labels: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] } } });
 }
 
-/** Creates (no id) or replaces a saved checklist. `text` has one item per line. */
-export async function saveChecklistTemplate(actor: Actor, companyId: string, raw: { id?: string; name: string; text: string }) {
+export type ChecklistTemplateInput = { id?: string; name: string; text: string; jobTitle?: string; jobNotes?: string; materialsBudgetCents?: number; labelIds?: string[] };
+
+/** Creates (no id) or replaces a saved checklist. `text` has one item per line. The job fields make it a job template. */
+export async function saveChecklistTemplate(actor: Actor, companyId: string, raw: ChecklistTemplateInput) {
   requireCompany(actor, companyId);
   const name = z.string().trim().min(1, "Give the checklist a name").max(80).parse(raw.name);
   const items = raw.text.split("\n").map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim()).filter(Boolean);
-  if (!items.length) throw new ValidationError("Add at least one item");
+  const jobTitle = z.string().trim().max(200, "The job name can be up to 200 characters").parse(raw.jobTitle ?? "");
+  const jobNotes = z.string().trim().max(10_000).parse(raw.jobNotes ?? "");
+  const materialsBudgetCents = z.number().int().min(0, "The budget can't be negative").max(2_000_000_000).parse(raw.materialsBudgetCents ?? 0);
+  const labelIds = [...new Set(raw.labelIds ?? [])];
+  if (!items.length && !jobTitle && !jobNotes && !materialsBudgetCents && !labelIds.length) throw new ValidationError("Add at least one item");
   if (items.length > 100) throw new ValidationError("A checklist can have up to 100 items");
   items.forEach((i) => taskTitle.parse(i));
-  if (!raw.id) return db.checklistTemplate.create({ data: { companyId, name, items } });
-  const { count } = await db.checklistTemplate.updateMany({ where: { id: raw.id, companyId }, data: { name, items } });
-  if (!count) throw new NotFoundError("Checklist not found");
+  if (labelIds.length && (await db.jobLabel.count({ where: { id: { in: labelIds }, companyId } })) !== labelIds.length) throw new ValidationError("Pick labels from this company");
+  const data = { name, items, jobTitle, jobNotes, materialsBudgetCents };
+  const labels = labelIds.map((id) => ({ id }));
+  if (!raw.id) return db.checklistTemplate.create({ data: { companyId, ...data, labels: { connect: labels } } });
+  const t = await db.checklistTemplate.findFirst({ where: { id: raw.id, companyId } });
+  if (!t) throw new NotFoundError("Checklist not found");
+  return db.checklistTemplate.update({ where: { id: t.id }, data: { ...data, labels: { set: labels } } });
 }
 
 export async function deleteChecklistTemplate(actor: Actor, companyId: string, id: string) {
