@@ -1,4 +1,6 @@
 import { visitRow } from "@/lib/visit-row";
+import { CustomFieldsCard } from "@/components/records/custom-fields-card";
+import { recordFields } from "@/lib/services/custom-fields";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { StaffActor } from "@/lib/session";
@@ -89,6 +91,7 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
     : null;
   const today = easternYmd(new Date());
   const pos = canRun ? await listPurchaseOrders(user, { companyId: job.companyId, jobId: job.id, filter: "all" }) : [];
+  const moreFields = await recordFields(user, "job", job.id).catch(() => []);
 
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 md:grid-cols-[1fr_280px] lg:grid-cols-[1fr_340px]">
@@ -233,6 +236,7 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
             <JobDurationForm jobId={job.id} hours={job.durationHours} />
           </section>
         )}
+        <CustomFieldsCard record="job" id={job.id} fields={moreFields} canEdit={canRun} />
       </aside>
     </div>
   );

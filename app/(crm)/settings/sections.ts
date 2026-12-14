@@ -7,6 +7,7 @@ export const SETTINGS_SECTIONS = [
   { key: "proposals", label: "Proposals (Bulldog)", owner: true },
   { key: "labels", label: "Card labels", owner: true },
   { key: "sources", label: "Lead sources", owner: true },
+  { key: "fields", label: "Custom fields", owner: true },
   { key: "taxes", label: "Sales tax", owner: true },
   { key: "terms", label: "Terms and conditions", owner: true },
   { key: "texts", label: "Automatic texts", owner: true, href: "/settings/texts" },

@@ -1,4 +1,6 @@
 import { DealSourceInput } from "../deal-fields";
+import { CustomFieldsCard } from "@/components/records/custom-fields-card";
+import { recordFields } from "@/lib/services/custom-fields";
 import { listLeadSources } from "@/lib/services/lead-sources";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -60,6 +62,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
     listLeadSources(user, d.companyId),
   ]);
   const openTasks = tasks.filter((t) => !t.doneAt).length;
+  const moreFields = await recordFields(user, "deal", d.id).catch(() => []);
 
   return (
     <div className="grid w-full flex-1 lg:grid-cols-[340px_1fr]">
@@ -195,6 +198,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
             Delete deal
           </ActionButton>
         )}
+        <CustomFieldsCard record="deal" id={d.id} fields={moreFields} canEdit={true} />
       </aside>
 
       <section aria-label="Deal work" className="min-w-0 space-y-4 p-5">

@@ -59,6 +59,7 @@ model Company {
 
   jobs             Job[]
   leadSourceNames  LeadSourceName[]
+  customFieldDefs  CustomField[]
   deals            Deal[]
   quotes           Quote[]
   changeOrders     ChangeOrder[]
@@ -164,6 +165,8 @@ model User {
 }
 
 model Customer {
+  /// Custom field values by CustomField id (text; see services/custom-fields.ts).
+  customFields       Json         @default("{}")
   id                 String       @id @default(cuid())
   name               String
   email              String?
@@ -237,6 +240,8 @@ model Property {
 }
 
 model Lead {
+  /// Custom field values by CustomField id (text; see services/custom-fields.ts).
+  customFields   Json       @default("{}")
   id             String     @id @default(cuid())
   customerId     String
   propertyId     String?
@@ -690,6 +695,8 @@ enum JobStatus {
 /// Remodel jobs (Bulldog) are added by the office and have neither, so no Degree text, stage move or
 /// QuickBooks invoice can ever fire for them (all of those start from the lead).
 model Job {
+  /// Custom field values by CustomField id (text; see services/custom-fields.ts).
+  customFields         Json      @default("{}")
   id                   String    @id @default(cuid())
   companyId            String    @default("degree")
   leadId               String?
@@ -1579,6 +1586,8 @@ enum DealStage {
 /// A Bulldog sales opportunity, before it is a job. Separate from Degree's Lead on purpose: none of Degree's
 /// texts, stage moves or QuickBooks steps can fire for it.
 model Deal {
+  /// Custom field values by CustomField id (text; see services/custom-fields.ts).
+  customFields    Json      @default("{}")
   id              String    @id @default(cuid())
   companyId       String
   customerId      String
@@ -2074,4 +2083,25 @@ model LeadSourceName {
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@unique([companyId, name])
+}
+
+/// Extra fields the owner adds per company to customers, jobs, Degree leads or Bulldog deals ("Gate code", "Permit #").
+/// Values live on the record (`customFields` JSON, keyed by this id). Turning one off hides it; values stay.
+model CustomField {
+  id        String   @id @default(cuid())
+  companyId String
+  /// customer | job | lead | deal
+  record    String
+  label     String
+  /// text | number | date | yesno | choice
+  kind      String   @default("text")
+  /// For kind "choice".
+  options   String[] @default([])
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, record, label])
 }

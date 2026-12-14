@@ -11,6 +11,7 @@ import {
   UndoPlanPayment,
   UndoVisitDone,
 } from "@/components/ops/plan-parts";
+import { CustomFieldsCard } from "@/components/records/custom-fields-card";
 import { ActionButton } from "@/components/ui/action-button";
 import { Badge } from "@/components/ui/badge";
 import { Field, FormDialog } from "@/components/ui/form-dialog";
@@ -22,6 +23,7 @@ import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { formatPhone } from "@/lib/phone";
 import { NotFoundError, runsService } from "@/lib/services/actor";
 import { listCompanies } from "@/lib/services/companies";
+import { recordFields } from "@/lib/services/custom-fields";
 import {
   customerHistory,
   customerMoney,
@@ -74,7 +76,10 @@ export default async function CustomerPage({
       listCompanies(user),
     ]);
   const today = easternYmd(new Date());
-  const money = await customerMoney(user, id, today);
+  const [money, moreFields] = await Promise.all([
+    customerMoney(user, id, today),
+    recordFields(user, "customer", id).catch(() => []),
+  ]);
   const remodel = companies.find((x) => x.kind === "remodel");
   const sellable = templates.filter((t) => t.active);
   // Bulldog's look: money cards across the top and pill tabs, like the remodeling CRM the office used before.
@@ -668,6 +673,7 @@ export default async function CustomerPage({
       </div>
 
       <aside className="min-w-0 space-y-4">
+        <CustomFieldsCard record="customer" id={id} fields={moreFields} canEdit={user.role !== "tech"} />
         <section
           aria-label="Summary"
           className="card grid grid-cols-3 gap-3 p-4 text-sm lg:grid-cols-1"

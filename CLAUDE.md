@@ -200,6 +200,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   New customer-facing events should record an Activity with one of these types (or add the type) to show up.
 - services/activity-feed.ts: /activity for both companies. Bulldog = jobs without a lead + deals (`FEED_KINDS`); Degree = rows with
   a lead or a Degree job (`SERVICE_FEED_KINDS`, runsService only). `feedUsers` adds techs for Degree.
+- services/custom-fields.ts: `CustomField` per company + record (customer/job/lead/deal; `recordsFor(kind)`); values live in the
+  record's `customFields` JSON keyed by field id, checked by kind (`saveRecordFields`, office only). Pages show
+  `CustomFieldsCard` (components/records) from `recordFields(...).catch(() => [])`. Seed and test reset clear the table.
 - services/plans.ts (Degree only): a term is 12 months; `termSchedule` creates its visits and bills up front. Booking a plan
   visit creates a lead; the tick closes it once a visit on that lead is done. Plan payments are records, nothing is charged.
 - services/text-inbox.ts (Degree only): conversations over `Message`. Unread = inbound after `Customer.textsReadAt`, shared by the office.

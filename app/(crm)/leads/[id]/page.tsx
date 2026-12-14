@@ -1,4 +1,6 @@
 import { visitRow } from "@/lib/visit-row";
+import { CustomFieldsCard } from "@/components/records/custom-fields-card";
+import { recordFields } from "@/lib/services/custom-fields";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -48,6 +50,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     leadEnrollments(lead.id),
   ]);
   const canText = Boolean(lead.customer.phone) && !lead.customer.smsOptOut;
+  const moreFields = await recordFields(user, "lead", lead.id).catch(() => []);
   const address = formatAddress(lead.property);
 
   const newestText = messages.filter((m) => m.direction === "in").at(-1);
@@ -286,6 +289,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             <p className="mt-1">{lead.assignedTo?.name ?? "Unassigned"}</p>
           )}
         </section>
+        <CustomFieldsCard record="lead" id={lead.id} fields={moreFields} canEdit={runsService(user)} />
       </aside>
     </div>
   );

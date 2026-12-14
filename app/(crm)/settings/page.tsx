@@ -34,6 +34,8 @@ const NOTICES: Record<string, string> = {
 import { DripJobsImport } from "./dripjobs-import";
 import { JobLabelSettings } from "./job-label-settings";
 import { LeadSourceSettings } from "./lead-source-settings";
+import { CustomFieldSettings } from "./custom-field-settings";
+import { listCustomFields, recordsFor } from "@/lib/services/custom-fields";
 import { listLeadSources } from "@/lib/services/lead-sources";
 import { listJobLabels } from "@/lib/services/job-extras";
 import { sectionsFor, type SettingsSection } from "./sections";
@@ -132,6 +134,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       <div className="space-y-4">
         {companies.map((c, i) => (
           <LeadSourceSettings key={c.id} companyId={c.id} name={c.name} service={c.kind === "service"} sources={lists[i]!} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "fields") {
+    const companies = await listCompanies(user);
+    const lists = await Promise.all(companies.map((c) => listCustomFields(user, c.id, { includeInactive: true })));
+    return (
+      <div className="space-y-4">
+        {companies.map((c, i) => (
+          <CustomFieldSettings key={c.id} companyId={c.id} name={c.name} records={recordsFor(c.kind)} fields={lists[i]!} />
         ))}
       </div>
     );

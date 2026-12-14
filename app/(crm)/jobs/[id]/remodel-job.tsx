@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { CustomFieldsCard } from "@/components/records/custom-fields-card";
+import { recordFields } from "@/lib/services/custom-fields";
 import { notFound } from "next/navigation";
 import { JobCostCard } from "@/components/ops/job-costs";
 import { JobInvoices } from "@/components/ops/job-invoices";
@@ -99,6 +101,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
   ]);
   const [allLabels, onJob, files, todos] = await Promise.all([listJobLabels(user, job.companyId), db.jobLabel.findMany({ where: { jobs: { some: { id } } }, select: { id: true } }), jobFiles(user, id), tasksFor(user, { jobId: id })]);
   const hasLabel = new Set(onJob.map((l) => l.id));
+  const moreFields = await recordFields(user, "job", id).catch(() => []);
   const today = easternYmd(new Date());
   const { committedCents, paidCents, unpaidCents, openItems } = summarizePos(pos);
   const over = job.materialsBudgetCents > 0 && committedCents > job.materialsBudgetCents;
@@ -238,6 +241,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
 
         <JobCostCard costs={costs} priceLabel="Contract price" />
         {user.role === "owner" && <DeleteJobButton jobId={job.id} name={job.title} poCount={pos.length} />}
+        <CustomFieldsCard record="job" id={id} fields={moreFields} canEdit={user.role !== "tech"} />
       </aside>
 
       <section aria-label="Job work" className="min-w-0 space-y-4 p-5">
