@@ -14,7 +14,10 @@ import { MoveDeal } from "./deal-parts";
 import { NewDealFields } from "./deal-fields";
 import { listLeadSources } from "@/lib/services/lead-sources";
 import { customColumns } from "@/lib/services/pipeline-stages";
-import { listPipelines, pipelineColumn } from "@/lib/services/pipelines";
+import { COUNTS_AS, listPipelines, pipelineColumn } from "@/lib/services/pipelines";
+import { automationEditorData } from "@/lib/services/automations";
+import { PipelineDialog } from "../settings/pipelines";
+import { NewAutomationButton } from "../settings/automations";
 
 export const metadata: Metadata = { title: "Sales pipeline" };
 
@@ -28,6 +31,10 @@ export default async function SalesPipelinePage({ searchParams }: PageProps<"/sa
   const pipelines = await listPipelines(user, current.id);
   // `?pipeline=<id>` = one of the owner's own pipelines; none = the built-in sales board.
   const pipeline = pipelines.find((p) => p.id === sp.pipeline) ?? null;
+  const owner = user.role === "owner";
+  const auto = owner ? await automationEditorData(user, current.id) : null;
+  // Automations watching the board on screen.
+  const watching = auto?.automations.filter((a) => (pipeline ? a.board === "pipeline" && a.pipelineId === pipeline.id : a.board === "deal")) ?? [];
   const [deals, sources, custom] = await Promise.all([dealBoard(user, current.id, pipeline?.id ?? null), listLeadSources(user, current.id), pipeline ? Promise.resolve([]) : customColumns(current.id, "deal")]);
   // Built-in stages with the owner's own columns slotted in after theirs; or the pipeline's own stages.
   const columns = pipeline
@@ -56,8 +63,8 @@ export default async function SalesPipelinePage({ searchParams }: PageProps<"/sa
         </FormDialog>
       </div>
 
-      {pipelines.length > 0 && (
-        <nav aria-label="Pipelines" className="mt-3 flex flex-wrap gap-2 text-sm">
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <nav aria-label="Pipelines" className="flex flex-wrap gap-2">
           {[{ id: null as string | null, name: "Sales pipeline" }, ...pipelines].map((p) => {
             const on = (pipeline?.id ?? null) === p.id;
             return (
@@ -72,7 +79,17 @@ export default async function SalesPipelinePage({ searchParams }: PageProps<"/sa
             );
           })}
         </nav>
-      )}
+        {owner && <PipelineDialog companyId={current.id} countsAs={COUNTS_AS} button="+ New pipeline" className="btn-secondary px-3 py-1 text-sm" openAfter />}
+        {owner && pipeline && <PipelineDialog companyId={current.id} countsAs={COUNTS_AS} pipeline={{ ...pipeline }} button="Edit stages" className="btn-secondary px-3 py-1 text-sm" />}
+        {auto && (
+          <span className="ml-auto flex flex-wrap items-center gap-2">
+            <Link href="/automations" className="text-gray-700 underline">
+              {watching.length ? `${watching.length} automation${watching.length === 1 ? "" : "s"} on this board` : "No automations on this board"}
+            </Link>
+            <NewAutomationButton companyId={current.id} ctx={{ boards: auto.boards, labels: auto.labels, users: auto.users }} pipelineId={pipeline?.id ?? null} button="+ Automation" className="btn-secondary px-3 py-1 text-sm" />
+          </span>
+        )}
+      </div>
 
       <div className="mt-4 flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
         {columns.map((col) => {

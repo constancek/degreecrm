@@ -75,6 +75,16 @@ function Fields({ p, countsAs }: { p?: Pipeline; countsAs: Choice[] }) {
   );
 }
 
+/** New or edit pipeline, as a button + dialog (Settings and the Sales page). */
+export function PipelineDialog({ companyId, countsAs, pipeline, button, className = "btn-secondary", openAfter }: { companyId: string; countsAs: Choice[]; pipeline?: Pipeline; button: string; className?: string; openAfter?: boolean }) {
+  return (
+    <FormDialog button={button} className={className} title={pipeline ? `Edit ${pipeline.name}` : "New pipeline"} wide action={savePipelineAction.bind(null, companyId, pipeline?.id ?? null)}>
+      {openAfter && <input type="hidden" name="openAfter" value="1" />}
+      <Fields p={pipeline} countsAs={countsAs} />
+    </FormDialog>
+  );
+}
+
 export function PipelineSettings({ companyId, name, pipelines, countsAs }: { companyId: string; name: string; pipelines: Pipeline[]; countsAs: Choice[] }) {
   const label = (id: string) => countsAs.find((c) => c.id === id)?.label ?? id;
   return (

@@ -179,6 +179,8 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   need its texting number (Settings -> Crew paperwork); Discord alerts are Degree-only. Degree has no extra pipelines yet
   (its leads aren't deals); it gets automations on its lead board. MCP: get_automation_options, list/save/archive_pipeline,
   list/save_automation, set_automation_active, delete_automation (owner saves; techs don't get them).
+  Owner couldn't find it (only in Settings): now the Sales page has "+ New pipeline" / "Edit stages" / "+ Automation" and the
+  menu has Automations (owner).
 
 ## Next
 0. TODO (owner parked it 2026-12-14): deploy the status page (~/degreecrm-status/README.md checklist: Cloudflare account, DNS, Resend sender, secrets, Vercel STATUS_SYNC_*).

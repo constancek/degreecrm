@@ -53,7 +53,7 @@ import { myGoogleCalendars } from "@/lib/services/google-calendars";
 import { CompanyCalendarSettings } from "./company-calendars";
 import { GoogleCalendarPicker } from "./google-calendar-picker";
 import { COUNTS_AS, listPipelines } from "@/lib/services/pipelines";
-import { listAutomations, triggerBoards } from "@/lib/services/automations";
+import { automationEditorData } from "@/lib/services/automations";
 import { PipelineSettings } from "./pipelines";
 import { AutomationSettings } from "./automations";
 
@@ -190,16 +190,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
   if (section === "automations") {
     const companies = await listCompanies(user);
-    const people = await db.user.findMany({ where: { active: true }, select: { id: true, name: true, role: true, companyIds: true }, orderBy: { name: "asc" } });
-    const each = await Promise.all(
-      companies.map(async (c) => ({
-        c,
-        automations: await listAutomations(user, c.id),
-        boards: await triggerBoards(user, c.id),
-        labels: await db.jobLabel.findMany({ where: { companyId: c.id }, select: { id: true, name: true }, orderBy: { sortOrder: "asc" } }),
-        users: people.filter((p) => p.role === "owner" || p.companyIds.includes(c.id)).map((p) => ({ id: p.id, name: p.name })),
-      })),
-    );
+    const each = await Promise.all(companies.map(async (c) => ({ c, ...(await automationEditorData(user, c.id)) })));
     return (
       <div className="space-y-4">
         {each.map((e) => (

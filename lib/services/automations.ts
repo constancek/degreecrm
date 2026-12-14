@@ -403,3 +403,16 @@ export async function listAutomations(actor: Actor, companyId: string) {
   });
 }
 export type AutomationView = Awaited<ReturnType<typeof listAutomations>>[number];
+
+/** Everything the automation editor needs for one company: its boards, labels, people and automations. */
+export async function automationEditorData(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  const [automations, boards, labels, people] = await Promise.all([
+    listAutomations(actor, companyId),
+    triggerBoards(actor, companyId),
+    db.jobLabel.findMany({ where: { companyId }, select: { id: true, name: true }, orderBy: { sortOrder: "asc" } }),
+    db.user.findMany({ where: { active: true }, select: { id: true, name: true, role: true, companyIds: true }, orderBy: { name: "asc" } }),
+  ]);
+  const users = people.filter((p) => p.role === "owner" || p.companyIds.includes(companyId)).map((p) => ({ id: p.id, name: p.name }));
+  return { automations, boards, labels, users };
+}

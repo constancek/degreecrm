@@ -33,6 +33,7 @@ const NAV: Record<"service" | "remodel", { title?: string; items: Item[] }[]> =
           { href: "/pipeline", label: "Pipeline", icon: "columns" },
           { href: "/calendar", label: "Calendar", icon: "calendar" },
           { href: "/dispatch", label: "Dispatch", icon: "truck" },
+          { href: "/automations", label: "Automations", icon: "gear", owner: true },
         ],
       },
       {
@@ -70,6 +71,7 @@ const NAV: Record<"service" | "remodel", { title?: string; items: Item[] }[]> =
           { href: "/sales", label: "Sales pipeline", icon: "lead" },
           { href: "/appointments", label: "Appointments", icon: "calendar" },
           { href: "/tasks", label: "Tasks", icon: "task" },
+          { href: "/automations", label: "Automations", icon: "gear", owner: true },
           { href: "/activity", label: "Activity", icon: "message" },
         ],
       },

@@ -180,8 +180,8 @@ function ActionRow({ a, i, count, ctx, board, onChange, onMove, onRemove }: { a:
   );
 }
 
-function Fields({ a, ctx }: { a?: AutomationView; ctx: Ctx }) {
-  const first = ctx.boards[0]!;
+function Fields({ a, ctx, start }: { a?: AutomationView; ctx: Ctx; start?: { pipelineId: string | null } }) {
+  const first = (start && ctx.boards.find((b) => b.pipelineId === start.pipelineId)) || ctx.boards[0]!;
   const [trigger, setTrigger] = useState(a ? triggerValue(a, a.stageKey) : triggerValue(first, first.stages[0]!.key));
   const [rows, setRows] = useState<Row[]>(a ? a.actions.map((x) => ({ ...x, unit: unitOf(x.delayMinutes) })) : [{ ...blank("alert_team"), unit: "days" } as Row]);
   const board = ctx.boards.find((b) => trigger.startsWith(`${b.board}|${b.pipelineId ?? ""}|`));
@@ -235,7 +235,7 @@ function Fields({ a, ctx }: { a?: AutomationView; ctx: Ctx }) {
         </button>
         <p className="mt-2 text-xs text-gray-600">
           Wording can use {TEMPLATE_FIELDS.map((f) => `{${f}}`).join(", ")}. Texts go out 9 am to 8 pm, Monday to Saturday, and end with &ldquo;Reply STOP to opt out&rdquo; unless
-          they mention STOP. A step with a wait is skipped if the card has left the stage by then.
+          they mention STOP. Each wait counts from when the card entered the stage, so an email series is e.g. 0, 3 and 7 days; a step still waiting is skipped once the card leaves the stage.
         </p>
       </fieldset>
       <label className="flex items-center gap-2 text-sm">
@@ -246,6 +246,15 @@ function Fields({ a, ctx }: { a?: AutomationView; ctx: Ctx }) {
 }
 
 const RUN_TONE: Record<string, string> = { done: "text-emerald-700", skipped: "text-gray-600", failed: "text-red-700", pending: "text-amber-700", running: "text-amber-700" };
+
+/** "+ New automation" anywhere (Sales page): starts on the given pipeline's first stage. */
+export function NewAutomationButton({ companyId, ctx, pipelineId = null, button = "+ New automation", className = "btn-primary" }: { companyId: string; ctx: Ctx; pipelineId?: string | null; button?: string; className?: string }) {
+  return (
+    <FormDialog button={button} className={className} title="New automation" wide action={saveAutomationAction.bind(null, companyId, null)}>
+      <Fields ctx={ctx} start={{ pipelineId }} />
+    </FormDialog>
+  );
+}
 
 export function AutomationSettings({ companyId, name, automations, ...ctx }: { companyId: string; name: string; automations: AutomationView[] } & Ctx) {
   return (
