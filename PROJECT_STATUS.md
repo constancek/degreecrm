@@ -103,6 +103,8 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Bulldog customer portal: Customers -> a customer -> "Make portal link" (copy and share; nothing is sent). go./portal/<token>
   lists that customer's sent proposals, change orders and invoices with status, amounts, what needs their answer and the
   balance due, each linking to its own page. "Turn off link" kills it (new link = new token). services/portal.ts.
+- Bulldog Activity (/activity): every logged entry on the company's deals and jobs, by day, filter by kind (notes, deals,
+  proposals, change orders, jobs and schedule, invoices, tasks) and person, "Show older" paging. services/activity-feed.ts.
 - Customer import also reads Lead Source (kept in notes) and Created Date (customer since).
 - Settings -> Copy from DripJobs (owner, services/dripjobs-import.ts): one JSON file ("dripjobs-export-1") built from
   DripJobs' own exports and pages (read only) -> customers (+address, lead source, since), customer notes, Bulldog jobs

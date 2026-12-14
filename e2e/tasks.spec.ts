@@ -54,4 +54,12 @@ test("Bulldog tasks: add one from the Tasks page about a job, see it on the job,
   // It moves to Done.
   await page.goto("/tasks?status=done");
   await expect(page.getByText(`Order boards ${stamp}`)).toBeVisible();
+
+  // The Activity page shows it, and filters to tasks.
+  await page.getByRole("link", { name: "Activity", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
+  await expect(page.getByText(`Task done: Order boards ${stamp}`)).toBeVisible();
+  await page.getByLabel("What").selectOption("tasks");
+  await expect(page).toHaveURL(/kind=tasks/);
+  await expect(page.getByText(`Task: Order boards ${stamp}`, { exact: false }).first()).toBeVisible();
 });
