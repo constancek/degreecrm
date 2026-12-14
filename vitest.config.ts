@@ -23,5 +23,6 @@ export default defineConfig({
     fileParallelism: false,
     // Database round trips; a busy machine can push one past the 5 s default.
     testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
 });
