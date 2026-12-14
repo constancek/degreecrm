@@ -8,7 +8,7 @@ import { DOC_LABEL, WORKER_KIND_LABEL } from "@/lib/crew-labels";
 import { decrypt, randomToken } from "@/lib/crypto";
 import { clientUrl } from "@/lib/env";
 import { getBlobStore } from "@/lib/integrations/blob";
-import { getQuoClientFrom } from "@/lib/integrations/quo";
+import { blockedReason, sendTextAs, textClientFor } from "./messaging";
 import { normalizePhone } from "@/lib/phone";
 import type { Prisma } from "@/generated/prisma/client";
 import type { WorkerDocKind } from "@/generated/prisma/enums";
@@ -117,12 +117,11 @@ export type LinkResult = { link: string; sent: boolean; reason?: string };
 async function textWorker(actor: Actor, w: { id: string; phone: string }, invite: { id: string; companyId: string; token: string }, body: (company: string, link: string) => string): Promise<LinkResult> {
   const company = await db.company.findUniqueOrThrow({ where: { id: invite.companyId } });
   const link = onboardLink(invite.token);
-  const quo = getQuoClientFrom(company.textFrom || (company.kind === "service" ? process.env.QUO_INBOX_ID : ""));
-  let reason = "";
-  if (!quo) reason = `${company.shortName} has no texting number in Settings yet`;
-  else {
+  let reason = textClientFor(company) ? "" : `${company.shortName} has no texting number in Settings yet`;
+  if (!reason) reason = blockedReason(company, "sms", w.phone) ?? "";
+  if (!reason) {
     try {
-      await quo.sendText({ to: w.phone, content: body(company.name, link) });
+      await sendTextAs(company, { to: w.phone, content: body(company.name, link) });
     } catch (e) {
       console.error("[crew text]", e);
       reason = "the text didn't go through";

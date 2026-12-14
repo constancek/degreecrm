@@ -2,6 +2,10 @@
 
 export type EmailInput = {
   to: string;
+  /// Sender ("Name <address>"); defaults to EMAIL_FROM. Its domain must be verified with Resend.
+  from?: string;
+  cc?: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   html?: string;
@@ -20,8 +24,10 @@ export function createResendClient(apiKey: string, from: string): EmailClient {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
         body: JSON.stringify({
-          from,
+          from: input.from || from,
           to: [input.to],
+          cc: input.cc?.length ? input.cc : undefined,
+          bcc: input.bcc?.length ? input.bcc : undefined,
           subject: input.subject,
           text: input.text,
           html: input.html,

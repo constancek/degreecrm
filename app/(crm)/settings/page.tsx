@@ -58,6 +58,9 @@ import { COUNTS_AS, listPipelines } from "@/lib/services/pipelines";
 import { automationEditorData } from "@/lib/services/automations";
 import { PipelineSettings } from "./pipelines";
 import { AutomationSettings } from "./automations";
+import { CompanyNotifySettings, EmailSettings, MyNotifySettings, TemplateSettings } from "./message-settings";
+import { emailSettings, listTemplates } from "@/lib/services/messaging";
+import { notifySettings } from "@/lib/services/notify";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const user = await requireUser();
@@ -298,6 +301,45 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   }
 
   if (section === "dripjobs") return <DripJobsImport />;
+
+  if (section === "email") {
+    const companies = await listCompanies(user);
+    const values = await Promise.all(companies.map((c) => emailSettings(user, c.id)));
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-gray-600">Who gets the emails and texts each company sends. A company in test mode reaches only its test addresses and numbers.</p>
+        {companies.map((c, i) => (
+          <EmailSettings key={c.id} companyId={c.id} name={c.name} kind={c.kind} value={values[i]!} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "templates") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const lists = await Promise.all(companies.map((c) => listTemplates(user, c.id)));
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-gray-600">The wording of each email and text the office sends from a proposal, change order, invoice or work order. The office can still change a message before it goes.</p>
+        {companies.map((c, i) => (
+          <TemplateSettings key={c.id} companyId={c.id} name={c.name} templates={lists[i]!} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "alerts") {
+    if (user.role === "tech") return <p className="card p-4 text-sm text-gray-600">Notifications are for the office.</p>;
+    const companies = await listCompanies(user);
+    const all = await Promise.all(companies.map((c) => notifySettings(user, c.id)));
+    const mine = all[0]!;
+    return (
+      <div className="space-y-4">
+        {isOwner && companies.map((c, i) => <CompanyNotifySettings key={c.id} companyId={c.id} name={c.name} events={all[i]!.events} />)}
+        <MyNotifySettings events={mine.events} email={mine.email} phone={mine.phone} />
+      </div>
+    );
+  }
 
   if (section === "notifications") {
     const discordStages = await getDiscordStages();

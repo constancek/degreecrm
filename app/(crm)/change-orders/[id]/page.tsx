@@ -5,8 +5,8 @@ import { ActionButton } from "@/components/ui/action-button";
 import { Badge } from "@/components/ui/badge";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { companyScope } from "@/lib/company-scope";
+import { SendPanel as MessagePanel } from "@/components/messages/send-panel";
 import { formatDateTime, initials } from "@/lib/format";
-import { getQuoClientFrom } from "@/lib/integrations/quo";
 import { formatCents, lineTotalCents } from "@/lib/money";
 import { CHANGE_ORDER_STATUS_LABEL, CHANGE_ORDER_STATUS_TONE, formatPct } from "@/lib/quote-math";
 import { NotFoundError } from "@/lib/services/actor";
@@ -189,7 +189,10 @@ export default async function ChangeOrderPage({ params }: PageProps<"/change-ord
 
       <section aria-label="Change order actions" className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         {c.editable ? (
-          <SendButtons noun="change order" send={A.sendChangeOrderAction.bind(null, id)} text={A.textChangeOrderAction.bind(null, id)} status={c.status} canText={Boolean(getQuoClientFrom(c.company.textFrom)) && Boolean(cust?.phone)} />
+          <div className="space-y-3">
+            <SendButtons noun="change order" send={A.sendChangeOrderAction.bind(null, id)} text={A.textChangeOrderAction.bind(null, id)} status={c.status} canText={false} />
+            <MessagePanel actor={user} kind="change_order" id={id} noun="change order" path={`/change-orders/${id}`} />
+          </div>
         ) : (
           <p className="text-sm text-gray-600">This change order is {CHANGE_ORDER_STATUS_LABEL[c.status].toLowerCase()}. A further change needs a new change order.</p>
         )}

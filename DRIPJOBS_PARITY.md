@@ -90,7 +90,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | D1 | List | Status filter (pending/sent/accepted/cancelled), proposal, deal, total | List | have |
 | D2 | Builder + customer approve | Yes | Yes | have |
 | D3 | Customer can start a change request | "Create additional change request" from the portal | Request changes on proposal only | partial |
-| D4 | Send by email/text | Templates "Change Order Email/SMS", "Accepted" emails | Text link only | partial |
+| D4 | Send by email/text | Templates "Change Order Email/SMS", "Accepted" emails | Email or text the change order from its template, now or later (2026-12-14). Missing: "accepted" emails | partial |
 | D5 | Change order PDF | Signed PDF | Change order PDF (customer link and office), signed | have (2026-12-14) |
 ## E. Invoices & payments
 
@@ -117,17 +117,17 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 
 | # | Feature | DripJobs | We have | Status |
 |---|---|---|---|---|
-| F1 | Send proposal / invoice / change order by email | Yes, with templates | No email for these | missing **[account: email sender domain]** |
+| F1 | Send proposal / invoice / change order by email | Yes, with templates | Email (PDF attached, button to the link) or text from templates, for proposals, change orders, invoices and the crew work order; sent log with cancel; test mode per company (2026-12-14). Real emails need Bulldog's sending domain **[account: email sender domain]** | have |
 | F2 | Send by text | Yes | Yes (Quo, by button) | have |
-| F3 | Message templates | ~40 editable email/SMS templates with {keywords}: appointment, booking form, change order, confirmation, financing, invoice, fine print, job scheduled, payment request, proposal, receipt, review request, work order, secret work order… | Wording inside automations only | missing |
-| F4 | Custom send time | "Tomorrow at" time for proposals and invoices | None | missing |
+| F3 | Message templates | ~40 editable email/SMS templates with {keywords}: appointment, booking form, change order, confirmation, financing, invoice, fine print, job scheduled, payment request, proposal, receipt, review request, work order, secret work order… | Settings -> Message templates: the 8 templates for what the app sends (Proposal, Change Order, Invoice, Secret Work Order; email + SMS), DripJobs wording and keywords, restore default (2026-12-14). The rest come with their features (receipt, payment request, appointments, job scheduled, review request, financing...) | partial |
+| F4 | Custom send time | "Tomorrow at" time for proposals and invoices | Send later at any Eastern date and time (default tomorrow 8:00); the tick sends it; cancel before it goes (2026-12-14) | have |
 | F5 | Drips | Sequences of email/text steps with waits, AI writer, test send, preview; trigger on new lead; pause drips per deal/contact | Bulldog: automations (stage → text/email/task with waits) | partial |
 | F6 | Blast | Mass email/text to contacts | None | missing |
 | F7 | Email inbox | Customer replies route into the CRM; filters by salesperson / PM / unread | None | missing **[account: reply domain]** |
 | F8 | Chat / text inbox | Two-way texting per contact | Degree only | missing for Bulldog |
 | F9 | Appointment reminders | Email/SMS reminders before appointments | None for Bulldog | missing |
 | F10 | Review request | Review request email/SMS | Degree only | missing for Bulldog |
-| F11 | Staff notifications | New appointment, proposal accepted/rejected/viewed, invoice viewed/paid, chat received; reply forwarding | Alert bell (in app) | partial |
+| F11 | Staff notifications | New appointment, proposal accepted/rejected/viewed, invoice viewed/paid, chat received; reply forwarding | Settings -> Notifications: DripJobs' per-event switches per company (owner) plus each person's in app / email / text choice; adds invoice viewed and invoice paid events (2026-12-14). Missing: reply forwarding (phase 6) | have |
 | F12 | Opt-outs | Newsletters, drips, all SMS, reminders per contact; customer unsubscribe page | Do-not-service only | missing |
 
 ## G. Contacts, businesses, sales
@@ -207,7 +207,7 @@ Rates (paid, not enabled), Google-Translate language picker (needs a paid transl
    builders, about us, social proof, section order, documents, video, countersign), builder gaps (per-line tax column,
    item types and measurements, Add Multiple, save as product, duplicate line, $ deposit, $ schedule payments,
    address per proposal, secret work order), PDF options screen.
-2. **Sending by email + templates** (F1, F3, F4, D4, E7, F11). Proposal / change order / invoice / receipt / payment
+2. **Sending by email + templates** (F1, F3, F4, D4, E7, F11). Part 1 released 2026-12-14 (test mode per company, email/text sending from templates with send-later, message templates, notifications with switches); part 2: receipts, payment requests (E7), change order accepted email, BCC on receipt. Proposal / change order / invoice / receipt / payment
    request emails from Bulldog's own address, editable templates with keywords, send time, staff notifications.
    Settings -> Notifications: an on/off switch for each kind of staff notification (new appointment, proposal
    viewed / accepted / rejected, change order, invoice viewed / paid, message received), per person, by email / text /

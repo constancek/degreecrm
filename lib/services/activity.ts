@@ -34,6 +34,9 @@ export async function recordActivity(tx: Tx, actor: Actor, input: ActivityInput)
       userId: actorUserId(actor),
     },
   });
+  // Staff notifications (email / text) for customer events go through the outbox.
+  const { queueNotification } = await import("./notify");
+  await queueNotification(tx, row);
   if (input.leadId) {
     await tx.lead.update({ where: { id: input.leadId }, data: { lastActivityAt: row.createdAt } });
   }

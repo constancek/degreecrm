@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { canWorkIn, runsService, type Actor } from "./actor";
 import { listCompanies } from "./companies";
+import { NOTIFY_EVENTS, type NotifyEvent } from "@/lib/notify-events";
+import { bellExclusions } from "./notify";
 
 /** Activity types that become alerts, with the short wording shown in the list. Only rows with no staff user count. */
 export const ALERT_TYPES: Record<string, string> = {
@@ -28,6 +30,7 @@ export const ALERT_TYPES: Record<string, string> = {
   quote_change_request: "Changes requested on a proposal",
   change_order_viewed: "Change order opened",
   change_order_accepted: "Change order approved",
+  invoice_viewed: "Invoice opened",
   // Either company
   automation_alert: "Automation alert",
 };
@@ -40,7 +43,16 @@ async function scope(actor: Actor): Promise<Prisma.ActivityWhereInput | null> {
   const ids = companies.map((c) => c.id);
   const or: Prisma.ActivityWhereInput[] = [{ job: { companyId: { in: ids } } }, { deal: { companyId: { in: ids } } }];
   if (runsService(actor)) or.push({ leadId: { not: null } });
-  return { type: { in: Object.keys(ALERT_TYPES) }, userId: null, OR: or };
+  // Each person's "in app" switches and the events a company switched off (Settings -> Notifications).
+  const mine = await bellExclusions(actor.id);
+  const not: Prisma.ActivityWhereInput[] = [];
+  for (const c of companies) {
+    const types = c.notifyOff.flatMap((e) => [...(NOTIFY_EVENTS[e as NotifyEvent]?.types ?? [])]);
+    if (!types.length) continue;
+    not.push({ type: { in: types }, OR: [{ job: { companyId: c.id } }, { deal: { companyId: c.id } }, ...(c.kind === "service" ? [{ leadId: { not: null } }] : [])] });
+  }
+  const types = Object.keys(ALERT_TYPES).filter((t) => !(mine as string[]).includes(t));
+  return { type: { in: types }, userId: null, OR: or, ...(not.length ? { NOT: not } : {}) };
 }
 
 async function seenAt(actor: Actor) {

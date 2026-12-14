@@ -10,6 +10,7 @@ import { NotFoundError } from "@/lib/services/actor";
 import { easternYmd } from "@/lib/services/dispatch";
 import { contractSummary, getInvoice, listInvoices } from "@/lib/services/invoices";
 import { requireOffice } from "@/lib/session";
+import { SendPanel as MessagePanel } from "@/components/messages/send-panel";
 import { InvoiceEditor } from "./invoice-editor";
 import { PaymentForm, RemoveInvoice, RemovePayment, SendPanel } from "./invoice-parts";
 
@@ -56,7 +57,12 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
         </div>
         <aside className="space-y-4">
           {inv.status !== "void" && inv.state !== "paid" && (
-            <SendPanel id={id} sent={inv.status === "sent"} link={inv.link} customer={c?.name ?? "the customer"} canText={Boolean(c?.phone && !c.smsOptOut && inv.company.textFrom)} ready={inv.totalCents > 0} />
+            <SendPanel id={id} sent={inv.status === "sent"} link={inv.link} customer={c?.name ?? "the customer"} canText={false} ready={inv.totalCents > 0} />
+          )}
+          {inv.status !== "void" && inv.totalCents > 0 && (
+            <section aria-label="Email or text" className="card p-4 text-sm">
+              <MessagePanel actor={user} kind="invoice" id={id} noun="invoice" path={`/invoices/${id}`} canSend={inv.state !== "paid"} />
+            </section>
           )}
           {inv.status === "sent" && (
             <section className="card p-4 text-sm">

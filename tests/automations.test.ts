@@ -103,7 +103,7 @@ describe("automations", () => {
     });
     expect(first.warnings.join(" ")).toMatch(/no texting number/);
     expect(first.automation.createdVia).toBe("web");
-    await db.company.update({ where: { id: "bulldog" }, data: { textFrom: "+15135550100" } });
+    await db.company.update({ where: { id: "bulldog" }, data: { textFrom: "+15135550100", testPhones: ["+15135550141"] } });
 
     const deal = await createDeal(office, "bulldog", dealInput());
     expect(await fire()).toBe(0); // nothing watches Cold
@@ -135,7 +135,7 @@ describe("automations", () => {
     const owner = await makeUser("owner", "o@x.test");
     const quo = createMockQuoClient();
     setQuoClient(quo);
-    await db.company.update({ where: { id: "bulldog" }, data: { textFrom: "+15135550100" } });
+    await db.company.update({ where: { id: "bulldog" }, data: { textFrom: "+15135550100", testPhones: ["+15135550141"] } });
     await saveAutomation(owner, "bulldog", null, { name: "Hello", board: "deal", stageKey: "warm", actions: [{ type: "text_customer", message: "Thanks {first_name}! Reply STOP to opt out." }] });
     const deal = await createDeal(owner, "bulldog", dealInput({ stage: "warm" }));
     await fire(SUNDAY);

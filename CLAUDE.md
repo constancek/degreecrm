@@ -219,6 +219,13 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Builder (2026-12-14): `Quote.depositCents` (fixed deposit, wins over `depositBps`), `QuoteMilestone.cents` (fixed payment),
   `QuoteItem.kind` + `measurements`, `CatalogItem.kind`, `addCatalogItems` (Add Multiple), `Quote.propertyId` (`setQuoteAddress`;
   null = the job's address; the view's `site`). Only percent items count toward 100%.
+- Sending (2026-12-14): every customer/crew email or text goes through services/messaging.ts (`sendEmailAs` / `sendTextAs`;
+  `blockedReason`). `Company.sendMode` "test" (Bulldog until the owner presses Go live) = only `testEmails` / `testPhones` get
+  messages; Degree is "live". Bulldog email needs `Company.emailFrom` (domain verified with Resend). services/outbound.ts: Send
+  dialogs (`composeMessage` / `sendMessage`, now or `sendAt`, `OutboundMessage` = log, tick `sendDueMessages`); templates in
+  lib/message-templates.ts (DripJobs keywords; `MessageTemplate` = owner's edits). services/notify.ts: `recordActivity` queues a
+  "notify" outbox event for types in lib/notify-events.ts; `NotifyPref` per person (in app / email / text), `Company.notifyOff`
+  per company; the bell honours both. Seed and test reset clear these.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

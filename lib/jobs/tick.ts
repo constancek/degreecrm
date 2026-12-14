@@ -3,6 +3,7 @@ import { PRE_SALE_STAGES } from "@/lib/stages";
 import { SYSTEM } from "@/lib/services/actor";
 import { changeStage } from "@/lib/services/leads";
 import { processOutbox } from "@/lib/services/outbox";
+import { sendDueMessages } from "@/lib/services/outbound";
 import { ensureDefaultSequences, processDueEnrollments } from "@/lib/services/sequences";
 import { pollCalendars, syncPendingVisits } from "@/lib/services/visits";
 import { syncPendingBulldog } from "@/lib/services/bulldog-gcal";
@@ -88,5 +89,6 @@ export async function runTick(now = new Date()) {
     statusRecipients: await step("statusRecipients", () => (now.getUTCMinutes() === 13 ? syncStatusRecipients() : Promise.resolve(0))),
     outbox: await step("outbox", () => processOutbox(50)),
     automations: await step("automations", () => runDueAutomations(now)),
+    scheduledMessages: await step("scheduledMessages", () => sendDueMessages(now)),
   };
 }

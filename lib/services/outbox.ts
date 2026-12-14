@@ -40,6 +40,9 @@ export async function processOutbox(limit = 20): Promise<{ sent: number; failed:
     try {
       if (event.channel === "discord") {
         await getDiscordClient().send(event.payload as DiscordMessage);
+      } else if (event.channel === "notify") {
+        const { deliverNotification } = await import("./notify");
+        await deliverNotification((event.payload as { activityId: string }).activityId);
       } else if (event.channel === "card_moved") {
         // A card entered a column an automation watches (services/automations.ts).
         const { onCardMoved } = await import("./automations");

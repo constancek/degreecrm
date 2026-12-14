@@ -6,11 +6,12 @@ import { db, type Tx } from "@/lib/db";
 import { randomToken } from "@/lib/crypto";
 import { clientUrl } from "@/lib/env";
 import { formatYmd } from "@/lib/format";
-import { getQuoClientFrom } from "@/lib/integrations/quo";
+import { blockedReason, sendTextAs, textClientFor } from "./messaging";
 import { INVOICE_STATE_LABEL, PAY_METHODS, PAY_METHOD_LABEL, invoiceSums, type InvoiceState } from "@/lib/invoice-labels";
 import { formatCents, lineTotalCents } from "@/lib/money";
 import type { Prisma } from "@/generated/prisma/client";
-import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
+import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
+import { flushOutboxSoon } from "./outbox";
 import { recordActivity } from "./activity";
 import { nextNumber, requireCompany } from "./companies";
 import { easternYmd } from "./dispatch";
@@ -148,8 +149,9 @@ export async function textInvoice(actor: Actor, id: string) {
   if (inv.state === "paid") throw new ValidationError("This invoice is already paid");
   if (!c?.phone) throw new ValidationError("This customer has no phone number. Add one on the job, or copy the link.");
   if (c.smsOptOut) throw new ValidationError("This customer asked not to get texts. Copy the link and send it another way.");
-  const quo = getQuoClientFrom(inv.company.textFrom);
-  if (!quo) throw new ValidationError(`${inv.company.shortName} has no texting number in Settings yet. Copy the link instead.`);
+  if (!textClientFor(inv.company)) throw new ValidationError(`${inv.company.shortName} has no texting number in Settings yet. Copy the link instead.`);
+  const blocked = blockedReason(inv.company, "sms", c.phone);
+  if (blocked) throw new ValidationError(blocked);
   const reminder = Boolean(inv.sentAt);
   await markSent(actor, id);
   const owed = formatCents(inv.balanceCents);
@@ -158,7 +160,7 @@ export async function textInvoice(actor: Actor, id: string) {
     ? `Hi ${c.name.split(" ")[0]}, a reminder from ${inv.company.name}: ${owed} on invoice ${inv.number} ${inv.state === "overdue" ? `was due ${due}` : `is due ${due}`}. ${inv.link}`
     : `Hi ${c.name.split(" ")[0]}, here is your invoice from ${inv.company.name} for ${owed}, due ${due}: ${inv.link}`;
   try {
-    await quo.sendText({ to: c.phone, content });
+    await sendTextAs(inv.company, { to: c.phone, content });
   } catch (e) {
     console.error("[invoice text]", e);
     throw new ValidationError("The text didn't go through. Copy the link and send it yourself.");
@@ -181,6 +183,7 @@ export async function recordInvoicePayment(actor: Actor, id: string, raw: Invoic
     if (input.amountCents > inv.balanceCents) throw new ValidationError(`Only ${formatCents(inv.balanceCents)} is owed on this invoice`);
     const p = await tx.invoicePayment.create({ data: { ...input, method, invoiceId: id, addedByName: nameOf(actor) } });
     await recordActivity(tx, actor, { type: "invoice_payment", jobId: inv.jobId, body: `${formatCents(input.amountCents)} received on ${inv.number} (${PAY_METHOD_LABEL[method]})` });
+    if (input.amountCents === inv.balanceCents) await recordActivity(tx, actor, { type: "invoice_paid", jobId: inv.jobId, body: `Invoice ${inv.number} is paid in full` });
     return p;
   });
 }
@@ -225,7 +228,14 @@ export async function invoiceByToken(token: string) {
   const inv = await db.invoice.findUnique({ where: { token }, include });
   return inv && inv.status !== "draft" ? withSums(inv) : null;
 }
-export const markInvoiceViewed = (id: string) => db.invoice.updateMany({ where: { id, viewedAt: null }, data: { viewedAt: new Date() } });
+/** The first time the customer opens it: stamped, and the office hears about it (bell / notifications). */
+export async function markInvoiceViewed(id: string) {
+  const first = await db.invoice.updateMany({ where: { id, viewedAt: null }, data: { viewedAt: new Date() } });
+  if (!first.count) return;
+  const inv = await db.invoice.findUniqueOrThrow({ where: { id }, select: { jobId: true, number: true } });
+  await db.$transaction((tx) => recordActivity(tx, SYSTEM("Customer"), { type: "invoice_viewed", jobId: inv.jobId, body: `Customer opened invoice ${inv.number}` }));
+  await flushOutboxSoon();
+}
 
 export async function saveInvoiceSettings(actor: Actor, companyId: string, raw: { payInstructions: string; invoiceDueDays: number; address?: string }) {
   if (!isOwner(actor)) throw new ForbiddenError("Only the owner can change settings");

@@ -157,6 +157,11 @@ describe("office", () => {
     expect(a).toMatchObject({ sent: false, reason: "Bulldog has no texting number in Settings yet" });
     expect(quo.sent).toHaveLength(0);
     await saveCrewSettings(owner, "bulldog", { legalName: "", phone: "", textFrom: "513-555-0100", agreementText: (await onboardingState(a.worker)).companies[0]!.text });
+    // Test mode: only the company's test numbers get texts.
+    const held = await askForChanges(owner, a.worker.id, "Retake the ID photo.", { sendText: true });
+    expect(held).toMatchObject({ sent: false, reason: expect.stringMatching(/test mode/) });
+    expect(quo.sent).toHaveLength(0);
+    await db.company.update({ where: { id: "bulldog" }, data: { testPhones: ["+15135550177"] } });
     const r = await askForChanges(owner, a.worker.id, "Retake the ID photo.", { sendText: true });
     expect(r?.sent).toBe(true);
     expect(quo.sent[0]).toMatchObject({ to: "+15135550177" });

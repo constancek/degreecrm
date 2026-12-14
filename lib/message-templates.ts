@@ -1,0 +1,117 @@
+// Customer message templates (DripJobs "System Communication Templates"): only the ones something in the app sends.
+// Pure module: shared by Settings, the send dialogs and the sender. Keywords use DripJobs' names; a keyword with no
+// value is left as written, as DripJobs does.
+
+export type TemplateKey = keyof typeof TEMPLATES;
+export type Channel = "email" | "sms";
+
+const COMMON = ["company-name", "company-phone", "company-website", "customer-name", "first-name", "last-name", "current-user-name", "current-user-email", "job-name", "job-number"];
+
+export const TEMPLATES = {
+  proposal_email: {
+    label: "Proposal Email",
+    channel: "email",
+    subject: "Your proposal from {company-name}",
+    body: "Hi {customer-name},\n\nPlease see the attached quote and click the button below to accept. Feel free to let us know if you have any questions!\n\n{view-quote-button}\n\nThanks, {current-user-name}\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "proposal-number", "proposal-total", "view-quote-button"],
+  },
+  proposal_sms: {
+    label: "Proposal SMS",
+    channel: "sms",
+    subject: "",
+    body: "Please see the attached quote from {company-name} {view-quote-button}",
+    keywords: [...COMMON, "proposal-number", "proposal-total", "view-quote-button"],
+  },
+  change_order_email: {
+    label: "Change Order Email",
+    channel: "email",
+    subject: "Change order {change-order-number} from {company-name}",
+    body: "Hi, {first-name}!\n\nPlease click the button below to review, sign, and accept the following Change Order {change-order-number} in the amount of {change-order-total}. If you have any questions or if you would like us to make an adjustment to the scope, please email back or call: {company-phone}\n\n{view-change-order-button}\n\nThank you!\n\n{current-user-name}\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "change-order-number", "change-order-total", "view-change-order-button"],
+  },
+  change_order_sms: {
+    label: "Change Order SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi, {first-name}! Your Change Order {change-order-number} from {company-name} is ready for review. Please click this link to sign and accept: {view-change-order-button}",
+    keywords: [...COMMON, "change-order-number", "change-order-total", "view-change-order-button"],
+  },
+  invoice_email: {
+    label: "Invoice Email",
+    channel: "email",
+    subject: "Invoice {invoice-number} from {company-name}",
+    body: "Hi {customer-name},\n\nThank you for your business. Please see the attached invoice for {invoice-balance} and let us know if you have any questions!\n\n{online-payment-button}\n\nThanks, {current-user-name}\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "invoice-number", "invoice-balance", "invoice-due-date", "online-payment-button"],
+  },
+  invoice_sms: {
+    label: "Invoice SMS",
+    channel: "sms",
+    subject: "",
+    body: "Please review invoice {invoice-number} from {company-name}: {online-payment-button}",
+    keywords: [...COMMON, "invoice-number", "invoice-balance", "invoice-due-date", "online-payment-button"],
+  },
+  secret_work_order_email: {
+    label: "Secret Work Order Email",
+    channel: "email",
+    subject: "Work order {job-number}",
+    body: "Hi, please view the work order for {job-name}\n\n{view-secret-work-order-button}",
+    keywords: [...COMMON, "view-secret-work-order-button"],
+  },
+  secret_work_order_sms: {
+    label: "Secret Work Order SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi, please view the work order for {job-name}: {view-secret-work-order-button}",
+    keywords: [...COMMON, "view-secret-work-order-button"],
+  },
+} as const satisfies Record<string, { label: string; channel: Channel; subject: string; body: string; keywords: string[] }>;
+
+export const TEMPLATE_KEYS = Object.keys(TEMPLATES) as TemplateKey[];
+
+/** Which template a record kind uses for a channel. */
+export const TEMPLATE_FOR = {
+  quote: { email: "proposal_email", sms: "proposal_sms" },
+  change_order: { email: "change_order_email", sms: "change_order_sms" },
+  invoice: { email: "invoice_email", sms: "invoice_sms" },
+  work_order: { email: "secret_work_order_email", sms: "secret_work_order_sms" },
+} as const satisfies Record<string, Record<Channel, TemplateKey>>;
+export type MessageKind = keyof typeof TEMPLATE_FOR;
+
+/** Keywords that stand for a link; in an email they become a button, in a text the bare link. */
+export const BUTTONS: Record<string, string> = {
+  "view-quote-button": "View proposal",
+  "view-change-order-button": "View change order",
+  "online-payment-button": "View invoice",
+  "view-secret-work-order-button": "View work order",
+};
+
+/** Replaces {keyword}s that have a value; anything else stays as written. */
+export function fillTemplate(text: string, values: Record<string, string | undefined>): string {
+  return text.replace(/\{([a-z0-9-]+)\}/g, (all, k: string) => {
+    const v = values[k];
+    return v === undefined ? all : v;
+  });
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * An email body (already filled, but with button keywords still in place) as HTML. `link` is the record's private link;
+ * a button keyword on a line of its own becomes a button, elsewhere a plain link.
+ */
+export function emailHtml(body: string, link: string, color = "#b91c1c"): string {
+  const keys = Object.keys(BUTTONS);
+  const lines = body.split("\n").map((line) => {
+    const alone = keys.find((k) => line.trim() === `{${k}}`);
+    if (alone) return `<p style="margin:20px 0"><a href="${esc(link)}" style="background:${color};color:#fff;padding:12px 20px;text-decoration:none;display:inline-block;font-weight:600">${esc(BUTTONS[alone]!)}</a></p>`;
+    let html = esc(line);
+    for (const k of keys) html = html.split(`{${k}}`).join(`<a href="${esc(link)}">${esc(BUTTONS[k]!)}</a>`);
+    return html ? `<p style="margin:0 0 10px">${html}</p>` : "";
+  });
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1f2937;max-width:600px">${lines.join("\n")}</div>`;
+}
+
+/** The same body as plain text: button keywords become the link. */
+export function emailText(body: string, link: string): string {
+  return fillTemplate(body, Object.fromEntries(Object.keys(BUTTONS).map((k) => [k, link])));
+}

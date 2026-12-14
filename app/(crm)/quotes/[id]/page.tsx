@@ -6,12 +6,12 @@ import { ActionButton } from "@/components/ui/action-button";
 import { Badge } from "@/components/ui/badge";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { companyScope } from "@/lib/company-scope";
+import { SendPanel as MessagePanel } from "@/components/messages/send-panel";
 import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
 import { formatDateTime, formatYmd, initials, timeAgo } from "@/lib/format";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, formatPct, itemCents, optionalItems } from "@/lib/quote-math";
-import { getQuoClientFrom } from "@/lib/integrations/quo";
 import { NotFoundError } from "@/lib/services/actor";
 import { countersigners, quoteAddressChoices, getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
 import { changeOrdersForQuote } from "@/lib/services/change-orders";
@@ -605,7 +605,10 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
 
       <section aria-label="Proposal actions" className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         {q.editable ? (
-          <SendButtons send={A.sendQuoteAction.bind(null, id)} text={A.textQuoteAction.bind(null, id)} status={q.status} canText={Boolean(getQuoClientFrom(q.company.textFrom)) && Boolean(c?.phone)} />
+          <div className="space-y-3">
+            <SendButtons send={A.sendQuoteAction.bind(null, id)} text={A.textQuoteAction.bind(null, id)} status={q.status} canText={false} />
+            <MessagePanel actor={user} kind="quote" id={id} noun="proposal" path={`/quotes/${id}`} />
+          </div>
         ) : (
           <p className="text-sm text-gray-600">This proposal is {status.toLowerCase()}. Duplicate it to make changes.</p>
         )}

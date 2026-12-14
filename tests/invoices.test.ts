@@ -122,6 +122,10 @@ describe("invoices", () => {
     await expect(textInvoice(owner, id)).rejects.toThrow("no texting number");
     expect(quo.sent).toHaveLength(0);
     await db.company.update({ where: { id: "bulldog" }, data: { textFrom: "+15135550100" } });
+    // Bulldog starts in test mode: the customer's number must be one of its test numbers.
+    await expect(textInvoice(owner, id)).rejects.toThrow("test mode");
+    expect(quo.sent).toHaveLength(0);
+    await db.company.update({ where: { id: "bulldog" }, data: { testPhones: ["+15135550142"] } });
     await textInvoice(owner, id);
     await textInvoice(owner, id);
     expect(quo.sent.map((s) => s.to)).toEqual(["+15135550142", "+15135550142"]);

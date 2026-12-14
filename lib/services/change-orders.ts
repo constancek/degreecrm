@@ -9,7 +9,7 @@ import { db, type Tx } from "@/lib/db";
 import { randomToken } from "@/lib/crypto";
 import { clientUrl } from "@/lib/env";
 import { getBlobStore } from "@/lib/integrations/blob";
-import { getQuoClientFrom } from "@/lib/integrations/quo";
+import { blockedReason, sendTextAs, textClientFor } from "./messaging";
 import { formatCents } from "@/lib/money";
 import { normalizeEmail } from "@/lib/phone";
 import { changeOrderTotals, type ClientChangeOrder } from "@/lib/quote-math";
@@ -204,12 +204,13 @@ export async function textChangeOrder(actor: Actor, id: string) {
   const cust = c.job.customer;
   if (!cust?.phone) throw new ValidationError("This customer has no phone number. Copy the link instead.");
   if (cust.smsOptOut) throw new ValidationError("This customer asked not to get texts. Copy the link and send it another way.");
-  const quo = getQuoClientFrom(c.company.textFrom);
-  if (!quo) throw new ValidationError(`${c.company.shortName} has no texting number in Settings yet. Copy the link instead.`);
+  if (!textClientFor(c.company)) throw new ValidationError(`${c.company.shortName} has no texting number in Settings yet. Copy the link instead.`);
+  const blocked = blockedReason(c.company, "sms", cust.phone);
+  if (blocked) throw new ValidationError(blocked);
   checkReady(c);
   await markChangeOrderSent(actor, id);
   try {
-    await quo.sendText({ to: cust.phone, content: `Hi ${cust.name.split(" ")[0]}, here is a change order to review and approve from ${c.company.name}: ${c.link}` });
+    await sendTextAs(c.company, { to: cust.phone, content: `Hi ${cust.name.split(" ")[0]}, here is a change order to review and approve from ${c.company.name}: ${c.link}` });
   } catch (e) {
     console.error("[change order text]", e);
     throw new ValidationError("The text didn't go through. Copy the link and send it yourself.");

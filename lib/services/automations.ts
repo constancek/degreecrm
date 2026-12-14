@@ -14,7 +14,7 @@ import { appUrl } from "@/lib/env";
 import { STAGES } from "@/lib/stages";
 import { DEAL_STAGE_LABEL, OPEN_DEAL_STAGES } from "@/lib/deal-stages";
 import { actionsSchema, describeAction, fillTemplate, type AutomationAction, type TemplateValues } from "@/lib/automation-actions";
-import { getQuoClientFrom } from "@/lib/integrations/quo";
+import { sendEmailAs, sendTextAs } from "./messaging";
 import { getEmailClient } from "@/lib/integrations/email";
 import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, isOwner, type Actor } from "./actor";
 import { recordActivity } from "./activity";
@@ -178,19 +178,25 @@ async function runOne(run: { id: string; automationId: string; leadId: string | 
         } else {
           if (!facts.customer.phone) throw new Skip("Text not sent: no phone number");
           if (facts.customer.smsOptOut) throw new Skip("Text not sent: customer opted out of texts");
-          const quo = getQuoClientFrom(facts.textFrom ?? undefined);
-          if (!quo) throw new Skip(`Text not sent: ${facts.companyName} has no texting number in Settings`);
-          await quo.sendText({ to: facts.customer.phone, content: body });
+          try {
+            await sendTextAs(facts.companyId, { to: facts.customer.phone, content: body });
+          } catch (e) {
+            if (e instanceof ValidationError) throw new Skip(`Text not sent: ${e.message}`);
+            throw e;
+          }
         }
         await log(`texted ${facts.customer.name}: ${body}`);
         return { status: "done" as const, note: "Texted" };
       }
       case "email_customer": {
         if (!facts.customer.email) throw new Skip("Email not sent: no email address");
-        const client = getEmailClient();
-        if (!client) throw new Skip("Email not sent: email isn't set up");
         const subject = fillTemplate(action.subject, values);
-        await client.send({ to: facts.customer.email, subject, text: fillTemplate(action.message, values) });
+        try {
+          await sendEmailAs(facts.companyId, { to: facts.customer.email, subject, text: fillTemplate(action.message, values) });
+        } catch (e) {
+          if (e instanceof ValidationError) throw new Skip(`Email not sent: ${e.message}`);
+          throw e;
+        }
         await log(`emailed ${facts.customer.name}: ${subject}`);
         return { status: "done" as const, note: "Emailed" };
       }

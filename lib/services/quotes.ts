@@ -9,7 +9,7 @@ import { db, type Tx } from "@/lib/db";
 import { randomToken } from "@/lib/crypto";
 import { clientUrl } from "@/lib/env";
 import { getBlobStore } from "@/lib/integrations/blob";
-import { getQuoClientFrom } from "@/lib/integrations/quo";
+import { blockedReason, sendTextAs, textClientFor } from "./messaging";
 import { proposalPageOf, videoEmbedUrl } from "@/lib/company-look";
 import { formatCents } from "@/lib/money";
 import { normalizeEmail } from "@/lib/phone";
@@ -622,12 +622,13 @@ export async function textQuote(actor: Actor, id: string) {
   const c = q.job.customer;
   if (!c?.phone) throw new ValidationError("This customer has no phone number. Copy the link instead.");
   if (c.smsOptOut) throw new ValidationError("This customer asked not to get texts. Copy the link and send it another way.");
-  const quo = getQuoClientFrom(q.company.textFrom);
-  if (!quo) throw new ValidationError(`${q.company.shortName} has no texting number in Settings yet. Copy the link instead.`);
+  if (!textClientFor(q.company)) throw new ValidationError(`${q.company.shortName} has no texting number in Settings yet. Copy the link instead.`);
+  const blocked = blockedReason(q.company, "sms", c.phone);
+  if (blocked) throw new ValidationError(blocked);
   checkReady(q);
   await markQuoteSent(actor, id);
   try {
-    await quo.sendText({ to: c.phone, content: `Hi ${c.name.split(" ")[0]}, here is your proposal from ${q.company.name}: ${q.link}` });
+    await sendTextAs(q.company, { to: c.phone, content: `Hi ${c.name.split(" ")[0]}, here is your proposal from ${q.company.name}: ${q.link}` });
   } catch (e) {
     console.error("[quote text]", e);
     throw new ValidationError("The text didn't go through. Copy the link and send it yourself.");

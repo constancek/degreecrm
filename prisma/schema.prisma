@@ -65,6 +65,19 @@ model Company {
   heroPath           String?
   aboutPhotoPath     String?
   brandVersion       Int               @default(0)
+  /// "test" = emails and texts go only to testEmails / testPhones; "live" = to customers. New companies start in test.
+  sendMode           String            @default("test")
+  testEmails         String[]          @default([])
+  testPhones         String[]          @default([])
+  /// Sender for customer emails ("Name <address>"); the domain must be verified with the email provider. Empty = no customer email yet.
+  emailFrom          String            @default("")
+  /// Reply-to for customer emails; BCC copy of payment receipts.
+  replyEmail         String            @default("")
+  bccOnReceipt       String            @default("")
+  /// Staff notification events switched off for the whole company (DripJobs Settings -> Notifications).
+  notifyOff          String[]          @default([])
+  messageTemplates   MessageTemplate[]
+  outboundMessages   OutboundMessage[]
   /// Days until a new invoice is due.
   invoiceDueDays     Int               @default(7)
   /// Bulldog proposals: terms printed on every proposal (markdown), default sales tax and deposit, days until a proposal expires (0 = never).
@@ -178,6 +191,7 @@ model User {
   lastLoginAt               DateTime?
   /// Alerts (customer and system activity) newer than this are "new" for this person. Null = never opened.
   alertsSeenAt              DateTime?
+  notifyPrefs               NotifyPref[]
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 
@@ -2437,4 +2451,57 @@ model CompanyDocument {
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId, category])
+}
+
+/// An edited message template (defaults live in lib/message-templates.ts). key = template key, e.g. "proposal_email".
+model MessageTemplate {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  key       String
+  subject   String   @default("")
+  body      String
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, key])
+}
+
+/// One email or text to a customer (or crew), sent now or at sendAt by the tick. Also the sent log.
+model OutboundMessage {
+  id          String    @id @default(cuid())
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  /// What it is about: quote | change_order | invoice | work_order
+  kind        String
+  recordId    String
+  jobId       String?
+  channel     String // email | sms
+  to          String
+  cc          String    @default("")
+  subject     String    @default("")
+  body        String
+  attachPdf   Boolean   @default(false)
+  sendAt      DateTime  @default(now())
+  /// scheduled | sent | failed | cancelled
+  status      String    @default("scheduled")
+  error       String?
+  sentAt      DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, sendAt])
+  @@index([kind, recordId])
+}
+
+/// How one person hears about one event: in the bell, by email, by text.
+model NotifyPref {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     String
+  inApp     Boolean @default(true)
+  email     Boolean @default(false)
+  text      Boolean @default(false)
+
+  @@unique([userId, event])
 }

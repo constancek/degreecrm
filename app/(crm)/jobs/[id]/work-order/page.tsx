@@ -5,6 +5,7 @@ import { WorkOrderView } from "@/components/jobs/work-order-view";
 import { ActionButton } from "@/components/ui/action-button";
 import { CopyLink } from "@/components/ui/copy-link";
 import { companyScope } from "@/lib/company-scope";
+import { SendPanel as MessagePanel } from "@/components/messages/send-panel";
 import { clientUrl } from "@/lib/env";
 import { NotFoundError, ValidationError } from "@/lib/services/actor";
 import { workOrder } from "@/lib/services/job-extras";
@@ -28,8 +29,9 @@ export default async function WorkOrderPage({ params }: PageProps<"/jobs/[id]/wo
         </h2>
         {wo.crewToken ? (
           <>
-            <p className="text-sm text-gray-600">Anyone with this link sees this work order: no prices, no customer name or phone, no job notes. Nothing is sent; copy it to your crew yourself.</p>
+            <p className="text-sm text-gray-600">Anyone with this link sees this work order: no prices, no customer name or phone, no job notes. Copy it, or email or text it to the crew below.</p>
             <CopyLink link={`${clientUrl()}/wo/${wo.crewToken}`} label="Crew work order link" />
+            <MessagePanel actor={user} kind="work_order" id={id} noun="work order" path={`/jobs/${id}/work-order`} />
             <ActionButton ask="Turn the crew link off? The link you shared stops working." action={stopCrewLinkAction.bind(null, id)}>
               Turn link off
             </ActionButton>
