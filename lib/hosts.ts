@@ -36,6 +36,8 @@ export function isClientPath(pathname: string): boolean {
     pathname.startsWith("/api/onboard/") ||
     // Remodel invoices, by private link.
     pathname.startsWith("/i/") ||
+    // Bulldog customer statements, by private link.
+    pathname.startsWith("/s/") ||
     // Remodel proposals, by private link.
     pathname.startsWith("/q/") ||
     // Remodel change orders, by private link.

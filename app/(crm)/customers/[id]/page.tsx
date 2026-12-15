@@ -38,6 +38,10 @@ import { companyScope } from "@/lib/company-scope";
 import { CopyLink } from "@/components/ui/copy-link";
 import { currentPortal } from "@/lib/services/portal";
 import { openPortalAction, revokePortalAction } from "../../portal-actions";
+import { createStatementAction } from "../../statement-actions";
+import { StatementFields } from "@/components/invoices/statement-fields";
+import { SendPanel as MessagePanel } from "@/components/messages/send-panel";
+import { STATEMENT_KIND_LABEL, listStatements, type StatementKind } from "@/lib/services/statements";
 import { requireOffice } from "@/lib/session";
 import { TRADES, stageInfo } from "@/lib/stages";
 import { addMonths } from "@/lib/ymd";
@@ -89,6 +93,7 @@ export default async function CustomerPage({
   // Bulldog's look: money cards across the top and pill tabs, like the remodeling CRM the office used before.
   const bulldogLook = (await companyScope()).current.kind === "remodel";
   const portal = bulldogLook && remodel ? await currentPortal(user, id, remodel.id) : null;
+  const statements = bulldogLook && remodel ? await listStatements(user, remodel.id, id) : [];
   const PILL: Record<Tab, string> = {
     profile: "bg-violet-50",
     work: "bg-emerald-50",
@@ -201,6 +206,45 @@ export default async function CustomerPage({
                 <CopyLink link={portal.link} label="Customer portal link" />
                 <p className="text-xs text-gray-500">{portal.lastViewedAt ? `Last opened ${formatDateTime(portal.lastViewedAt)}` : "Not opened yet"}</p>
               </>
+            )}
+          </section>
+        )}
+        {bulldogLook && remodel && (
+          <section aria-label="Statements" className="card space-y-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-semibold">Statements</h2>
+                <p className="text-xs text-gray-500">What {c.name} owes {remodel.name}: open invoices, or every invoice in a period. Download the PDF, or email or text the statement link.</p>
+              </div>
+              <FormDialog button="Make statement" title="Make a statement" submit="Make statement" action={createStatementAction.bind(null, remodel.id, id)}>
+                <StatementFields today={today} monthStart={`${today.slice(0, 8)}01`} />
+              </FormDialog>
+            </div>
+            {statements.length > 0 && (
+              <ul className="divide-y border-t text-sm">
+                {statements.slice(0, 5).map((st, n) => (
+                  <li key={st.id} aria-label={`Statement made ${formatDateTime(st.createdAt)}`} className="space-y-2 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        {st.kind === "range" ? `${formatYmd(st.fromOn!)} to ${formatYmd(st.toOn!)}` : STATEMENT_KIND_LABEL[st.kind as StatementKind]}
+                        <span className="block text-xs text-gray-500">
+                          Made {formatDateTime(st.createdAt)}
+                          {st.createdByName && ` by ${st.createdByName}`}
+                        </span>
+                      </span>
+                      <span className="flex flex-wrap gap-2">
+                        <a href={`/statements/${st.id}/pdf`} className="btn-secondary">
+                          Download PDF
+                        </a>
+                        <a href={st.link} target="_blank" rel="noreferrer" className="btn-secondary">
+                          Customer view
+                        </a>
+                      </span>
+                    </div>
+                    {n < 3 && <MessagePanel actor={user} kind="statement" id={st.id} noun="statement" path={`/customers/${id}`} />}
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         )}

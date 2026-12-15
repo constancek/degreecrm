@@ -243,6 +243,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   Part 2: list filters parsed by app/(crm)/invoices/list-options.ts (page + /invoices/export CSV); `createInvoiceWithJob`
   (open job or a new one); `InvoicePayment.note` / `isDeposit`; receipts by email or text (`sendReceipt`, receipt_sms template);
   components/invoices/payment-fields.tsx is shared by the invoice page and the list's Receive payment.
+- Statements (Bulldog, services/statements.ts): `Statement` row = what was asked (current | range + dates, token); figures come
+  from the invoices each time (`getStatement` / `statementByToken`). Customer page -> Statements; PDF /print/statement (PrintDoc
+  "statement"), office /statements/[id]/pdf, customer go.<host>/s/<token>; message kind "statement" (recordId = statement id,
+  jobId null, activity on the customer).
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

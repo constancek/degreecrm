@@ -92,6 +92,20 @@ export const TEMPLATES = {
     body: "Hi {first-name}, thank you for your payment of {payment-amount} towards invoice #{invoice-number} with {company-name}. Balance remaining: {invoice-balance}.",
     keywords: [...COMMON, "invoice-number", "invoice-balance", "payment-amount", "payment-date", "online-payment-button"],
   },
+  statement_email: {
+    label: "Statement Email",
+    channel: "email",
+    subject: "{company-name} Statement",
+    body: "Hi {customer-name},\n\nPlease see your statement from {company-name}. Balance due: {statement-balance}.\n\n{view-statement-button}\n\nIf you have any questions, please call our office: {company-phone}.\n\nThank you!\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "statement-balance", "statement-period", "view-statement-button"],
+  },
+  statement_sms: {
+    label: "Statement SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi {first-name}, here is your statement from {company-name}. Balance due: {statement-balance}. {view-statement-button}",
+    keywords: [...COMMON, "statement-balance", "statement-period", "view-statement-button"],
+  },
   secret_work_order_email: {
     label: "Secret Work Order Email",
     channel: "email",
@@ -118,9 +132,10 @@ export const TEMPLATE_FOR: Record<string, Partial<Record<Channel, TemplateKey>>>
   invoice: { email: "invoice_email", sms: "invoice_sms" },
   payment_request: { email: "payment_request_email", sms: "payment_request_sms" },
   receipt: { email: "receipt_email", sms: "receipt_sms" },
+  statement: { email: "statement_email", sms: "statement_sms" },
   work_order: { email: "secret_work_order_email", sms: "secret_work_order_sms" },
 } satisfies Record<MessageKind, Partial<Record<Channel, TemplateKey>>>;
-export const MESSAGE_KINDS = ["quote", "change_order", "change_order_accepted", "invoice", "payment_request", "receipt", "work_order"] as const;
+export const MESSAGE_KINDS = ["quote", "change_order", "change_order_accepted", "invoice", "payment_request", "receipt", "statement", "work_order"] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
 /** Keywords that stand for a link; in an email they become a button, in a text the bare link. */
@@ -129,6 +144,7 @@ export const BUTTONS: Record<string, string> = {
   "view-change-order-button": "View change order",
   "online-payment-button": "View invoice",
   "view-secret-work-order-button": "View work order",
+  "view-statement-button": "View statement",
 };
 
 /** Replaces {keyword}s that have a value; anything else stays as written. */

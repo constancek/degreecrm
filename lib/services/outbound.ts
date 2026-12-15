@@ -22,9 +22,10 @@ const KIND_NOUN: Record<MessageKind, string> = {
   invoice: "Invoice",
   payment_request: "Payment request",
   receipt: "Receipt",
+  statement: "Statement",
   work_order: "Work order",
 };
-const PDF_KIND: Partial<Record<MessageKind, PrintDoc>> = { quote: "quote", change_order: "change-order", change_order_accepted: "change-order", invoice: "invoice", payment_request: "invoice" };
+const PDF_KIND: Partial<Record<MessageKind, PrintDoc>> = { quote: "quote", change_order: "change-order", change_order_accepted: "change-order", invoice: "invoice", payment_request: "invoice", statement: "statement" };
 const money = (c: number) => formatCents(c, { cents: true });
 
 type Company = Awaited<ReturnType<typeof db.company.findUniqueOrThrow>>;
@@ -98,6 +99,14 @@ async function subject(actor: Actor, kind: MessageKind, id: string, sender: stri
       "payment-date": formatYmd(p.paidOn),
     };
     return { companyId: inv.companyId, company: inv.company, jobId: inv.jobId, number: inv.number, link: inv.link, customer: inv.job.customer as Customer, values, invoiceId: inv.id };
+  }
+  if (kind === "statement") {
+    const { getStatement } = await import("./statements");
+    const st = await getStatement(actor, id);
+    const period = st.kind === "range" ? `${formatYmd(st.fromOn!)} to ${formatYmd(st.toOn!)}` : `open invoices as of ${formatYmd(st.asOf)}`;
+    const noJob = { id: "", title: "", number: null };
+    const values = { ...base(st.company, st.customer, noJob), "job-name": undefined, "statement-balance": money(st.totals.balanceCents), "statement-period": period };
+    return { companyId: st.company.id, company: st.company, jobId: null, customerId: st.customer.id, number: `for ${st.customer.name}`, link: st.link, customer: st.customer as Customer, values };
   }
   // Crew work order: goes to a crew member, by the job's secret link.
   const job = await db.job.findUnique({ where: { id }, include: { company: true } });
@@ -202,7 +211,7 @@ export async function sendMessage(actor: Actor, kind: MessageKind, id: string, r
     },
   });
   if (later) {
-    await recordActivity(db, actor, { ...on(kind, id, s.jobId), type: "message_scheduled", body: `${KIND_NOUN[kind]} ${s.number}: ${input.channel === "email" ? "email" : "text"} to ${to} scheduled for ${easternWhen(input.sendAt!)}` });
+    await recordActivity(db, actor, { ...on(kind, id, s.jobId, "customerId" in s ? s.customerId : undefined), type: "message_scheduled", body: `${KIND_NOUN[kind]} ${s.number}: ${input.channel === "email" ? "email" : "text"} to ${to} scheduled for ${easternWhen(input.sendAt!)}` });
     return { id: msg.id, scheduled: true };
   }
   const err = await deliverOutbound(msg.id, actor);
@@ -210,7 +219,7 @@ export async function sendMessage(actor: Actor, kind: MessageKind, id: string, r
   return { id: msg.id, scheduled: false };
 }
 
-const on = (kind: MessageKind, id: string, jobId: string) => ({ jobId, ...(kind === "quote" ? { quoteId: id } : kind === "change_order" || kind === "change_order_accepted" ? { changeOrderId: id } : {}) });
+const on = (kind: MessageKind, id: string, jobId: string | null, customerId?: string) => ({ jobId, ...(customerId ? { customerId } : {}), ...(kind === "quote" ? { quoteId: id } : kind === "change_order" || kind === "change_order_accepted" ? { changeOrderId: id } : {}) });
 const easternWhen = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d);
 
 /** Sends one stored message. Returns the reason when it failed (also stored on the row), else null. */
@@ -233,13 +242,13 @@ export async function deliverOutbound(id: string, actor: Actor = SYSTEM("Schedul
       await sendTextAs(s.company, { to: m.to, content: emailText(body, s.link) });
     } else {
       const pdfKind = PDF_KIND[kind];
-      const attachments = m.attachPdf && pdfKind ? [{ filename: `${pdfKind === "invoice" ? "Invoice" : KIND_NOUN[kind]} ${s.number}.pdf`, content: await documentPdf(pdfKind, m.recordId) }] : undefined;
+      const attachments = m.attachPdf && pdfKind ? [{ filename: kind === "statement" ? "Statement.pdf" : `${pdfKind === "invoice" ? "Invoice" : KIND_NOUN[kind]} ${s.number}.pdf`, content: await documentPdf(pdfKind, m.recordId) }] : undefined;
       // Receipts: a copy to the company's receipt address (Settings -> Email and texting), when it may get mail.
       const bccTo = kind === "receipt" && s.company.bccOnReceipt && !blockedReason(s.company, "email", s.company.bccOnReceipt) ? [s.company.bccOnReceipt] : undefined;
       await sendEmailAs(s.company, { to: m.to, cc: m.cc ? m.cc.split(", ") : undefined, bcc: bccTo, subject: subjectLine, text: emailText(body, s.link), html: emailHtml(body, s.link), attachments });
     }
     await db.outboundMessage.update({ where: { id }, data: { status: "sent", sentAt: new Date(), error: null } });
-    await recordActivity(db, by, { ...on(kind, m.recordId, s.jobId), type: m.channel === "email" ? "message_emailed" : "message_texted", body: `${KIND_NOUN[kind]} ${s.number} ${m.channel === "email" ? "emailed" : "texted"} to ${m.to}` });
+    await recordActivity(db, by, { ...on(kind, m.recordId, s.jobId, "customerId" in s ? s.customerId : undefined), type: m.channel === "email" ? "message_emailed" : "message_texted", body: `${KIND_NOUN[kind]} ${s.number} ${m.channel === "email" ? "emailed" : "texted"} to ${m.to}` });
     return null;
   } catch (e) {
     const reason = e instanceof ValidationError || e instanceof NotFoundError ? e.message : "It didn't go through. Try again, or copy the link and send it yourself.";
@@ -269,7 +278,7 @@ async function subjectAccess(actor: Actor, kind: MessageKind, id: string) {
     if (!p || !canWorkIn(actor, p.invoice.companyId)) throw new NotFoundError("Not found");
     return p.invoice;
   }
-  const table = { quote: db.quote, change_order: db.changeOrder, change_order_accepted: db.changeOrder, invoice: db.invoice, payment_request: db.invoice, work_order: db.job }[kind] as unknown as { findUnique(a: { where: { id: string }; select: { companyId: true } }): Promise<{ companyId: string } | null> };
+  const table = { quote: db.quote, change_order: db.changeOrder, change_order_accepted: db.changeOrder, invoice: db.invoice, payment_request: db.invoice, statement: db.statement, work_order: db.job }[kind] as unknown as { findUnique(a: { where: { id: string }; select: { companyId: true } }): Promise<{ companyId: string } | null> };
   const row = await table.findUnique({ where: { id }, select: { companyId: true } });
   if (!row || !canWorkIn(actor, row.companyId)) throw new NotFoundError("Not found");
   return row;

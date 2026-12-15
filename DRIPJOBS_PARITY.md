@@ -110,9 +110,9 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | E11 | Mark as paid / void / delete / attachments | Yes | Record payment (also from the list), void, delete drafts; no invoice attachments yet (DripJobs' attachment behaviour not checked) | partial |
 | E12 | QuickBooks sync | Sync invoice | Degree only | not copying (owner, 2026-12-14: no QuickBooks for Bulldog) |
 | E13 | Customer invoice page | Items, payments, pay buttons, language | Items, payments, PDF | partial |
-| E14 | Statements | Customer statement by email / text / PDF | None | missing |
-| E15 | Customer credit balance, late-fee exempt, auto-email invoices | On the contact | None | missing |
-| E16 | Invoice PDF | DripJobs layout + PDF options | Designed PDF (released today) | partial |
+| E14 | Statements | Customer statement by email / text / PDF (Current = open invoices, or Date Range = all invoices in a period) | Customer page -> Statements: Current or Date range; Download PDF, Customer view (go.<host>/s/<token>, invoice numbers open each invoice), Email (PDF attached) / Text from the Statement Email / SMS templates. Tested (statements.test, statements.spec); compared with DripJobs | done |
+| E15 | Customer credit balance, late-fee exempt, auto-email invoices | Not found in DripJobs: checked the contact page, its tabs and Edit form (2026-12-14); its "Manage Billing" is DripJobs' own subscription billing | None | not in DripJobs (row was a guess) |
+| E16 | Invoice PDF | DripJobs layout + PDF options | Designed PDF with PDF options (Settings -> PDF options: columns, logo, footer), late fees / discounts / tax rate / deposit on it, Download PDF; open invoices on one PDF = the statement (E14) | have (2026-12-14) |
 
 ## F. Communications
 
@@ -216,7 +216,7 @@ Rates (paid, not enabled), Google-Translate language picker (needs a paid transl
 3. **Online payments + Acorn** (A14, A15, B9, B14, E10, K11). Part 1 released 2026-12-14 (Stripe Checkout in test mode: settings, invoice Pay, Approve & Pay); part 2 released 2026-12-14 (Acorn widget + Financing list, refunds). Stripe in test mode: Approve & Pay deposit, pay invoice
    by card / ACH, convenience fees, receipts, refunds. Acorn financing on proposals ("From $X/month", Check my rate)
    and a Financing list. **[account: Stripe live keys later; Acorn partner link]**
-4. **Invoices complete** (E). Part 1 released 2026-12-14 (late fee, discount, tax rate + taxable lines, add from products, editable number / salesperson / address, Download PDF / Customer view). Part 2 released 2026-12-14 (list amount filter, totals, export, Receive payment from the list, new job + invoice in one step, payment note + deposit flag, text receipts). Late fee, invoice discount, custom number, payment requests, statements, credit
+4. **Invoices complete** (E). Part 1 released 2026-12-14 (late fee, discount, tax rate + taxable lines, add from products, editable number / salesperson / address, Download PDF / Customer view). Part 2 released 2026-12-14 (list amount filter, totals, export, Receive payment from the list, new job + invoice in one step, payment note + deposit flag, text receipts). Part 3 released 2026-12-14 (customer statements). Still open in E: invoice attachments (E11), Offline requested status (E1). Late fee, invoice discount, custom number, payment requests, statements, credit
    balance, invoice PDF options, open invoices on PDF.
 5. **Contacts, businesses, sales list** (G). Businesses, multi email/phone/address, contact tabs, opt-outs, sales list
    table with saved views, pipeline filters + saved presets, appointment form with event types and confirmations.

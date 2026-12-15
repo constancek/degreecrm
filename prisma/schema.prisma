@@ -120,6 +120,7 @@ model Company {
   invoices         Invoice[]
   portals          CustomerPortal[]
   photos           Photo[]
+  statements Statement[]
 }
 
 /// Last number handed out per sequence ("job_bulldog", "po").
@@ -256,6 +257,7 @@ model Customer {
 
   @@index([phone])
   @@index([email])
+  statements Statement[]
 }
 
 model Property {
@@ -1497,6 +1499,26 @@ model InvoiceItem {
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId, sortOrder])
+}
+
+/// A customer statement (DripJobs "Send Statement" / "Download Statement PDF"). The row keeps what was asked for;
+/// the figures are worked out from the invoices each time it's opened. Customer link: go.<host>/s/<token>.
+model Statement {
+  id            String   @id @default(cuid())
+  companyId     String
+  customerId    String
+  /// "current" = open invoices only; "range" = every invoice dated fromOn..toOn.
+  kind          String
+  fromOn        String?
+  toOn          String?
+  token         String   @unique
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, companyId])
 }
 
 /// A late fee or discount put on an invoice after it was made (DripJobs "Apply Late Fee" / "Apply Discount").
