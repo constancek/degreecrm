@@ -55,7 +55,7 @@ test("Bulldog change order: from an approved proposal, add a declined option and
 
   await page.getByRole("button", { name: "Send: open link and copy it" }).click();
   const link = (await page.getByText(/\/co\/[\w-]+$/).textContent())!.replace(/^Link( copied)?: /, "");
-  await expect(page.getByText("Sent", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/^Change order BRG-CO-\d+ sent for/)).toBeVisible();
   expect((await page.request.get(link.replace("go.localhost", "localhost"), { maxRedirects: 0 })).status()).toBe(404);
 
   // The customer, on a phone, signs.

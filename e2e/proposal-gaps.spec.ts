@@ -95,7 +95,8 @@ test("Bulldog proposal lines: calculator, AI text, attachments and dragging; app
   await d.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("cell", { name: /^Shower niche/ })).toBeVisible();
   await page.getByRole("button", { name: "Send: open link and copy it" }).click();
-  await expect(page.getByText("Sent", { exact: true }).first()).toBeVisible();
+  // Not just "Sent": that word is also a label on the page before anything is sent.
+  await expect(page.getByText(/^Change order BRG-CO-\d+ sent for/)).toBeVisible();
 
   // Approved from the proposal's own page.
   await c.reload();
