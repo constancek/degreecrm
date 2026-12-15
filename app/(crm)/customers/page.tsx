@@ -5,9 +5,10 @@ import { FormDialog } from "@/components/ui/form-dialog";
 import { companyScope } from "@/lib/company-scope";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { formatPhone } from "@/lib/phone";
-import { listCustomers } from "@/lib/services/customers";
+import { contactOwners, contactSources, customerBalances, listCustomers } from "@/lib/services/customers";
+import { easternYmd } from "@/lib/services/dispatch";
 import { createCustomerAction } from "../customer-actions";
-import { ContactTable } from "./contact-table";
+import { ContactTable, type ContactFilters } from "./contact-table";
 import { CustomerFields } from "./customer-fields";
 
 export const metadata: Metadata = { title: "Customers" };
@@ -17,10 +18,15 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
   const sp = await searchParams;
   const q = String(sp.q ?? "");
   const tag = String(sp.tag ?? "");
-  const rows = await listCustomers(user, { companyKind: current.kind, companyId: current.id, q, tag });
-
   if (current.kind === "remodel") {
-    const source = String(sp.source ?? "");
+    const f: ContactFilters = { q, tag, kind: String(sp.kind ?? ""), source: String(sp.source ?? ""), owner: String(sp.owner ?? ""), archived: sp.archived === "1" };
+    const [rows, sources, owners] = await Promise.all([
+      listCustomers(user, { companyKind: current.kind, companyId: current.id, q, tag, kind: f.kind, source: f.source, ownerId: f.owner, archived: f.archived }),
+      contactSources(user, current.id),
+      contactOwners(user),
+    ]);
+    const balances = await customerBalances(user, current.id, rows.map((r) => r.id), easternYmd(new Date()));
+    const exportQs = new URLSearchParams(Object.entries({ q, tag, kind: f.kind, source: f.source, owner: f.owner, archived: f.archived ? "1" : "" }).filter(([, v]) => v)).toString();
     return (
       <div className="w-full px-4 py-5 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -33,21 +39,27 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                 <Link href="/customers/import" className="btn bg-slate-500 text-white hover:bg-slate-600">
                   Import
                 </Link>
-                <a href={`/customers/export${q || tag ? `?${new URLSearchParams({ ...(q ? { q } : {}), ...(tag ? { tag } : {}) })}` : ""}`} className="btn bg-slate-500 text-white hover:bg-slate-600">
+                <a href={`/customers/export${exportQs ? `?${exportQs}` : ""}`} className="btn bg-slate-500 text-white hover:bg-slate-600">
                   Export
                 </a>
               </>
             )}
             <FormDialog button="+ Add Contact" title="Add customer" submit="Add customer" className="btn-primary" wide defaultOpen={sp.new === "1"} action={createCustomerAction}>
-              <CustomerFields />
+              <CustomerFields extra={{ sources, owners }} />
             </FormDialog>
           </div>
         </div>
-        <ContactTable rows={rows} q={q} source={source} tag={tag} />
+        {sp.error && (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {String(sp.error)}
+          </p>
+        )}
+        <ContactTable rows={rows} f={f} sources={sources} owners={owners} balances={balances} canExport={user.role === "owner"} />
       </div>
     );
   }
 
+  const rows = await listCustomers(user, { companyKind: current.kind, companyId: current.id, q, tag });
   return (
     <div className="mx-auto w-full max-w-6xl p-4">
       <div className="flex items-start justify-between gap-3">

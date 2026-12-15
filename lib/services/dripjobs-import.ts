@@ -345,6 +345,7 @@ export async function importDripJobs(actor: Actor, raw: string) {
               phone: normalizePhone(c.phone),
               email: normalizeEmail(c.email),
               notes: [c.source ? `Lead source: ${c.source}` : "", "Copied from DripJobs"].filter(Boolean).join("\n"),
+              leadSource: (c.source ?? "").slice(0, 200),
               ...(c.since ? { createdAt: day(c.since) } : {}),
             },
           });

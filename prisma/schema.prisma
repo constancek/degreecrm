@@ -120,7 +120,8 @@ model Company {
   invoices         Invoice[]
   portals          CustomerPortal[]
   photos           Photo[]
-  statements Statement[]
+  statements       Statement[]
+  businesses       Business[]
 }
 
 /// Last number handed out per sequence ("job_bulldog", "po").
@@ -199,19 +200,20 @@ model User {
   createdAt                 DateTime     @default(now())
   updatedAt                 DateTime     @updatedAt
 
-  assignedLeads Lead[]         @relation("LeadAssignee")
-  activities    Activity[]
-  oauthCodes    OAuthCode[]
-  oauthTokens   OAuthToken[]
-  proposals     Proposal[]
-  termsVersions TermsVersion[]
-  jobs          Job[]          @relation("JobAssignee")
-  visits        Visit[]        @relation("VisitTech")
-  messagesSent  Message[]
-  jobEvents     JobEvent[]     @relation("JobEventUser")
-  tasks         Task[]         @relation("TaskAssignee")
-  timeEntries   TimeEntry[]
-  photos        Photo[]
+  assignedLeads  Lead[]         @relation("LeadAssignee")
+  activities     Activity[]
+  oauthCodes     OAuthCode[]
+  oauthTokens    OAuthToken[]
+  proposals      Proposal[]
+  termsVersions  TermsVersion[]
+  jobs           Job[]          @relation("JobAssignee")
+  visits         Visit[]        @relation("VisitTech")
+  messagesSent   Message[]
+  jobEvents      JobEvent[]     @relation("JobEventUser")
+  tasks          Task[]         @relation("TaskAssignee")
+  timeEntries    TimeEntry[]
+  photos         Photo[]
+  customersOwned Customer[]     @relation("CustomerOwner")
 }
 
 model Customer {
@@ -230,6 +232,23 @@ model Customer {
   /// Where bills go when it isn't the job address.
   billTo             String       @default("")
   referredBy         String       @default("")
+  /// DripJobs-style contact type: homeowner | builder | company | other. "" = from `type` (commercial = company).
+  contactKind        String       @default("")
+  /// Where they came from ("Thumbtack"). Older imports kept it as a "Lead source:" line in the notes.
+  leadSource         String       @default("")
+  /// Deal owner / salesperson for this contact.
+  ownerId            String?
+  owner              User?        @relation("CustomerOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  website            String       @default("")
+  fax                String       @default("")
+  /// "Personal", "Work"… for the main email and phone.
+  emailLabel         String       @default("")
+  phoneLabel         String       @default("")
+  /// Hidden from the contact list until shown with "Show archived". Nothing else changes.
+  archivedAt         DateTime?
+  /// The business (commercial account) this person is a contact of.
+  businessId         String?
+  business           Business?    @relation("BusinessContacts", fields: [businessId], references: [id], onDelete: SetNull)
   /// Staff can't start new leads or jobs for them while this is on.
   doNotService       Boolean      @default(false)
   doNotServiceReason String       @default("")
@@ -245,6 +264,8 @@ model Customer {
   jobs       Job[]
   deals      Deal[]
   contacts   CustomerContact[]
+  channels   CustomerChannel[]
+  primaryOf  Business[]        @relation("BusinessPrimary")
   plans      CustomerPlan[]
   recurring  RecurringWork[]
 
@@ -253,16 +274,18 @@ model Customer {
 
   tasks Task[]
 
-  portals CustomerPortal[]
+  portals    CustomerPortal[]
+  statements Statement[]
 
   @@index([phone])
   @@index([email])
-  statements Statement[]
 }
 
 model Property {
   id             String    @id @default(cuid())
   customerId     String
+  /// "Home", "Office", "Rental"…
+  label          String    @default("")
   street         String
   unit           String?
   city           String    @default("Cincinnati")
@@ -288,7 +311,7 @@ model Property {
   equipment Equipment[]
   plans     CustomerPlan[]
   recurring RecurringWork[]
-  invoices  Invoice[] @relation("InvoiceAddress")
+  invoices  Invoice[]       @relation("InvoiceAddress")
   quotes    Quote[]
 
   @@index([customerId])
@@ -1468,10 +1491,10 @@ model Invoice {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  company     Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  job         Job                  @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  salesperson User?                @relation("InvoiceSalesperson", fields: [salespersonId], references: [id], onDelete: SetNull)
-  property    Property?            @relation("InvoiceAddress", fields: [propertyId], references: [id], onDelete: SetNull)
+  company     Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  job         Job                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  salesperson User?               @relation("InvoiceSalesperson", fields: [salespersonId], references: [id], onDelete: SetNull)
+  property    Property?           @relation("InvoiceAddress", fields: [propertyId], references: [id], onDelete: SetNull)
   items       InvoiceItem[]
   payments    InvoicePayment[]
   checkouts   PaymentCheckout[]
@@ -1485,14 +1508,14 @@ model Invoice {
 }
 
 model InvoiceItem {
-  id          String @id @default(cuid())
+  id          String  @id @default(cuid())
   invoiceId   String
   sortOrder   Int
   description String
   /// Scope of work under the line (markdown), e.g. copied from the proposal line.
-  details     String @default("")
-  qty         Float  @default(1)
-  unitCents   Int    @default(0)
+  details     String  @default("")
+  qty         Float   @default(1)
+  unitCents   Int     @default(0)
   /// Counts toward sales tax when the invoice has a tax rate.
   taxable     Boolean @default(true)
 
@@ -2607,4 +2630,58 @@ model PaymentCheckout {
   updatedAt       DateTime @updatedAt
 
   @@index([invoiceId, createdAt])
+}
+
+/// More emails and phone numbers of one customer, each with a label ("Work", "Mobile"). The main ones stay on Customer.
+model CustomerChannel {
+  id         String   @id @default(cuid())
+  customerId String
+  /// email | phone
+  kind       String
+  /// Email in lower case, phone in E.164.
+  value      String
+  label      String   @default("")
+  createdAt  DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([value])
+}
+
+/// A commercial account of one company (services/businesses.ts): its own record with several contacts (Customer.businessId).
+model Business {
+  id               String    @id @default(cuid())
+  companyId        String
+  legalName        String
+  dba              String    @default("")
+  /// Show the DBA (not the legal name) on customer-facing documents.
+  showDba          Boolean   @default(false)
+  industry         String    @default("")
+  email            String?
+  phone            String?
+  street           String    @default("")
+  unit             String    @default("")
+  city             String    @default("")
+  state            String    @default("")
+  zip              String    @default("")
+  /// Off = the billing fields below are used.
+  billingSame      Boolean   @default(true)
+  billStreet       String    @default("")
+  billUnit         String    @default("")
+  billCity         String    @default("")
+  billState        String    @default("")
+  billZip          String    @default("")
+  primaryContactId String?
+  notes            String    @default("")
+  archivedAt       DateTime?
+  createdByName    String    @default("")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  company        Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  primaryContact Customer?  @relation("BusinessPrimary", fields: [primaryContactId], references: [id], onDelete: SetNull)
+  contacts       Customer[] @relation("BusinessContacts")
+
+  @@index([companyId])
 }

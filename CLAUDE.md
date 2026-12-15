@@ -247,6 +247,12 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   from the invoices each time (`getStatement` / `statementByToken`). Customer page -> Statements; PDF /print/statement (PrintDoc
   "statement"), office /statements/[id]/pdf, customer go.<host>/s/<token>; message kind "statement" (recordId = statement id,
   jobId null, activity on the customer).
+- Contacts (Phase 5 part 1): Customer has `contactKind` (homeowner/builder/company/other; "" = from `type`, `contactKindOf`), `leadSource`
+  (own column; `customerSource` falls back to the old "Lead source:" notes line), `ownerId` (salesperson), website, fax, email/phone
+  labels, `archivedAt` (hidden from the list only), `businessId`. More emails/phones = `CustomerChannel`; `Property.label`. Contact list
+  filters + bulk archive/export (app/(crm)/customers/contact-table.tsx; bulk forms post `id` checkboxes, `back` keeps the filters).
+  services/businesses.ts: `Business` per company (legal name, DBA + `showDba`, industry from lib/business-industries.ts, address,
+  billing, primary contact); balance = its contacts' sent invoices with that company. Seed and test reset clear it.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

@@ -29,6 +29,8 @@ import { customerRecurringWork } from "@/lib/services/recurring-work";
 import { REPEAT_LABEL, type RepeatRule } from "@/lib/repeat";
 import {
   customerHistory,
+  contactOwners,
+  contactSources,
   customerMoney,
   getCustomer,
 } from "@/lib/services/customers";
@@ -54,6 +56,8 @@ import {
   updateCustomerAction,
 } from "../../customer-actions";
 import { CustomerFields } from "../customer-fields";
+import { addChannelAction, archiveCustomerAction, labelAddressAction, removeChannelAction } from "../../business-actions";
+import { CONTACT_KIND_LABEL, contactKindOf, customerSource } from "@/lib/customer-source";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -94,6 +98,7 @@ export default async function CustomerPage({
   const bulldogLook = (await companyScope()).current.kind === "remodel";
   const portal = bulldogLook && remodel ? await currentPortal(user, id, remodel.id) : null;
   const statements = bulldogLook && remodel ? await listStatements(user, remodel.id, id) : [];
+  const extras = bulldogLook && remodel ? { sources: await contactSources(user, remodel.id), owners: await contactOwners(user) } : undefined;
   const PILL: Record<Tab, string> = {
     profile: "bg-violet-50",
     work: "bg-emerald-50",
@@ -120,7 +125,15 @@ export default async function CustomerPage({
           referredBy: c.referredBy,
           doNotService: c.doNotService,
           doNotServiceReason: c.doNotServiceReason,
+          contactKind: c.contactKind,
+          leadSource: customerSource(c),
+          ownerId: c.ownerId ?? "",
+          website: c.website,
+          fax: c.fax,
+          emailLabel: c.emailLabel,
+          phoneLabel: c.phoneLabel,
         }}
+        extra={extras}
       />
     </FormDialog>
   );
@@ -182,7 +195,16 @@ export default async function CustomerPage({
             {c.tags.map((t) => (
               <Badge key={t} label={t} tone="bg-gray-100 text-gray-700" />
             ))}
+            {c.archivedAt && <Badge label="Archived" tone="bg-gray-200 text-gray-700" />}
           </div>
+          {c.business && (
+            <p className="mt-1 text-sm">
+              Contact of{" "}
+              <Link href={`/businesses/${c.business.id}`} className="text-brand hover:underline">
+                {c.business.dba || c.business.legalName}
+              </Link>
+            </p>
+          )}
         </div>
         {bulldogLook && remodel && (
           <section aria-label="Customer portal" className="card space-y-2 p-4">
@@ -415,7 +437,16 @@ export default async function CustomerPage({
               <p className="text-sm text-gray-600">
                 Customer since {formatYmd(easternYmd(c.createdAt))}
               </p>
-              {editDialog}
+              <span className="flex flex-wrap gap-2">
+                {editDialog}
+                <ActionButton
+                  className="btn-secondary"
+                  ask={c.archivedAt ? undefined : `Archive ${c.name}? They leave the contact list (tick Show archived to see them). Nothing else changes.`}
+                  action={archiveCustomerAction.bind(null, id, !c.archivedAt)}
+                >
+                  {c.archivedAt ? "Bring back" : "Archive contact"}
+                </ActionButton>
+              </span>
             </div>
             <section className="rounded-lg border border-gray-200 bg-gray-50/50 p-5">
               <h2 className="flex items-center gap-3 border-b border-gray-200 pb-3 text-base font-medium">
@@ -427,18 +458,22 @@ export default async function CustomerPage({
                   [
                     ["First name", first ?? ""],
                     ["Last name", rest.join(" ")],
-                    ["Email", c.email ?? ""],
-                    ["Phone", c.phone ?? ""],
+                    [c.emailLabel ? `Email (${c.emailLabel})` : "Email", c.email ?? ""],
+                    [c.phoneLabel ? `Phone (${c.phoneLabel})` : "Phone", c.phone ?? ""],
+                    ...(c.website ? [["Website", c.website]] : []),
+                    ...(c.fax ? [["Fax", c.fax]] : []),
                     ...(c.referredBy ? [["Referred by", c.referredBy]] : []),
                   ] as [string, string][]
-                ).map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="text-xs font-medium text-gray-500">{k}</dt>
+                ).map(([label, v]) => [label.split(" (")[0]!, v, label] as const).map(([k, v, label]) => (
+                  <div key={label}>
+                    <dt className="text-xs font-medium text-gray-500">{label}</dt>
                     <dd className="mt-1 break-all text-gray-900">
                       {k === "Email" && v ? (
                         <a href={`mailto:${v}`} className="text-brand hover:underline">{v}</a>
                       ) : k === "Phone" && v ? (
                         <a href={`tel:${v}`} className="text-brand hover:underline">{formatPhone(v)}</a>
+                      ) : k === "Website" && v ? (
+                        <a href={/^https?:/i.test(v) ? v : `https://${v}`} target="_blank" rel="noreferrer" className="text-brand hover:underline">{v}</a>
                       ) : (
                         v || "—"
                       )}
@@ -446,12 +481,71 @@ export default async function CustomerPage({
                   </div>
                 ))}
               </dl>
+              <div className="mt-4 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-medium text-gray-500">More emails and phone numbers</div>
+                  <FormDialog button="+ Add email or phone" title="Add an email or phone number" submit="Add" action={addChannelAction.bind(null, id)}>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <label>
+                        <span className="label">Kind</span>
+                        <select name="kind" className="input">
+                          <option value="email">Email</option>
+                          <option value="phone">Phone</option>
+                        </select>
+                      </label>
+                      <Field label="Email or number" name="value" required maxLength={200} />
+                      <Field label="Label" name="label" maxLength={40} placeholder="Work, Mobile…" />
+                    </div>
+                  </FormDialog>
+                </div>
+                {c.channels.length === 0 ? (
+                  <p className="mt-1 text-gray-500">None.</p>
+                ) : (
+                  <ul aria-label="More emails and phone numbers" className="mt-1 divide-y">
+                    {c.channels.map((ch) => (
+                      <li key={ch.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                        <span>
+                          {ch.kind === "phone" ? (
+                            <a href={`tel:${ch.value}`} className="text-brand hover:underline">{formatPhone(ch.value)}</a>
+                          ) : (
+                            <a href={`mailto:${ch.value}`} className="text-brand hover:underline">{ch.value}</a>
+                          )}
+                          {ch.label && <span className="text-gray-500"> ({ch.label})</span>}
+                        </span>
+                        <ActionButton className="text-xs text-red-700 underline" ask="Remove this?" action={removeChannelAction.bind(null, ch.id)}>
+                          Remove
+                        </ActionButton>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
               {c.notes && (
                 <div className="mt-4 text-sm">
                   <div className="text-xs font-medium text-gray-500">Notes</div>
                   <p className="mt-1 break-words whitespace-pre-line">{c.notes}</p>
                 </div>
               )}
+            </section>
+            <section aria-label="Contact settings" className="rounded-lg border border-gray-200 bg-gray-50/50 p-5">
+              <h2 className="flex items-center gap-3 border-b border-gray-200 pb-3 text-base font-medium">
+                <span aria-hidden className="flex size-7 items-center justify-center rounded-md bg-sky-100 text-sky-700">≡</span>
+                Contact Settings
+              </h2>
+              <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs font-medium text-gray-500">Contact type</dt>
+                  <dd className="mt-1">{CONTACT_KIND_LABEL[contactKindOf(c)]}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-gray-500">Lead source</dt>
+                  <dd className="mt-1">{customerSource(c) || "—"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-gray-500">Salesperson</dt>
+                  <dd className="mt-1">{c.owner?.name ?? "—"}</dd>
+                </div>
+              </dl>
             </section>
             <section className="rounded-lg border border-gray-200 bg-gray-50/50 p-5">
               <h2 className="flex items-center gap-3 border-b border-gray-200 pb-3 text-base font-medium">
@@ -464,7 +558,7 @@ export default async function CustomerPage({
                   {c.properties.map((p, i) => (
                     <div key={p.id}>
                       <div className="font-medium">
-                        {i === 0 ? "Job address" : "Other address"}{" "}
+                        {p.label || (i === 0 ? "Job address" : "Other address")}{" "}
                         <a
                           className="ml-1 text-xs text-brand hover:underline"
                           target="_blank"
@@ -476,6 +570,9 @@ export default async function CustomerPage({
                       </div>
                       <div className="mt-1">{formatAddress(p)}</div>
                       {p.notes && <div className="text-gray-600">Access: {p.notes}</div>}
+                      <FormDialog button="Label" title={`Label for ${p.street}`} className="mt-1 text-xs text-brand underline" action={labelAddressAction.bind(null, p.id)}>
+                        <Field label="Label" name="label" maxLength={40} defaultValue={p.label} placeholder="Home, Office, Rental…" />
+                      </FormDialog>
                     </div>
                   ))}
                 </div>

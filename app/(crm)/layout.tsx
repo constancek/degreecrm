@@ -73,6 +73,7 @@ const NAV: Record<"service" | "remodel", { title?: string; items: Item[] }[]> =
         items: [
           { href: "/home", label: "Home", icon: "home" },
           { href: "/customers", label: "Customers", icon: "user" },
+          { href: "/businesses", label: "Businesses", icon: "users" },
           { href: "/sales", label: "Sales pipeline", icon: "lead" },
           { href: "/appointments", label: "Appointments", icon: "calendar" },
           { href: "/tasks", label: "Tasks", icon: "task" },
@@ -124,6 +125,7 @@ const CREATE: Record<"service" | "remodel", CreateItem[]> = {
     { href: "/quotes?new=1", label: "Proposal", icon: "doc" },
     { href: "/jobs/new", label: "Job", icon: "wrench" },
     { href: "/customers?new=1", label: "Customer", icon: "user" },
+    { href: "/businesses?new=1", label: "Business", icon: "users" },
     { href: "/crew/new", label: "Crew member", icon: "users" },
   ],
 };

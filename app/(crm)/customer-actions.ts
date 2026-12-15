@@ -46,6 +46,8 @@ const customer = (fd: FormData): CustomerInput => ({
   referredBy: s(fd, "referredBy"),
   doNotService: fd.get("doNotService") === "on",
   doNotServiceReason: s(fd, "doNotServiceReason"),
+  // Only when the form shows them (Bulldog's contact form); left out = unchanged.
+  ...Object.fromEntries((["contactKind", "leadSource", "ownerId", "website", "fax", "emailLabel", "phoneLabel"] as const).filter((k) => fd.has(k)).map((k) => [k, s(fd, k)])),
 });
 export async function createCustomerAction(_prev: FormResult, fd: FormData): Promise<FormResult> {
   return go(async (u) => `/customers/${(await createCustomer(u, customer(fd))).id}`);

@@ -82,7 +82,7 @@ test("a customer's record, equipment, a service plan and a Bulldog job", async (
   await expect(page.getByRole("heading", { name: /^Contact List/ })).toBeVisible();
   await expect(page.getByRole("row", { name: new RegExp(name) })).toContainText("Homeowner");
   const csv = await (await page.request.get(`/customers/export?q=${stamp}`)).text();
-  expect(csv.split("\r\n")[0]).toBe("Name,Email,Phone,Type,Source,Street,Unit,City,State,Zip,Tags,Customer since");
+  expect(csv.replace(/^\uFEFF/, "").split("\r\n")[0]).toBe("Name,Email,Phone,Type,Source,Street,Unit,City,State,Zip,Business,Salesperson,Website,Tags,Balance,Customer since,Archived");
   expect(csv).toContain(`${name},,`);
   expect(csv).toContain("12 Oak St");
   if (shots) await page.screenshot({ path: `${shots}/customer-bulldog.png`, fullPage: true });

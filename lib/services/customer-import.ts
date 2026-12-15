@@ -30,7 +30,7 @@ const COLUMNS = {
 type Column = keyof typeof COLUMNS;
 
 type Address = { street: string; unit: string | null; city: string; state: string; zip: string | null };
-type NewCustomer = { name: string; phone: string | null; email: string | null; type: "residential" | "commercial"; notes: string | null; tags: string[]; addresses: Address[]; createdAt?: Date };
+type NewCustomer = { name: string; phone: string | null; email: string | null; type: "residential" | "commercial"; notes: string | null; tags: string[]; addresses: Address[]; createdAt?: Date; leadSource: string };
 
 /** "11/18/2026" or "2026-11-18" (as DripJobs, Housecall Pro and spreadsheets write them), only if in the past. */
 function pastDate(v: string): Date | undefined {
@@ -92,7 +92,7 @@ async function plan(tx: Tx, text: string) {
     if (rawPhone && !phone) problems.push(`${line}: ${name}'s phone isn't a US number, kept in their notes`);
     if (rawEmail && !email) problems.push(`${line}: ${name}'s email doesn't look right, kept in their notes`);
     const tags = [...new Set(get("tags", 500).split(/[,;|]/).map((t) => t.trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
-    const customer: NewCustomer = { name, phone, email, type: company && !person ? "commercial" : "residential", notes: kept.join("\n") || null, tags, addresses: address ? [address] : [], createdAt: pastDate(get("since", 40)) };
+    const customer: NewCustomer = { name, phone, email, type: company && !person ? "commercial" : "residential", notes: kept.join("\n") || null, tags, addresses: address ? [address] : [], createdAt: pastDate(get("since", 40)), leadSource: source };
     for (const k of keys) seen.set(k, customer);
     add.push(customer);
   });
@@ -125,7 +125,7 @@ export async function importCustomers(actor: Actor, text: string) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('customer-import'))`;
       const p = await plan(tx, text);
       const rows = p.add.map((c) => ({ ...c, id: randomUUID() }));
-      await tx.customer.createMany({ data: rows.map(({ id, name, phone, email, type, notes, tags, createdAt }) => ({ id, name, phone, email, type, notes, tags, ...(createdAt ? { createdAt } : {}) })) });
+      await tx.customer.createMany({ data: rows.map(({ id, name, phone, email, type, notes, tags, createdAt, leadSource }) => ({ id, name, phone, email, type, notes, tags, leadSource, ...(createdAt ? { createdAt } : {}) })) });
       await tx.property.createMany({ data: rows.flatMap((c) => c.addresses.map((a) => ({ ...a, customerId: c.id }))) });
       await tx.activity.createMany({ data: rows.map((c) => ({ type: "customer_created", customerId: c.id, body: "Imported from a spreadsheet", userId: actorUserId(actor) })) });
       return summary(p);
