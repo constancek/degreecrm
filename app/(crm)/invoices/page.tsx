@@ -130,6 +130,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                 <tr key={i.id} className="hover:bg-gray-50/70">
                   <td className="px-4 py-4">
                     <Badge label={INVOICE_STATE_LABEL[i.state]} tone={INVOICE_STATE_TONE[i.state]} />
+                    {i.offlineRequested && <span className="mt-1 block text-xs text-gray-600">Offline requested</span>}
                   </td>
                   <td className="px-4 py-4">
                     {i.job.customer && (

@@ -146,7 +146,10 @@ export async function composeMessage(actor: Actor, kind: MessageKind, id: string
     if (!textClientFor(s.company)) problems.push(`${s.company.shortName} has no texting number in Settings yet`);
     if (s.customer?.smsOptOut) problems.push("This customer asked not to get texts");
   }
-  if (s.company.sendMode !== "live") problems.push(`Test mode: only ${channel === "email" ? (s.company.testEmails.join(", ") || "no addresses yet") : (s.company.testPhones.join(", ") || "no numbers yet")} can get it`);
+  if (s.company.sendMode !== "live") {
+    const allowed = channel === "email" ? s.company.testEmails : s.company.testPhones;
+    problems.push(allowed.length ? `Test mode: only ${allowed.join(", ")} can get it` : `Test mode: add a test ${channel === "email" ? "address" : "number"} in Settings first`);
+  }
   return {
     to,
     subject: fillTemplate(t.subject, s.values),

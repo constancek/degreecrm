@@ -339,6 +339,16 @@ export async function startDrip(actor: Actor, card: { dealId?: string; jobId?: s
   });
 }
 
+/** The sequences an On-Site Estimate can start on (its deal lands in Estimate Scheduled), the stage's usual one first. */
+export async function estimateDrips(actor: Actor, companyId: string) {
+  if (!canWorkIn(actor, companyId)) throw new NotFoundError("Company not found");
+  const [company, drips] = await Promise.all([
+    db.company.findUniqueOrThrow({ where: { id: companyId } }),
+    db.dripSequence.findMany({ where: { companyId, board: "deal", pipelineId: null, stageKey: "estimate_scheduled", active: true }, orderBy: [{ isDefault: "desc" }, { sortOrder: "asc" }], select: { id: true, name: true, isDefault: true } }),
+  ]);
+  return { dripsOn: autoOn(company, "drips"), drips };
+}
+
 /** A booking form's own sequence instead of the stage's default, in the transaction that made the deal. Does nothing when
  * that sequence is off or isn't for the deal's stage any more (the default then stays). */
 export async function switchDealDrip(tx: Client, dealId: string, sequenceId: string, now = new Date()) {

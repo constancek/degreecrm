@@ -32,6 +32,7 @@ export const ALERT_TYPES: Record<string, string> = {
   change_order_accepted: "Change order approved",
   invoice_viewed: "Invoice opened",
   invoice_paid: "Invoice paid",
+  invoice_offline_requested: "Will pay another way",
   financing_opened: "Opened financing",
   online_payment_failed: "Online payment failed",
   online_overpaid: "Paid more than owed online",

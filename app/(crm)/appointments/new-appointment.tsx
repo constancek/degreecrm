@@ -24,6 +24,9 @@ export type NewAppointmentProps = {
   types: EventType[];
   /** On-Site Estimate: the confirmation boxes start ticked (Settings -> App defaults). */
   confirmEstimates?: boolean;
+  /** Drip sequences of Estimate Scheduled, and whether drips are turned on. */
+  drips?: { id: string; name: string; isDefault: boolean }[];
+  dripsOn?: boolean;
   /** Started from a contact's page: the contact is set. */
   fixed?: { id: string; name: string };
   /** Button text (the contact page says "+ New Appointment"). */
@@ -93,6 +96,8 @@ function AppointmentForm({
   smsTemplate,
   types,
   confirmEstimates = false,
+  drips = [],
+  dripsOn = false,
   fixed,
   onClose,
 }: NewAppointmentProps & { type: string; onClose: () => void }) {
@@ -297,7 +302,7 @@ function AppointmentForm({
             <input name="end" type="time" className="input" required value={end} onChange={(e) => setEnd(e.target.value)} />
           </label>
         </div>
-        <p className="text-xs text-gray-500">No reminders are sent for appointments yet.</p>
+        <p className="text-xs text-gray-500">Appointment reminders follow the switch in Settings -&gt; Automatic messages.</p>
       </Section>
 
       <Section title="Appointment address">
@@ -352,6 +357,26 @@ function AppointmentForm({
           only reach its test addresses.
         </p>
       </Section>
+
+      {estimate && (
+        <Section title="Drip">
+          <label className="block">
+            <span className="label">Start drip</span>
+            <select name="drip" className="input" defaultValue="">
+              <option value="">{drips.some((d) => d.isDefault) ? `${drips.find((d) => d.isDefault)!.name} (the stage's usual)` : "The stage's usual (none set)"}</option>
+              {drips
+                .filter((d) => !d.isDefault)
+                .map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              <option value="none">No drip</option>
+            </select>
+          </label>
+          {!dripsOn && <p className="text-xs text-gray-500">Drips are turned off in Settings -&gt; Automatic messages, so nothing goes out until they&apos;re on.</p>}
+        </Section>
+      )}
 
       {estimate && <p className="border border-sky-200 bg-sky-50 p-2 text-sm text-sky-950">By submitting this appointment, a deal will be created in Estimate Scheduled.</p>}
       <ErrorText text={state?.error} />

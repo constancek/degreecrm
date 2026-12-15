@@ -27,7 +27,7 @@ export function FormDialog({ button, title, submit = "Save", className = "btn-se
   );
 }
 
-function DialogForm({ action, submit, onClose, children }: { action: (prev: Result, fd: FormData) => Promise<Result>; submit: string; onClose: () => void; children: React.ReactNode }) {
+export function DialogForm({ action, submit, onClose, children }: { action: (prev: Result, fd: FormData) => Promise<Result>; submit: string; onClose: () => void; children: React.ReactNode }) {
   const { state, pending, onSubmit } = useKeepForm<{ error?: string; ok?: string; conflicts?: string[] }>(action, onClose);
   const [editedAfter, setEditedAfter] = useState<unknown>(null);
   const conflicts = state?.conflicts?.length && editedAfter !== state ? state.conflicts : null;

@@ -19,6 +19,7 @@ import { scheduleUsers } from "@/lib/services/job-schedule";
 import { dealSources } from "@/lib/services/sales-list";
 import { createAppointmentAction } from "../appointment-actions";
 import { FilterSelect } from "../schedule/filters";
+import { estimateDrips } from "@/lib/services/drips";
 import { NewAppointment } from "./new-appointment";
 import { SendBookingLink } from "./send-booking-link";
 
@@ -57,7 +58,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
   const from = easternMidnight(dates[0]!);
   const to = easternMidnight(addDaysYmd(dates.at(-1)!, 1));
 
-  const [users, items, contacts, businesses, owners, sources, smsTemplate, me, bookingLink] = await Promise.all([
+  const [users, items, contacts, businesses, owners, sources, smsTemplate, me, bookingLink, drips] = await Promise.all([
     scheduleUsers(user, current.id),
     appointmentCalendar(user, current.id, from, to, { type, userId: one("user") || undefined }),
     listCustomers(user, { companyKind: "remodel", companyId: current.id }),
@@ -67,6 +68,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
     appointmentSmsTemplate(current.id),
     db.user.findUniqueOrThrow({ where: { id: user.id }, select: { id: true, name: true, email: true, googleRefreshToken: true, googleCalendarIds: true } }),
     bookingLinkDraft(user, current.id),
+    estimateDrips(user, current.id),
   ]);
 
   // Your own Google Calendar (titles: it's yours). Not when looking at one event type or someone else.
@@ -131,6 +133,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
             smsTemplate={smsTemplate}
             types={settings.eventTypes}
             confirmEstimates={settings.estimateConfirm}
+            {...drips}
           />
         </div>
       </div>

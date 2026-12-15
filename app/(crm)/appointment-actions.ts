@@ -44,6 +44,7 @@ export async function createAppointmentAction(companyId: string, _prev: FormResu
         source: s(fd, "source"),
         dealName: s(fd, "dealName"),
         ownerId: s(fd, "ownerId"),
+        drip: s(fd, "drip"),
         ...whenWhere(fd),
         sendEmail: fd.get("sendEmail") === "on",
         sendSms: fd.get("sendSms") === "on",

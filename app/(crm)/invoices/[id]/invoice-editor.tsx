@@ -16,7 +16,10 @@ const show = (cents: number) => (cents ? (cents / 100).toFixed(2) : "");
 const money = (s: string) => (s.trim() ? parseDollars(s) : 0);
 const quantity = (s: string) => (/^\d+(\.\d+)?$/.test(s.trim()) ? Number(s) : null);
 
-export function InvoiceEditor({ inv, contractCents, leftToBillCents, products = [] }: { inv: Inv; contractCents: number; leftToBillCents: number; products?: Product[] }) {
+/** One payment of the approved proposal's schedule; `on` = the invoice it's already on. */
+type SchedulePayment = { label: string; cents: number; line: string; on: string | null };
+
+export function InvoiceEditor({ inv, contractCents, leftToBillCents, products = [], schedule = [] }: { inv: Inv; contractCents: number; leftToBillCents: number; products?: Product[]; schedule?: SchedulePayment[] }) {
   const [h, setH] = useState({ title: inv.title, issuedOn: inv.issuedOn, dueOn: inv.dueOn, tax: show(inv.taxCents), rate: inv.taxBps == null ? "" : formatRate(inv.taxBps).replace("%", ""), notes: inv.notes });
   const [lines, setLines] = useState<Line[]>(() => (inv.items.length ? inv.items.map((i) => ({ key: i.id, description: i.description, details: i.details, qty: String(i.qty), price: show(i.unitCents), taxable: i.taxable })) : [{ ...blank(), key: "first" }]));
   const [percent, setPercent] = useState("");
@@ -120,6 +123,31 @@ export function InvoiceEditor({ inv, contractCents, leftToBillCents, products = 
               Add the rest
             </button>
           )}
+        </section>
+      )}
+
+      {schedule.length > 1 && (
+        <section aria-label="Payment schedule" className="card p-4 text-sm">
+          <h2 className="font-semibold">Payment schedule</h2>
+          <p className="text-gray-600">From the approved proposal. Add the payment this invoice is for.</p>
+          <ul className="mt-2 divide-y">
+            {schedule.map((p) => {
+              const here = lines.some((l) => l.description === p.line);
+              return (
+                <li key={p.line} className="flex flex-wrap items-center gap-3 py-2">
+                  <span className="mr-auto">{p.label}</span>
+                  <span className="tabular-nums">{formatCents(p.cents, { cents: true })}</span>
+                  {p.on || here ? (
+                    <span className="text-gray-600">On {p.on ?? "this invoice"}</span>
+                  ) : (
+                    <button type="button" className="btn-secondary px-2 py-1 text-xs" aria-label={`Add ${p.label}`} onClick={() => add(p.line, p.cents, { taxable: false })}>
+                      Add
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
 

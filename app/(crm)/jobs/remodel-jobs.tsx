@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { JobFilterBar } from "@/components/jobs/job-filter-bar";
+import { RowLabels, type RowLabel } from "@/components/jobs/row-labels";
 import { LabelChips } from "@/components/ops/label-picker";
 import { AutoSubmitSelect } from "@/components/sales/auto-submit";
 import { ColumnsManager } from "@/components/sales/columns-manager";
@@ -27,13 +28,18 @@ const PER = [10, 15, 25, 35, 50, 100];
 const one = (v: string | string[] | undefined) => String((Array.isArray(v) ? v[0] : v) ?? "");
 const day = (d: Date | null | undefined) => (d ? formatYmd(easternYmd(d)) : "");
 
-function cell(c: JobListColumn, r: JobRow): React.ReactNode {
+function cell(c: JobListColumn, r: JobRow, labels: RowLabel[]): React.ReactNode {
   const money = (cents: number) => <span className="tabular-nums">{formatCents(cents, { cents: true })}</span>;
   switch (c) {
     case "status":
       return r.archived ? <Badge label="Archived" tone="bg-gray-200 text-gray-700" /> : <Badge label={JOB_STATUS_LABEL[r.status]} tone={JOB_STATUS_TONE[r.status]} />;
     case "label":
-      return <LabelChips labels={r.labels} />;
+      return (
+        <>
+          <LabelChips labels={r.labels} />
+          <RowLabels jobId={r.id} title={r.title} all={labels} on={r.labels.map((l) => l.id)} />
+        </>
+      );
     case "job":
       return (
         <>
@@ -140,6 +146,7 @@ export async function RemodelJobs({ user, companyId, sp }: { user: StaffActor; c
     listJobLabels(user, companyId),
     contactSources(user, companyId),
   ]);
+  const rowLabels = labels.map(({ id, name, color }) => ({ id, name, color }));
   const { filters: f, preset } = jobFiltersFrom(sp, presets);
   // Columns: `cols` (Apply) wins, then the chosen view (built-in or saved), then Default.
   const viewId = one(sp.view) || "default";
@@ -244,7 +251,7 @@ export async function RemodelJobs({ user, companyId, sp }: { user: StaffActor; c
                     </td>
                     {columns.map((c) => (
                       <td key={c} className={`px-3 py-2.5 ${MONEY_COLUMNS.includes(c) ? "text-right" : ""} ${c === "address" || c === "job" ? "min-w-44" : "whitespace-nowrap"}`}>
-                        {cell(c, r)}
+                        {cell(c, r, rowLabels)}
                       </td>
                     ))}
                     <td className="px-3 py-2.5">

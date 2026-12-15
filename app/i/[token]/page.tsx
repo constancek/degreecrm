@@ -5,7 +5,9 @@ import { invoiceByToken, markInvoiceViewed } from "@/lib/services/invoices";
 import { PayBox } from "@/components/payments/pay-box";
 import { CheckoutNote } from "@/components/payments/checkout-note";
 import { checkoutOutcome, payChoices } from "@/lib/services/online-payments";
-import { payInvoiceAction } from "./actions";
+import { PayAnotherWay } from "@/components/payments/pay-another-way";
+import { formatDateTime } from "@/lib/format";
+import { payInvoiceAction, payOfflineAction } from "./actions";
 
 // Bulldog customers: Bulldog's tab icon and name, not Degree's.
 export const metadata: Metadata = { title: { absolute: "Invoice | Bulldog Remodel Group" }, referrer: "no-referrer", icons: iconsFor("remodel") };
@@ -43,6 +45,12 @@ export default async function CustomerInvoicePage({ params, searchParams }: Page
       )}
       {choices && choices.methods.length > 0 && <PayBox title="Pay this invoice" choices={choices} action={payInvoiceAction.bind(null, token)} />}
       <InvoicePaper inv={inv} filesBase={`/i/${token}/files`} />
+      {choices?.alt && !inv.offlineRequested && <PayAnotherWay label="I'll pay another way" action={payOfflineAction.bind(null, token)} />}
+      {inv.offlineRequested && (
+        <p role="status" className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">
+          Thanks, you told us on {formatDateTime(inv.offlineRequestedAt!)} that you&apos;ll pay another way. We&apos;ll mark this invoice paid when the payment arrives.
+        </p>
+      )}
       <a href={`/i/${token}/pdf`} className="btn-secondary inline-flex">
         Download PDF
       </a>

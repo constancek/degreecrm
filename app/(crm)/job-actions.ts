@@ -171,5 +171,6 @@ export async function setJobTeamAction(jobId: string, _p: FormResult, fd: FormDa
   }
   revalidatePath(`/jobs/${jobId}`);
   revalidatePath("/jobs");
+  revalidatePath("/jobs/board");
   return { ok: "Saved." };
 }

@@ -16,6 +16,7 @@ import { requireCompany } from "./companies";
 import { findConflicts } from "./conflicts";
 import { createDeal, dealOwners, scheduleDeal } from "./deals";
 import { easternMidnight } from "./dispatch";
+import { estimateDrips, startDrip, stopDrip } from "./drips";
 import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
 import { removeGoogleCopies, syncAppointment } from "./bulldog-gcal";
 import { sendEmailAs, sendTextAs, templateFor } from "./messaging";
@@ -54,6 +55,8 @@ const appointmentInput = z.object({
   source: text(200),
   dealName: text(200),
   ownerId: text(60),
+  /** "" = the stage's usual sequence, "none" = no drip, else a sequence's id. */
+  drip: text(60),
   ...whenWhere,
   sendEmail: z.boolean().default(false),
   sendSms: z.boolean().default(false),
@@ -210,6 +213,8 @@ export async function createAppointment(actor: Actor, companyId: string, raw: Ap
   const person = await checkAssignee(actor, companyId, i.userId);
   if (i.type === ESTIMATE_TYPE && i.ownerId && !(await dealOwners(actor, companyId)).some((u) => u.id === i.ownerId))
     throw new ValidationError("Pick a project manager from the list");
+  const drips = i.type === ESTIMATE_TYPE && i.drip && i.drip !== "none" ? (await estimateDrips(actor, companyId)).drips : [];
+  if (i.type === ESTIMATE_TYPE && i.drip && i.drip !== "none" && !drips.some((d) => d.id === i.drip)) throw new ValidationError("Pick a drip from the list");
   let business: { id: string } | null = null;
   if (i.businessId) {
     business = await db.business.findFirst({ where: { id: i.businessId, companyId }, select: { id: true } });
@@ -287,6 +292,12 @@ export async function createAppointment(actor: Actor, companyId: string, raw: Ap
       color: i.color,
       details: i.details,
     });
+    if (i.drip === "none") {
+      // Fine when the stage starts nothing by itself.
+      await stopDrip(actor, { dealId: deal.id }).catch((e) => {
+        if (!(e instanceof ValidationError)) throw e;
+      });
+    } else if (i.drip && !drips.find((d) => d.id === i.drip)!.isDefault) await startDrip(actor, { dealId: deal.id }, i.drip);
     const sent = await sendConfirmations(actor, companyId, deal.id, confirm);
     return { kind: "deal" as const, id: deal.id, sent };
   }

@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
+import { composeMessage } from "@/lib/services/outbound";
 import * as X from "@/lib/services/job-extras";
 import { ValidationError } from "@/lib/services/actor";
 import type { LabelColor } from "@/lib/job-label-colors";
@@ -24,6 +25,31 @@ const jobPaths = (jobId: string) => [`/jobs/${jobId}`, "/jobs", "/jobs/board"];
 export async function setJobLabelAction(jobId: string, labelId: string, on: boolean) {
   const user = await requireOffice();
   return run(jobPaths(jobId), () => X.setJobLabel(user, jobId, labelId, on));
+}
+
+export async function jobNoteAction(jobId: string, _prev: FormResult, fd: FormData) {
+  const user = await requireOffice();
+  return run(jobPaths(jobId), () => X.addJobNote(user, jobId, String(fd.get("note") ?? "")));
+}
+
+/** "Send work order" on a card: the crew link is made first if there isn't one, then the message is filled in. */
+export async function composeWorkOrderAction(jobId: string, channel: "email" | "sms") {
+  const user = await requireOffice();
+  try {
+    await X.startCrewLink(user, jobId);
+    return { composed: await composeMessage(user, "work_order", jobId, channel) };
+  } catch (err) {
+    return { error: message(err) };
+  }
+}
+
+export async function composeInvoiceAction(invoiceId: string, channel: "email" | "sms") {
+  const user = await requireOffice();
+  try {
+    return { composed: await composeMessage(user, "invoice", invoiceId, channel) };
+  } catch (err) {
+    return { error: message(err) };
+  }
 }
 
 export async function jobFileAction(jobId: string, _prev: FormResult, fd: FormData) {

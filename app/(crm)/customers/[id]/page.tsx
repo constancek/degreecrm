@@ -1,3 +1,4 @@
+import { estimateDrips } from "@/lib/services/drips";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -118,7 +119,8 @@ export default async function CustomerPage({
   const tabsData = bulldogLook && remodel ? await contactTabs(user, remodel.id, id, today) : null;
   const apptProps =
     tabsData && remodel && tab === "appointments"
-      ? await Promise.all([scheduleUsers(user, remodel.id), dealOwners(user, remodel.id), dealSources(user, remodel.id), appointmentSmsTemplate(remodel.id)]).then(([users, owners, sources, smsTemplate]) => ({
+      ? await Promise.all([scheduleUsers(user, remodel.id), dealOwners(user, remodel.id), dealSources(user, remodel.id), appointmentSmsTemplate(remodel.id), estimateDrips(user, remodel.id)]).then(([users, owners, sources, smsTemplate, drips]) => ({
+          ...drips,
           action: createAppointmentAction.bind(null, remodel.id),
           contacts: [],
           businesses: [],

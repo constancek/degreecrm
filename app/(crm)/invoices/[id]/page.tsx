@@ -14,7 +14,7 @@ import { INVOICE_STATE_LABEL, INVOICE_STATE_TONE, PAY_METHOD_LABEL } from "@/lib
 import { formatCents, formatRate } from "@/lib/money";
 import { NotFoundError } from "@/lib/services/actor";
 import { easternYmd } from "@/lib/services/dispatch";
-import { contractSummary, getInvoice, invoiceAddressChoices, invoiceProducts, invoiceSalespeople, listInvoices } from "@/lib/services/invoices";
+import { contractSummary, paymentSchedule, getInvoice, invoiceAddressChoices, invoiceProducts, invoiceSalespeople, listInvoices } from "@/lib/services/invoices";
 import { addInvoiceFileAction, applyAdjustmentAction, deleteInvoiceFileAction, saveInvoiceDetailsAction, saveInvoiceNoteAction, shareInvoiceFileAction } from "../../invoice-actions";
 import { DiscountFields, LateFeeFields, RemoveAdjustment } from "./invoice-adjust";
 import { requireOffice } from "@/lib/session";
@@ -39,7 +39,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
   const jobInvoices = await listInvoices(user, { companyId: inv.companyId, jobId: inv.jobId, filter: "all" });
   const contract = contractSummary(inv.job.totalCents, jobInvoices.filter((i) => i.id !== id));
   const editable = inv.status !== "void" && inv.payments.length === 0;
-  const [products, salespeople, addresses] = await Promise.all([editable ? invoiceProducts(user, inv.companyId) : [], invoiceSalespeople(user, inv.companyId), invoiceAddressChoices(user, id)]);
+  const [schedule, products, salespeople, addresses] = await Promise.all([paymentSchedule(user, id), editable ? invoiceProducts(user, inv.companyId) : [], invoiceSalespeople(user, inv.companyId), invoiceAddressChoices(user, id)]);
   const addr = (a: { street: string; unit: string | null; city: string; state: string; zip: string | null }) => [a.street + (a.unit ? ` ${a.unit}` : ""), a.city, [a.state, a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const c = inv.job.customer;
 
@@ -76,6 +76,12 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
         )}
       </div>
 
+      {inv.offlineRequested && (
+        <p role="status" className="mt-3 border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          Offline requested: the customer said on {formatDateTime(inv.offlineRequestedAt!)} they&apos;ll pay another way{inv.offlineNote ? `: ${inv.offlineNote}` : "."} Record the payment when it arrives.
+        </p>
+      )}
+
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0">
           {editable ? (
@@ -85,6 +91,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
               contractCents={inv.job.totalCents}
               leftToBillCents={contract.toBillCents}
               products={products}
+              schedule={schedule?.rows.map((r) => ({ label: r.label, cents: r.cents, line: r.line, on: r.invoice?.number ?? null })) ?? []}
             />
           ) : (
             <InvoicePaper inv={inv} />
@@ -148,7 +155,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
             <div className="flex items-start justify-between gap-2">
               <h2 className="font-semibold">Attachments</h2>
               {inv.status !== "void" && (
-                <FormDialog button="Add" title="Add a photo or PDF" className="text-sm text-brand hover:underline" action={addInvoiceFileAction.bind(null, id)}>
+                <FormDialog button="Add file" title="Add a photo or PDF" className="text-sm text-brand hover:underline" action={addInvoiceFileAction.bind(null, id)}>
                   <input type="file" name="file" aria-label="File" accept="image/*,application/pdf" className="block text-sm" required />
                   <p className="text-xs text-gray-500">Up to 4 MB. The customer sees it on their invoice until you hide it.</p>
                 </FormDialog>

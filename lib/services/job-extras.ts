@@ -76,6 +76,15 @@ export async function setJobLabel(actor: Actor, jobId: string, labelId: string, 
   });
 }
 
+/** A note on the job's activity, from its card. */
+export async function addJobNote(actor: Actor, jobId: string, text: string) {
+  const job = await remodelJob(actor, jobId);
+  const body = text.trim();
+  if (!body) throw new ValidationError("Write the note first");
+  if (body.length > 10_000) throw new ValidationError("That note is too long");
+  await db.$transaction((tx) => recordActivity(tx, actor, { type: "note", jobId, customerId: job.customerId, body }));
+}
+
 // ---------- files ----------
 
 /** Server actions accept up to 4 MB (next.config.ts). */

@@ -11,6 +11,7 @@ export const NOTIFY_EVENTS = {
   change_order_accepted: { label: "Change order accepted", help: "When a customer accepts a change order.", types: ["change_order_accepted"] },
   invoice_viewed: { label: "Invoice viewed", help: "When a customer opens an invoice.", types: ["invoice_viewed"] },
   invoice_paid: { label: "Invoice paid", help: "When an invoice is paid in full, or a deposit or payment comes in.", types: ["invoice_paid", "deposit_paid", "payment_received"] },
+  offline_payment: { label: "Will pay another way", help: "When a customer says on their invoice link that they'll pay by check, cash or another way.", types: ["invoice_offline_requested"] },
   payment_problem: { label: "Payment problem", help: "When a payment fails or a customer pays more than is owed online.", types: ["payment_failed", "online_payment_failed", "online_overpaid"] },
   financing: { label: "Financing", help: "When a customer opens financing on a proposal, or Acorn sends a status update.", types: ["financing_opened", "financing"] },
   message_received: { label: "Message received", help: "When a customer sends a text.", types: ["sms_received"] },

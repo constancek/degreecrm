@@ -12,12 +12,12 @@ export function SendDialog({ channel, noun, composed, action, primary }: { chann
   const email = channel === "email";
   return (
     <FormDialog button={email ? `Email ${noun}` : `Text ${noun}`} title={email ? `Email the ${noun}` : `Text the ${noun}`} submit="Send" className={primary ? "btn-primary" : "btn-secondary"} wide action={action}>
-      <Fields channel={channel} composed={composed} />
+      <SendFields channel={channel} composed={composed} />
     </FormDialog>
   );
 }
 
-function Fields({ channel, composed }: { channel: "email" | "sms"; composed: Composed }) {
+export function SendFields({ channel, composed }: { channel: "email" | "sms"; composed: Composed }) {
   const email = channel === "email";
   const [when, setWhen] = useState<"now" | "later">("now");
   const [body, setBody] = useState(composed.body);

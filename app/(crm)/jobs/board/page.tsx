@@ -17,6 +17,7 @@ import { listJobLabels } from "@/lib/services/job-extras";
 import { contactSources } from "@/lib/services/customers";
 import { remodelBoard } from "@/lib/services/remodel-jobs";
 import { jobFiltersFrom, listSavedViews } from "@/lib/services/sales-list";
+import { CardMenu } from "./card-menu";
 import { MoveJob } from "./move-job";
 
 export const metadata: Metadata = { title: "Jobs pipeline" };
@@ -81,9 +82,17 @@ export default async function JobsBoardPage({ searchParams }: PageProps<"/jobs/b
                 {cards.length === 0 && <p className="py-10 text-center text-sm text-gray-500">No jobs</p>}
                 {cards.map((j) => (
                   <article key={j.id} aria-label={j.title} className="border border-gray-200 bg-white p-4">
-                    <Link href={`/jobs/${j.id}`} className="font-semibold text-gray-900 hover:text-brand hover:underline">
-                      {j.title}
-                    </Link>
+                    <div className="flex items-start justify-between gap-2">
+                      <Link href={`/jobs/${j.id}`} className="font-semibold text-gray-900 hover:text-brand hover:underline">
+                        {j.title}
+                      </Link>
+                      <CardMenu
+                        job={{ id: j.id, title: j.title, pmId: j.projectManager?.id ?? "", crewId: j.crew?.id ?? "", labelIds: j.labels.map((l) => l.id), invoice: j.invoice && { id: j.invoice.id, number: j.invoice.number } }}
+                        pms={pms.map(({ id, name }) => ({ id, name }))}
+                        crews={crews.map(({ id, name }) => ({ id, name }))}
+                        labels={labels.map(({ id, name, color }) => ({ id, name, color }))}
+                      />
+                    </div>
                     <p className="flex justify-between gap-2 text-xs text-gray-500">
                       <span>{[j.source, j.number].filter(Boolean).join(", ")}</span>
                       <span className="shrink-0">Updated {timeAgo(j.updatedAt)}</span>

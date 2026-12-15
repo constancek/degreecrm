@@ -113,7 +113,7 @@ test("Bulldog proposal lines: calculator, AI text, attachments and dragging; app
   await page.goto("/invoices");
   await page.getByRole("link", { name: /^BRG-INV-/ }).first().click();
   const files = page.getByRole("region", { name: "Attachments" });
-  await files.getByRole("button", { name: "Add" }).click();
+  await files.getByRole("button", { name: "Add file" }).click();
   await d.getByLabel("File").setInputFiles({ name: "plan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 made-up test file") });
   await d.getByRole("button", { name: "Save" }).click();
   await expect(files.getByText("Customer sees it")).toBeVisible();

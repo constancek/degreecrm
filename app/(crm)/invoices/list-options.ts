@@ -6,6 +6,7 @@ export const INVOICE_FILTERS = [
   { key: "draft", label: "Draft" },
   { key: "overdue", label: "Overdue" },
   { key: "partial", label: "Partly paid" },
+  { key: "offline", label: "Offline requested" },
   { key: "paid", label: "Paid" },
   { key: "void", label: "Void" },
   { key: "all", label: "All" },

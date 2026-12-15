@@ -38,8 +38,13 @@ const include = {
   job: { include: { customer: true, property: true } },
 } satisfies Prisma.InvoiceInclude;
 type Loaded = Prisma.InvoiceGetPayload<{ include: typeof include }>;
+/** The customer said they'd pay another way and nothing has come in since. */
+const waitingOffline = (inv: Loaded) => {
+  const at = inv.offlineRequestedAt;
+  return Boolean(at && inv.status === "sent" && invoiceSums(inv, today()).balanceCents > 0 && !inv.payments.some((p) => p.createdAt >= at));
+};
 /** `site` = the address the invoice is for: its own pick, else the job's. */
-const withSums = (inv: Loaded) => ({ ...inv, ...invoiceSums(inv, today()), site: inv.property ?? inv.job.property, link: invoiceLink(inv.token) });
+const withSums = (inv: Loaded) => ({ ...inv, ...invoiceSums(inv, today()), offlineRequested: waitingOffline(inv), site: inv.property ?? inv.job.property, link: invoiceLink(inv.token) });
 export type InvoiceView = ReturnType<typeof withSums>;
 
 export async function getInvoice(actor: Actor, id: string) {
@@ -48,7 +53,7 @@ export async function getInvoice(actor: Actor, id: string) {
   return withSums(inv);
 }
 
-export type InvoiceFilter = "unpaid" | "all" | InvoiceState;
+export type InvoiceFilter = "unpaid" | "all" | "offline" | InvoiceState;
 /** DripJobs' amount filter: Amount / Paid / Balance, =, < or >. */
 export type AmountFilter = { field: "amount" | "paid" | "balance"; op: "eq" | "lt" | "gt"; cents: number };
 
@@ -69,7 +74,7 @@ export async function listInvoices(actor: Actor, opts: { companyId: string; filt
   });
   return rows
     .map(withSums)
-    .filter((i) => filter === "all" || (filter === "unpaid" ? i.state !== "paid" && i.state !== "void" : filter === "partial" ? i.status === "sent" && i.paidCents > 0 && i.balanceCents > 0 : i.state === filter))
+    .filter((i) => filter === "all" || (filter === "offline" ? i.offlineRequested : filter === "unpaid" ? i.state !== "paid" && i.state !== "void" : filter === "partial" ? i.status === "sent" && i.paidCents > 0 && i.balanceCents > 0 : i.state === filter))
     .filter((i) => {
       const a = opts.amount;
       if (!a) return true;
@@ -356,6 +361,39 @@ export async function markSent(actor: Actor, id: string) {
     }
     return { link: inv.link };
   });
+}
+
+/** "I'll pay another way" on the customer's link: the office sees it and watches for the money. Nothing is recorded as paid. */
+export async function requestOfflinePayment(token: string, rawNote: string) {
+  const note = z.string().trim().max(500, "Keep the note under 500 characters").parse(rawNote);
+  const found = await invoiceByToken(token);
+  if (!found) throw new NotFoundError("Invoice not found");
+  await db.$transaction(async (tx) => {
+    const inv = await lock(tx, found.id);
+    if (inv.status !== "sent" || inv.balanceCents <= 0) throw new ValidationError("Nothing is owed on this invoice");
+    if (inv.offlineRequested) return;
+    await tx.invoice.update({ where: { id: inv.id }, data: { offlineRequestedAt: new Date(), offlineNote: note } });
+    await recordActivity(tx, SYSTEM("Customer"), { type: "invoice_offline_requested", jobId: inv.jobId, customerId: inv.job.customerId, body: `Customer will pay ${formatCents(inv.balanceCents, { cents: true })} on invoice ${inv.number} another way${note ? `: ${note}` : ""}` });
+  });
+  await flushOutboxSoon();
+}
+
+/** The approved proposal's payments (deposit, named payments, balance), and the invoice each is already on. */
+export async function paymentSchedule(actor: Actor, invoiceId: string) {
+  const inv = await getInvoice(actor, invoiceId);
+  const q = await db.quote.findFirst({ where: { jobId: inv.jobId, status: "accepted" }, orderBy: { acceptedAt: "desc" }, select: { id: true } });
+  if (!q) return null;
+  const { getQuote } = await import("./quotes");
+  const quote = await getQuote(actor, q.id);
+  const others = await db.invoice.findMany({ where: { jobId: inv.jobId, status: { not: "void" } }, select: { id: true, number: true, quoteId: true, items: { select: { description: true } } } });
+  const rows = quote.totals.schedule
+    .filter((s) => s.cents > 0)
+    .map((s, i) => {
+      const line = `${s.label}, proposal ${quote.number}`;
+      const on = others.find((o) => o.items.some((x) => x.description === line)) ?? (i === 0 && s.label === "Deposit" ? others.find((o) => o.quoteId === quote.id) : undefined);
+      return { label: s.label, cents: s.cents, line, invoice: on ? { id: on.id, number: on.number } : null };
+    });
+  return { quoteNumber: quote.number, quoteId: quote.id, shown: quote.showSchedule, rows };
 }
 
 /** Texts the link from the company's own number: the invoice the first time, a reminder once it's out. */

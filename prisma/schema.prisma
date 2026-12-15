@@ -1613,6 +1613,9 @@ model Invoice {
   companyNote   String        @default("")
   /// The customer sees each line's quantity but not its price (totals still show).
   quantityOnly  Boolean       @default(false)
+  /// The customer said on their link they'll pay another way (check, cash…). Stops counting once a payment comes in.
+  offlineRequestedAt DateTime?
+  offlineNote        String    @default("")
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 

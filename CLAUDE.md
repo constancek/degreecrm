@@ -318,6 +318,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   after approval; a file on a line is public on /q even when not `shared`). `CALCULATORS` / `calculatedQty` (lib/quote-math.ts). services/item-writer.ts = "Write with AI"
   (suggestion only). `requestQuoteChanges` also works on approved proposals (`changeRequestsFor` lists them for the office); change orders can be signed on /q
   (`openChangeOrders`). Invoices: `InvoiceFile` (`shared`), `companyNote` (office only), `quantityOnly` (hides line prices on the page and PDF).
+- Offline payments + schedule (2026-12-15, Bulldog): `requestOfflinePayment` (customer's "I'll pay another way" on /i) sets `Invoice.offlineRequestedAt/offlineNote`; the view's
+  `offlineRequested` ends by itself once a later payment is recorded. `paymentSchedule` = the approved proposal's payments and the invoice each is on. `createAppointment`'s
+  `drip`: "" = the stage's usual, "none", or a sequence id. Job card menu: app/(crm)/jobs/board/card-menu.tsx (reuses `composeMessage`).
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`
