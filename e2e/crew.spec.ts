@@ -8,7 +8,7 @@ test("add a crew member, they fill in their paperwork on a phone, the office app
   await login(page);
   await switchCompany(page, "Bulldog");
   await expect(page.getByRole("heading", { name: "Jobs", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Crew", exact: true }).click();
+  await page.getByRole("list", { name: "Team" }).getByRole("link", { name: "Crew", exact: true }).click();
   await page.getByRole("link", { name: "Add crew member" }).click();
 
   const last = `Test${Date.now()}`;
@@ -120,4 +120,41 @@ test("crew settings: new agreement wording makes a new version", async ({ page }
   await box.fill(`${before}\n\nEdited ${Date.now()}`);
   await section.getByRole("button", { name: "Save" }).click();
   await expect(section.getByRole("status")).toHaveText(/new version/);
+});
+
+test("employees: burden in Settings, add one with no paperwork link, deactivate and reactivate", async ({ page }) => {
+  await login(page);
+  await switchCompany(page, "Bulldog");
+  await page.goto("/settings?section=costing");
+  const row = page.getByRole("listitem").filter({ hasText: "burden on employee wages" }).filter({ hasText: "Bulldog" });
+  await row.getByRole("button", { name: "Change" }).click();
+  await page.getByRole("dialog").getByLabel(/Burden on employee wages/).fill("12.5");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(row).toContainText("12.5% burden on employee wages");
+
+  await page.goto("/crew/new");
+  const last = `Staff${Date.now()}`;
+  await page.getByRole("combobox", { name: "Type" }).selectOption("employee");
+  await page.getByLabel("First name").fill("Eve");
+  await page.getByLabel("Last name").fill(last);
+  await page.getByLabel("Mobile number").fill(`513${String(Date.now()).slice(-7)}`.replace(/^513[01]/, "5135"));
+  await page.getByLabel("Hourly wage before burden ($)").fill("30");
+  await page.getByLabel("Address (optional)").fill("1 Test St");
+  await page.getByLabel("City").fill("Cincinnati");
+  await expect(page.getByLabel("Text them the link now")).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/employee-new.png`, fullPage: true });
+  await page.getByRole("button", { name: "Add crew member" }).click();
+  await expect(page.getByLabel("Their private link")).toHaveCount(0);
+  await page.getByRole("link", { name: "Open their page" }).click();
+  await expect(page.getByRole("heading", { name: new RegExp(last) })).toBeVisible();
+  await expect(page.getByText(/paid through payroll/)).toBeVisible();
+  await expect(page.getByText("1 Test St, Cincinnati")).toBeVisible();
+  await expect(page.getByText("W-9")).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/employee.png`, fullPage: true });
+  page.on("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Deactivate" }).click();
+  await page.getByRole("button", { name: "Reactivate" }).click();
+  await expect(page.getByRole("button", { name: "Deactivate" })).toBeVisible();
+  await switchCompany(page, "Degree");
 });

@@ -56,8 +56,10 @@ export async function logWork(actor: Actor, jobId: string, raw: WorkInput) {
   const worker = await db.worker.findUnique({ where: { id: input.workerId } });
   if (!worker || worker.status === "inactive" || !worker.companyIds.includes(job.companyId)) throw new ValidationError("Pick someone on this company's crew");
   const qty = input.payType === "job" ? 1 : input.qty;
+  // An employee costs their wage plus the company's burden (payroll taxes, insurance).
+  const burdenBps = worker.kind === "employee" ? (await db.company.findUniqueOrThrow({ where: { id: job.companyId }, select: { laborBurdenBps: true } })).laborBurdenBps : 0;
   return db.$transaction(async (tx) => {
-    const entry = await tx.workEntry.create({ data: { ...input, qty, amountCents: Math.round(qty * input.rateCents), jobId, companyId: job.companyId, addedByName: nameOf(actor) } });
+    const entry = await tx.workEntry.create({ data: { ...input, qty, burdenBps, amountCents: Math.round((qty * input.rateCents * (10_000 + burdenBps)) / 10_000), jobId, companyId: job.companyId, addedByName: nameOf(actor) } });
     await recordActivity(tx, actor, { type: "work_logged", jobId, body: `${worker.firstName} ${worker.lastName}: ${workLine(entry)}, ${formatCents(entry.amountCents)}` });
     return entry;
   });
@@ -105,7 +107,7 @@ export async function deleteExpense(actor: Actor, id: string) {
 export const costInclude = {
   purchaseOrders: { include: { items: true } },
   expenses: { orderBy: [{ date: "desc" }, { createdAt: "desc" }] },
-  workEntries: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], include: { worker: { select: { firstName: true, lastName: true } } } },
+  workEntries: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], include: { worker: { select: { firstName: true, lastName: true, kind: true } } } },
   proposal: { select: { signedOptionId: true, selectedOptionId: true, options: { select: { id: true, subtotalCents: true, taxCents: true } } } },
   company: { select: { costingIncludesTax: true } },
   // Bulldog: the sales tax inside the job total comes from its approved proposal and accepted change orders.
@@ -144,8 +146,8 @@ export async function jobCosts(actor: Actor, jobId: string) {
   const sums = costSums(job);
   return {
     ...sums,
-    unpaidLaborCents: job.workEntries.filter((w) => !w.paymentId).reduce((s, w) => s + w.amountCents, 0),
-    work: job.workEntries.map((w) => ({ id: w.id, date: w.date, who: `${w.worker.firstName} ${w.worker.lastName}`, workerId: w.workerId, line: workLine(w), amountCents: w.amountCents, note: w.note, paid: Boolean(w.paymentId) })),
+    unpaidLaborCents: job.workEntries.filter((w) => !w.paymentId && w.worker.kind !== "employee").reduce((s, w) => s + w.amountCents, 0),
+    work: job.workEntries.map((w) => ({ id: w.id, date: w.date, who: `${w.worker.firstName} ${w.worker.lastName}`, workerId: w.workerId, line: workLine(w), amountCents: w.amountCents, note: w.note, paid: Boolean(w.paymentId), payroll: w.worker.kind === "employee" })),
     expenses: job.expenses.map((e) => ({ id: e.id, date: e.date, label: EXPENSE_LABEL[e.category], vendor: e.vendor, note: e.note, amountCents: e.amountCents })),
   };
 }
@@ -235,11 +237,11 @@ export async function applyChecklist(actor: Actor, jobId: string, templateId: st
 
 const workerRef = { select: { id: true, firstName: true, lastName: true, businessName: true, status: true, w9: { select: { id: true, backupWithholding: true } }, payout: { select: { method: true, handle: true, mailAddress: true, bankName: true, accountLast4: true } } } } as const;
 
-/** Work not paid yet, grouped by person, oldest first. */
+/** Work not paid yet, grouped by person, oldest first. Employees are paid through payroll, not here. */
 export async function unpaidWork(actor: Actor, companyId: string) {
   requireCompany(actor, companyId);
   const rows = await db.workEntry.findMany({
-    where: { companyId, paymentId: null },
+    where: { companyId, paymentId: null, worker: { kind: { not: "employee" } } },
     include: { worker: workerRef, job: { select: { title: true, number: true, lead: { select: { customer: { select: { name: true } } } } } } },
     orderBy: [{ date: "asc" }, { createdAt: "asc" }],
   });
@@ -272,6 +274,7 @@ export async function recordCrewPayment(actor: Actor, companyId: string, raw: Pa
   if (input.paidOn > easternYmd(new Date())) throw new ValidationError("The payment date is in the future");
   const worker = await db.worker.findUnique({ where: { id: input.workerId } });
   if (!worker || !worker.companyIds.includes(companyId)) throw new ValidationError("Pick someone on this company's crew");
+  if (worker.kind === "employee") throw new ValidationError("Employees are paid through payroll");
   const ids = [...new Set(input.entryIds)];
   if (!ids.length && !input.amountCents) throw new ValidationError("Pick the work this pays for, or enter an amount");
   const payment = await db.$transaction(async (tx) => {

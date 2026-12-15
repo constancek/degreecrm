@@ -33,13 +33,16 @@ import { listCompanyCalendars } from "@/lib/services/company-calendars";
 import { EventFields } from "../../schedule/event-fields";
 import { deleteJobEventAction, saveJobEventAction } from "../../schedule-actions";
 import { newJobQuoteAction } from "../../quote-actions";
-import { setJobTeamAction, setWorkDatesAction } from "../../job-actions";
+import { setJobRepeatAction, setJobTeamAction, setWorkDatesAction } from "../../job-actions";
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { NotFoundError } from "@/lib/services/actor";
 import { contractSummary, listInvoices } from "@/lib/services/invoices";
 import { listPurchaseOrders, summarizePos } from "@/lib/services/purchase-orders";
+import { jobRepeat } from "@/lib/services/recurring-jobs";
+import { jobFrequencyLabel } from "@/lib/job-repeat";
+import { JobRepeatFields } from "./job-repeat";
 import { getRemodelJob, jobActivity } from "@/lib/services/remodel-jobs";
 import { easternYmd } from "@/lib/services/dispatch";
 import { crewOptions, jobCosts, listChecklistTemplates, listTasks } from "@/lib/services/work";
@@ -99,7 +102,8 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
     listInvoices(user, { companyId: job.companyId, jobId: id, filter: "all" }),
   ]);
   const stage = jobColumn(job);
-  const [crews, pms, team] = await Promise.all([
+  const [repeat, crews, pms, team] = await Promise.all([
+    jobRepeat(user, id),
     listCrews(user, job.companyId),
     projectManagers(user, job.companyId),
     db.job.findUniqueOrThrow({ where: { id }, select: { assignedTo: { select: { id: true, name: true } }, crew: { select: { id: true, name: true, color: true } }, deal: { select: { owner: { select: { name: true } } } }, customer: { select: { owner: { select: { name: true } } } } } }),
@@ -272,6 +276,36 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
             <Row label="Project manager" value={team.assignedTo?.name ?? "None"} />
             <Row label="Crew" value={team.crew?.name ?? "No crew assigned"} />
           </dl>
+        </section>
+
+        <section aria-labelledby="job-repeat" className="border-t border-gray-200 pt-4 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="job-repeat" className="font-semibold text-gray-900">
+              Repeat
+            </h2>
+            {user.role !== "tech" && job.status !== "cancelled" && (
+              <FormDialog button="Edit" title="Repeat this job" className="btn-secondary px-2 py-0.5 text-xs" action={setJobRepeatAction.bind(null, job.id, !!repeat?.active)}>
+                <JobRepeatFields
+                  on={!!repeat?.active}
+                  v={{ frequency: repeat?.frequency ?? "monthly", firstOn: repeat?.firstOn ?? job.startDate ?? "", endsOn: repeat?.endsOn ?? "", price: ((repeat?.priceCents ?? job.totalCents) / 100).toFixed(2), leadDays: repeat?.leadDays ?? 14 }}
+                />
+              </FormDialog>
+            )}
+          </div>
+          <dl className="mt-2 space-y-1">
+            <Row label="Type" value={repeat?.active ? `Recurring, ${jobFrequencyLabel(repeat.frequency).toLowerCase()}` : "One time"} />
+            {repeat?.nextOn && <Row label="Next service" value={formatYmd(repeat.nextOn)} note={`Its job is made ${repeat.leadDays} days before`} />}
+          </dl>
+          {repeat && repeat.jobs.length > 1 && (
+            <ul aria-label="Jobs in this series" className="mt-2 space-y-1">
+              {repeat.jobs.map((j) => (
+                <li key={j.id} className="flex justify-between gap-2">
+                  {j.id === job.id ? <span className="font-medium">{j.number} (this job)</span> : <Link href={`/jobs/${j.id}`} className="text-brand hover:underline">{j.number}</Link>}
+                  <span className="text-gray-600">{[j.startDate && formatYmd(j.startDate), JOB_STATUS_LABEL[j.status]].filter(Boolean).join(", ")}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section aria-labelledby="job-info" className="border-t border-gray-200 pt-4 text-sm">

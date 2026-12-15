@@ -36,7 +36,7 @@ export function JobProgress({ steps }: { steps: ProgressStep[] }) {
   const next = steps.findIndex((s) => !s.done);
   const [open, setOpen] = useState<ProgressStep | null>(null);
   return (
-    <nav aria-label="Job progress" className="card overflow-x-auto px-2 py-4">
+    <nav aria-label="Job progress" className="card relative overflow-x-auto px-2 py-4">
       <ol className="flex min-w-[560px] items-start">
         {steps.map((s, i) => {
           const Icon = ICONS[s.key] ?? I.Check;

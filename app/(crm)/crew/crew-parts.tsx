@@ -22,11 +22,17 @@ export type WorkerFieldValues = {
   payRateCents: number;
   companyIds: string[];
   notes: string;
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
 };
 
-function WorkerFields({ worker, companies }: { worker: Partial<WorkerFieldValues> & { companyIds: string[] }; companies: CompanyOption[] }) {
+function WorkerFields({ worker, companies, adding = false }: { worker: Partial<WorkerFieldValues> & { companyIds: string[] }; companies: CompanyOption[]; adding?: boolean }) {
   const [payType, setPayType] = useState<PayType>(worker.payType ?? "day");
-  const rateLabel = { day: "Day rate ($)", hourly: "Hourly rate ($)", job: "Usual job price ($, optional)" }[payType];
+  const [kind, setKind] = useState<WorkerKind>(worker.kind ?? "day_laborer");
+  const employee = kind === "employee";
+  const rateLabel = { day: "Day rate ($)", hourly: employee ? "Hourly wage before burden ($)" : "Hourly rate ($)", job: "Usual job price ($, optional)" }[payType];
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -48,9 +54,15 @@ function WorkerFields({ worker, companies }: { worker: Partial<WorkerFieldValues
         </label>
         <label>
           <span className="label">Type</span>
-          <select name="kind" className="input" defaultValue={worker.kind ?? "day_laborer"} onChange={(e) => setPayType(e.target.value === "sub" ? "job" : "day")}>
+          <select name="kind" className="input" value={kind}
+            onChange={(e) => {
+              setKind(e.target.value as WorkerKind);
+              setPayType(e.target.value === "sub" ? "job" : e.target.value === "employee" ? "hourly" : "day");
+            }}
+          >
             <option value="day_laborer">Day laborer</option>
             <option value="sub">1099 subcontractor</option>
+            <option value="employee">Employee (on payroll)</option>
           </select>
         </label>
         <label>
@@ -67,7 +79,7 @@ function WorkerFields({ worker, companies }: { worker: Partial<WorkerFieldValues
           <select name="payType" className="input" value={payType} onChange={(e) => setPayType(e.target.value as PayType)}>
             <option value="day">Day rate</option>
             <option value="hourly">Hourly</option>
-            <option value="job">Per job</option>
+            {!employee && <option value="job">Per job</option>}
           </select>
         </label>
         <label>
@@ -75,6 +87,26 @@ function WorkerFields({ worker, companies }: { worker: Partial<WorkerFieldValues
           <input name="payRate" inputMode="decimal" className="input" defaultValue={worker.payRateCents ? (worker.payRateCents / 100).toFixed(2) : ""} />
         </label>
       </div>
+      {employee && (
+        <div className="grid gap-4 sm:grid-cols-[2fr_1fr_5rem_6rem]">
+          <label>
+            <span className="label">Address (optional)</span>
+            <input name="street" className="input" defaultValue={worker.street} />
+          </label>
+          <label>
+            <span className="label">City</span>
+            <input name="city" className="input" defaultValue={worker.city} />
+          </label>
+          <label>
+            <span className="label">State</span>
+            <input name="state" className="input" defaultValue={worker.state} />
+          </label>
+          <label>
+            <span className="label">ZIP</span>
+            <input name="zip" inputMode="numeric" className="input" defaultValue={worker.zip} />
+          </label>
+        </div>
+      )}
       <fieldset>
         <legend className="label">Works for</legend>
         <div className="flex flex-wrap gap-4">
@@ -85,12 +117,22 @@ function WorkerFields({ worker, companies }: { worker: Partial<WorkerFieldValues
             </label>
           ))}
         </div>
-        {companies.length > 1 && <p className="mt-1 text-xs text-gray-500">They sign one agreement for each company.</p>}
+        {employee ? (
+          <p className="mt-1 text-xs text-gray-600">No contractor paperwork or crew payments: payroll pays them. Their logged hours count in job costs, with the burden from Settings → Job costing.</p>
+        ) : (
+          companies.length > 1 && <p className="mt-1 text-xs text-gray-500">They sign one agreement for each company.</p>
+        )}
       </fieldset>
       <label className="block">
         <span className="label">Office notes (they don&apos;t see these)</span>
         <textarea name="notes" rows={2} className="input" defaultValue={worker.notes} />
       </label>
+      {adding && !employee && (
+        <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+          <input type="checkbox" name="sendText" defaultChecked className="size-4" />
+          Text them the link now
+        </label>
+      )}
     </>
   );
 }
@@ -122,12 +164,12 @@ export function InviteForm(props: { companies: CompanyOption[]; currentId: strin
 
 function InviteFormInner({ companies, currentId, onReset }: { companies: CompanyOption[]; currentId: string; onReset: () => void }) {
   const { state, pending, onSubmit } = useKeepForm(addWorkerAction);
-  if (state?.link) {
+  if (state?.workerId) {
     return (
       <div className="card mt-4 space-y-4 p-4">
         <h2 className="font-semibold">{state.sent ? "Added, and their link is on its way" : "Added"}</h2>
-        {!state.sent && <p className="text-sm text-gray-700">{state.reason ? `Not texted: ${state.reason}. ` : ""}Copy the link and send it to them.</p>}
-        <LinkBox link={state.link} />
+        {!state.sent && state.link && <p className="text-sm text-gray-700">{state.reason ? `Not texted: ${state.reason}. ` : ""}Copy the link and send it to them.</p>}
+        {state.link && <LinkBox link={state.link} />}
         <div className="flex gap-2">
           <Link href={`/crew/${state.workerId}`} className="btn-primary">
             Open their page
@@ -141,11 +183,7 @@ function InviteFormInner({ companies, currentId, onReset }: { companies: Company
   }
   return (
     <form onSubmit={onSubmit} className="card mt-4 space-y-4 p-4">
-      <WorkerFields worker={{ companyIds: [currentId] }} companies={companies} />
-      <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-        <input type="checkbox" name="sendText" defaultChecked className="size-4" />
-        Text them the link now
-      </label>
+      <WorkerFields worker={{ companyIds: [currentId] }} companies={companies} adding />
       <ErrorText text={state?.error} />
       <button className="btn-primary" disabled={pending}>
         {pending ? "Saving…" : "Add crew member"}
@@ -421,5 +459,20 @@ function AddFileDialog({ workerId, onClose }: { workerId: string; onClose: () =>
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** Employees: no paperwork to review, only on or off the list. */
+export function EmployeeBar({ id, active }: { id: string; active: boolean }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState("");
+  return (
+    <section className="card flex flex-wrap items-center gap-2 p-4">
+      <p className="mr-auto text-sm">{active ? "Employee, paid through payroll. Their logged hours count in job costs; there's no contractor paperwork." : "Inactive: not on the crew list."}</p>
+      <button type="button" className="btn-secondary" disabled={pending} onClick={() => (!active || confirm("Deactivate? They leave the crew list. Their logged hours stay.")) && start(async () => setError((await setActiveAction(id, !active)).error ?? ""))}>
+        {active ? "Deactivate" : "Reactivate"}
+      </button>
+      <ErrorText text={error} />
+    </section>
   );
 }

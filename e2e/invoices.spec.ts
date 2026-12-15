@@ -73,7 +73,7 @@ test("bill part of a contract, the customer opens it, the office records the pay
   await page.goto("/invoices?show=all");
   await expect(page.getByRole("row", { name: new RegExp(number) })).toContainText("Paid");
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ["/invoices?show=all", "/jobs"]) {
+  for (const path of ["/invoices?show=all", "/jobs", "/sales/list"]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
   }

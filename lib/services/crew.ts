@@ -22,7 +22,7 @@ const nameOf = (a: Actor) => (a.kind === "user" ? a.name : a.label);
 export const logWorker = (workerId: string, actorName: string, action: string, detail = "") => db.workerLog.create({ data: { workerId, actorName, action, detail } });
 
 const workerInput = z.object({
-  kind: z.enum(["sub", "day_laborer"]),
+  kind: z.enum(["sub", "day_laborer", "employee"]),
   firstName: z.string().trim().min(1, "Enter their first name").max(80),
   lastName: z.string().trim().min(1, "Enter their last name").max(80),
   phone: z.string().transform((v, ctx) => {
@@ -36,11 +36,17 @@ const workerInput = z.object({
   payRateCents: z.number().int().min(0).max(100_000_000),
   companyIds: z.array(z.string()).min(1, "Pick at least one company"),
   notes: z.string().trim().max(5000),
+  // Employees only: contractors type their own address in their paperwork.
+  street: z.string().trim().max(200).optional(),
+  city: z.string().trim().max(100).optional(),
+  state: z.string().trim().max(30).optional(),
+  zip: z.string().trim().max(15).optional(),
 });
 export type WorkerInput = z.input<typeof workerInput>;
 
 async function checkInput(actor: Actor, raw: WorkerInput, id?: string) {
   const input = workerInput.parse(raw);
+  if (input.kind === "employee" && input.payType === "job") throw new ValidationError("Employees are paid by the hour or day");
   input.companyIds = [...new Set(input.companyIds)];
   for (const c of input.companyIds) requireCompany(actor, c);
   if ((await db.company.count({ where: { id: { in: input.companyIds } } })) !== input.companyIds.length) throw new ValidationError("Pick a company");
@@ -87,7 +93,7 @@ export async function getCrewMember(actor: Actor, id: string) {
     db.company.findMany({ where: { id: { in: worker.companyIds } }, orderBy: { name: "asc" } }),
     activeInvite(id),
   ]);
-  const required = [
+  const required = worker.kind === "employee" ? [] : [
     { label: "Address", ok: Boolean(worker.street) },
     { label: "W-9", ok: Boolean(w9) },
     { label: "Photo ID", ok: documents.some((d) => d.kind === "id_front") },
@@ -141,8 +147,11 @@ const inviteText = (first: string) => (company: string, link: string) =>
 
 export async function addWorker(actor: Actor, raw: WorkerInput, opts: { sendText: boolean }) {
   const input = await checkInput(actor, raw);
-  const worker = await db.worker.create({ data: input });
+  // Employees are on payroll: no 1099 paperwork, so no link.
+  const employee = input.kind === "employee";
+  const worker = await db.worker.create({ data: { ...input, ...(employee ? { status: "approved", approvedAt: new Date(), approvedByName: nameOf(actor) } : {}) } });
   await logWorker(worker.id, nameOf(actor), "Added", WORKER_KIND_LABEL[worker.kind]);
+  if (employee) return { worker, link: "", sent: false };
   const invite = await newInvite(worker.id, input.companyIds[0]!);
   const result: LinkResult = opts.sendText ? await textWorker(actor, worker, invite, inviteText(worker.firstName)) : { link: onboardLink(invite.token), sent: false };
   return { worker, ...result };
@@ -150,6 +159,8 @@ export async function addWorker(actor: Actor, raw: WorkerInput, opts: { sendText
 
 export async function updateWorker(actor: Actor, id: string, raw: WorkerInput) {
   const before = await findWorker(actor, id);
+  // Employees have no paperwork or crew payments, so the two don't turn into each other.
+  if ((before.kind === "employee") !== (raw.kind === "employee")) throw new ValidationError("To switch someone between employee and contractor, deactivate them and add them again");
   // Companies this person can't see stay as they were.
   const hidden = before.companyIds.filter((c) => !canWorkIn(actor, c));
   const input = await checkInput(actor, raw, id);
@@ -161,6 +172,7 @@ export async function updateWorker(actor: Actor, id: string, raw: WorkerInput) {
 export async function sendNewLink(actor: Actor, id: string, opts: { sendText: boolean }): Promise<LinkResult> {
   const w = await findWorker(actor, id);
   if (w.status === "inactive") throw new ValidationError("Reactivate them first");
+  if (w.kind === "employee") throw new ValidationError("Employees don't fill in contractor paperwork");
   const invite = await newInvite(id, w.companyIds.find((c) => canWorkIn(actor, c))!);
   if (opts.sendText) return textWorker(actor, w, invite, inviteText(w.firstName));
   await logWorker(id, nameOf(actor), "Made a new link");
@@ -182,6 +194,7 @@ export async function askForChanges(actor: Actor, id: string, rawNote: string, o
   const w = await findWorker(actor, id);
   const note = rawNote.trim();
   if (!note) throw new ValidationError("Say what needs fixing");
+  if (w.kind === "employee") throw new ValidationError("Employees don't fill in contractor paperwork");
   if (note.length > 600) throw new ValidationError("Keep the note under 600 characters");
   if (w.status === "inactive") throw new ValidationError("Reactivate them first");
   await db.worker.update({ where: { id }, data: { status: "needs_changes", reviewNote: note } });

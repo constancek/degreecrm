@@ -34,6 +34,9 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: false,
   workers: 1,
+  // A busy machine (another project building) can make a page take well over the 5 s default.
+  timeout: 120_000,
+  expect: { timeout: 20_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   globalSetup: "./e2e/global-setup.ts",

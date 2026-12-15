@@ -294,6 +294,11 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   the list and the board) + services/jobs-list.ts; both read `remodelBoard` (`everything` adds cancelled + archived). `SavedView` kinds
   job_columns / job_filters. `dripJobMoved` also stamps `Job.stageKey` / `stageAt` / `startedAt` (first In Progress); `setWorkDates` corrects
   started / completed days. `Job.archivedAt` only hides the job from the board and list.
+- Recurring jobs (Phase 7 part 3, Bulldog): lib/job-repeat.ts (pure) + services/recurring-jobs.ts; `RecurringJob` + `Job.recurringId`. The tick's
+  `runRecurringJobs` makes each next service as its own job `leadDays` before its date, copied from the newest one; nothing is invoiced.
+- Employees: `Worker.kind` "employee" = on payroll: approved at once, no invite/paperwork, never in unpaid work or crew payments. `logWork` adds
+  `Company.laborBurdenBps` to their entries and freezes it on `WorkEntry.burdenBps`. Wide tables: give the `overflow-x-auto` box `relative`
+  (hidden `sr-only` text inside otherwise widens the page on phones).
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

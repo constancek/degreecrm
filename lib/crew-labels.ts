@@ -18,7 +18,7 @@ export const WORKER_STATUS_TONE: Record<WorkerStatus, string> = {
   approved: "bg-emerald-50 text-emerald-800",
   inactive: "bg-gray-100 text-gray-600",
 };
-export const WORKER_KIND_LABEL: Record<WorkerKind, string> = { sub: "1099 sub", day_laborer: "Day laborer" };
+export const WORKER_KIND_LABEL: Record<WorkerKind, string> = { sub: "1099 sub", day_laborer: "Day laborer", employee: "Employee" };
 export const PAYOUT_LABEL: Record<PayoutMethod, string> = { zelle: "Zelle", cashapp: "Cash App", check: "Check", cash: "Cash", direct_deposit: "Direct deposit" };
 export const DOC_LABEL: Record<WorkerDocKind, string> = {
   id_front: "Photo ID (front)",

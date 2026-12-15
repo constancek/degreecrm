@@ -162,7 +162,7 @@ export default async function SalesListPage({ searchParams }: PageProps<"/sales/
         {list.total === 0 ? (
           <p className="rounded-lg border border-gray-200 p-6 text-sm text-gray-600">No deals match.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-gray-200">
+          <div className="relative overflow-x-auto rounded-lg border border-gray-200">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-left text-[11px] font-semibold text-gray-600">
                 <tr>

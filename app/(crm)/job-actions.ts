@@ -8,6 +8,7 @@ import { dollars, message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
 import { createPurchaseOrder, deletePurchaseOrder, savePurchaseOrder, type PoInput } from "@/lib/services/purchase-orders";
 import { createRemodelJob, deleteRemodelJob, setJobColumn, setRemodelStatus, setWorkDates, updateRemodelJob, type RemodelJobInput } from "@/lib/services/remodel-jobs";
+import { setJobRepeat, stopJobRepeat } from "@/lib/services/recurring-jobs";
 import { setJobTeam } from "@/lib/services/crews";
 import type { RemodelStatus } from "@/lib/job-labels";
 import type { PoStatus } from "@/generated/prisma/enums";
@@ -131,6 +132,22 @@ export async function setJobColumnAction(jobId: string, column: string): Promise
   revalidatePath(`/jobs/${jobId}`);
   revalidatePath("/jobs");
   return { ok: "Moved" };
+}
+
+/** Type "One time" stops the repeat; "Recurring" starts or changes it. */
+export async function setJobRepeatAction(jobId: string, repeats: boolean, _p: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  const s = (k: string) => String(fd.get(k) ?? "");
+  try {
+    if (s("type") === "recurring") {
+      await setJobRepeat(user, jobId, { frequency: s("frequency") as never, firstOn: s("firstOn"), endsOn: s("endsOn"), priceCents: dollars(fd, "price", "Price"), leadDays: Number(s("leadDays")) });
+    } else if (repeats) await stopJobRepeat(user, jobId);
+  } catch (e) {
+    return { error: message(e) };
+  }
+  revalidatePath(`/jobs/${jobId}`);
+  revalidatePath("/jobs");
+  return { ok: "Saved." };
 }
 
 export async function setWorkDatesAction(jobId: string, _p: FormResult, fd: FormData): Promise<FormResult> {

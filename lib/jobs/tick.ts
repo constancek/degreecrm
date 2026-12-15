@@ -17,6 +17,7 @@ import { syncStatusRecipients } from "@/lib/services/status-sync";
 import { runDueAutomations } from "@/lib/services/automations";
 import { runDueDrips } from "@/lib/services/drips";
 import { runReminders } from "@/lib/services/reminders";
+import { runRecurringJobs } from "@/lib/services/recurring-jobs";
 import { runBlasts } from "@/lib/services/blasts";
 
 const HOUR = 3_600_000;
@@ -87,6 +88,7 @@ export async function runTick(now = new Date()) {
     reviews: await step("reviews", () => requestReviews(now)),
     planVisits: await step("planVisits", () => closePlanVisits()),
     recurringWork: await step("recurringWork", () => (now.getUTCMinutes() % 10 === 7 ? tickRecurringWork() : Promise.resolve(0))),
+    recurringJobs: await step("recurringJobs", () => (now.getUTCMinutes() % 10 === 8 ? runRecurringJobs(now) : Promise.resolve(0))),
     signedCopies: await step("signedCopies", () => retrySignedCopies()),
     quickbooks: await step("quickbooks", () => keepQuickBooksAlive(now)),
     statusRecipients: await step("statusRecipients", () => (now.getUTCMinutes() === 13 ? syncStatusRecipients() : Promise.resolve(0))),

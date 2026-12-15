@@ -18,6 +18,7 @@ function workerInput(fd: FormData): WorkerInput {
     payRateCents: dollars(fd, "payRate", "The rate"),
     companyIds: fd.getAll("companyIds").map(String),
     notes: s("notes"),
+    ...(s("kind") === "employee" ? { street: s("street"), city: s("city"), state: s("state"), zip: s("zip") } : {}),
   };
 }
 

@@ -12,7 +12,7 @@ async function main() {
   if (process.env.VERCEL_ENV === "production") throw new Error("Refusing to seed production");
 
   await db.$transaction([
-    db.company.updateMany({ data: { goalCollectedCents: null, goalSoldCents: null, hiddenStages: [], docStyle: {}, proposalPage: {}, socials: {}, website: "", reviewUrl: "", heroPath: null, aboutPhotoPath: null, testEmails: [], testPhones: [], emailFrom: "", replyEmail: "", bccOnReceipt: "", notifyOff: [], autoOff: [], autoConfig: {}, payments: {} } }),
+    db.company.updateMany({ data: { goalCollectedCents: null, goalSoldCents: null, laborBurdenBps: 0, hiddenStages: [], docStyle: {}, proposalPage: {}, socials: {}, website: "", reviewUrl: "", heroPath: null, aboutPhotoPath: null, testEmails: [], testPhones: [], emailFrom: "", replyEmail: "", bccOnReceipt: "", notifyOff: [], autoOff: [], autoConfig: {}, payments: {} } }),
     db.companyDocument.deleteMany(),
     db.messageTemplate.deleteMany(),
     db.outboundMessage.deleteMany(),
@@ -63,7 +63,7 @@ async function main() {
     db.recurringWork.deleteMany(),
     db.customerPlan.deleteMany(),
     db.planTemplate.deleteMany(),
-    db.blast.deleteMany(), db.crew.deleteMany(), db.dripSequence.deleteMany(),
+    db.blast.deleteMany(), db.recurringJob.deleteMany(), db.crew.deleteMany(), db.dripSequence.deleteMany(),
     db.autoMessageLog.deleteMany(),
     db.appointment.deleteMany(),
     db.business.deleteMany(),

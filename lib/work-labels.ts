@@ -13,11 +13,11 @@ export const EXPENSE_LABEL: Record<ExpenseCategory, string> = {
 };
 export const EXPENSE_CATEGORIES = Object.keys(EXPENSE_LABEL) as ExpenseCategory[];
 
-/** "2 days at $200", "6.5 hours at $25", "Job price" */
-export function workLine(e: { payType: PayType; qty: number; rateCents: number }) {
+/** "2 days at $200", "6.5 hours at $25 + 12% burden", "Job price" */
+export function workLine(e: { payType: PayType; qty: number; rateCents: number; burdenBps?: number }) {
   if (e.payType === "job") return "Job price";
   const unit = e.payType === "day" ? "day" : "hour";
-  return `${e.qty} ${unit}${e.qty === 1 ? "" : "s"} at ${formatCents(e.rateCents)}`;
+  return `${e.qty} ${unit}${e.qty === 1 ? "" : "s"} at ${formatCents(e.rateCents)}${e.burdenBps ? ` + ${e.burdenBps / 100}% burden` : ""}`;
 }
 
 /** Yearly total per payee at which a 1099-NEC is due: $600 through 2025, $2,000 for 2026 (indexed each year after). */

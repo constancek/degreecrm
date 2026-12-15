@@ -3,7 +3,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { csv } from "@/lib/csv";
-import { addWorker, setWorkerActive, type WorkerInput } from "@/lib/services/crew";
+import { addWorker, askForChanges, getCrewMember, sendNewLink, setWorkerActive, updateWorker, type WorkerInput } from "@/lib/services/crew";
+import { setLaborBurden } from "@/lib/services/costing-settings";
 import { createPurchaseOrder, savePurchaseOrder } from "@/lib/services/purchase-orders";
 import { createRemodelJob, deleteRemodelJob } from "@/lib/services/remodel-jobs";
 import { addExpense, addTask, applyChecklist, deleteCrewPayment, deleteWork, jobCosts, listTasks, logWork, recordCrewPayment, saveChecklistTemplate, setTaskDone, unpaidWork, yearTotals, type PaymentInput, type WorkInput } from "@/lib/services/work";
@@ -58,6 +59,38 @@ describe("job costs", () => {
     }
     await setWorkerActive(owner, sam.id, false);
     await expect(logWork(owner, job.id, work(sam.id))).rejects.toThrow(/this company's crew/);
+  });
+});
+
+describe("employees", () => {
+  it("need no paperwork, cost wage plus burden, and stay out of crew payments", async () => {
+    const { owner, sam, job } = await setup();
+    const office = await makeUser("office", "b@x.test", ["bulldog"]);
+    await expect(setLaborBurden(office, "bulldog", 10)).rejects.toThrow(/owner/);
+    await expect(setLaborBurden(owner, "bulldog", 101)).rejects.toThrow(/0 to 100/);
+    await setLaborBurden(owner, "bulldog", 12.5);
+
+    const input = worker({ kind: "employee", firstName: "Eve", phone: "5135550179", payType: "hourly", payRateCents: 3_000 });
+    await expect(addWorker(owner, { ...input, payType: "job" }, { sendText: false })).rejects.toThrow(/hour or day/);
+    const { worker: eve, link } = await addWorker(owner, input, { sendText: true });
+    expect(link).toBe("");
+    expect(eve.status).toBe("approved");
+    expect(await db.workerInvite.count({ where: { workerId: eve.id } })).toBe(0);
+    expect((await getCrewMember(owner, eve.id)).required).toEqual([]);
+    await expect(sendNewLink(owner, eve.id, { sendText: false })).rejects.toThrow(/paperwork/);
+    await expect(askForChanges(owner, eve.id, "Fix it", { sendText: false })).rejects.toThrow(/paperwork/);
+    await expect(updateWorker(owner, eve.id, { ...input, kind: "sub" })).rejects.toThrow(/add them again/);
+
+    const hours = await logWork(owner, job.id, work(eve.id, { payType: "hourly", qty: 8, rateCents: 3_000 }));
+    expect(hours.amountCents).toBe(27_000); // 8 x $30 + 12.5%
+    await logWork(owner, job.id, work(sam.id)); // a contractor has no burden
+    // A later change doesn't touch hours already logged.
+    await setLaborBurden(owner, "bulldog", 50);
+    const c = await jobCosts(owner, job.id);
+    expect(c).toMatchObject({ laborCents: 47_000, unpaidLaborCents: 20_000 });
+    expect(c.work.find((w) => w.workerId === eve.id)).toMatchObject({ line: "8 hours at $30 + 12.5% burden", payroll: true });
+    expect(JSON.stringify(await unpaidWork(owner, "bulldog"))).not.toContain("Eve");
+    await expect(recordCrewPayment(owner, "bulldog", pay(eve.id, { entryIds: [hours.id] }))).rejects.toThrow(/payroll/);
   });
 });
 

@@ -155,9 +155,9 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | H3 | Project manager | Per job, reassign salesperson + PM | Job page Team section: salesperson (from the deal / contact), project manager (owner or Bulldog office) and crew, Edit dialog; logged on the job; board filter. Salesperson is changed on the deal or contact | have |
 | H4 | Job schedule | Month / 3 days, per user, holidays | Same | have |
 | H5 | Work orders list | Status, amount, paid, balance | Work orders | have |
-| H6 | Recurring jobs | One time / recurring, frequency, first service | Degree only | missing |
+| H6 | Recurring jobs | One time / recurring, frequency, first service | Phase 7 part 3: job page Repeat section: Type (One Time / Recurring), Service frequency (DripJobs' nine), First service, optional last day, price of each job, days ahead to make it; each service becomes its own job with the same customer, address, crew, labels and checklist. `tests/recurring-jobs.test.ts`, `e2e/recurring-jobs.spec.ts`. DripJobs has these fields but hides them on Bulldog's account, so what it does after saving could not be observed: making the jobs is our own design | have |
 | H7 | Crews | Name + colour | Settings -> Crews (Bulldog, owner): Add New Crew, name + one of the 22 colours, Edit, Delete (its jobs go back to "No crew assigned"); one crew per job. Crew members (people, pay) stay under Crew | have |
-| H8 | Employees / subcontractors (cost settings) | Lists for job costing | Crew = 1099 subs and day labour | partial |
+| H8 | Employees / subcontractors (cost settings) | Lists for job costing | Phase 7 part 3: Crew has a third type, Employee (name, email, phone, address, wage before burden; no contractor paperwork or crew payments); Settings -> Job costing has the burden percent, added to employees' logged hours from then on. Subcontractors already had company, insurance policies + expiry, workers' comp, W-9, price. `tests/work.test.ts`, `e2e/crew.spec.ts`. Form compared with DripJobs (screenshots, private) | have |
 | H9 | Job costing | Paid add-on, not enabled for Bulldog | Built (ours) | have |
 | H10 | Production rates | Paid add-on, not enabled for Bulldog | None | skip unless asked |
 | H11 | Photos | CompanyCam integration | Our own photo app | have |

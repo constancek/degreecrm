@@ -213,7 +213,7 @@ export async function RemodelJobs({ user, companyId, sp }: { user: StaffActor; c
         {list.total === 0 ? (
           <p className="border border-gray-200 p-6 text-sm text-gray-600">{jobFiltersQuery(f) ? "No jobs match." : "No jobs yet. Add one to start its purchase orders."}</p>
         ) : (
-          <div className="overflow-x-auto border border-gray-200">
+          <div className="relative overflow-x-auto border border-gray-200">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-left text-[11px] font-semibold text-gray-600">
                 <tr>

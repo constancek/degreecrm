@@ -85,6 +85,7 @@ model Company {
   dripSequences      DripSequence[]
   blasts             Blast[]
   crews              Crew[]
+  recurringJobs RecurringJob[]
   messageTemplates   MessageTemplate[]
   outboundMessages   OutboundMessage[]
   /// Days until a new invoice is due.
@@ -96,6 +97,8 @@ model Company {
   quoteExpiresDays   Int               @default(30)
   /// Job costing (cost cards, reports): true = a job's price includes the sales tax the customer pays; false = measured before tax.
   costingIncludesTax Boolean           @default(false)
+  /// Job costing: added to employees' wages (payroll taxes, insurance), basis points.
+  laborBurdenBps Int @default(0)
   /// Monthly goals the owner sets (Home): money collected and work sold. Null = no goal.
   goalCollectedCents Int?
   goalSoldCents      Int?
@@ -834,6 +837,8 @@ model Job {
   archivedAt           DateTime?
   /// Bulldog: the job's crew (services/crews.ts). Remodel jobs use assignedTo as the project manager.
   crewId               String?
+  /// Bulldog: the repeat this job belongs to (services/recurring-jobs.ts).
+  recurringId          String?
   assignedToId         String?
   totalCents           Int
   depositCents         Int
@@ -855,6 +860,7 @@ model Job {
   property       Property?       @relation(fields: [propertyId], references: [id], onDelete: SetNull)
   assignedTo     User?           @relation("JobAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   crew           Crew?           @relation(fields: [crewId], references: [id], onDelete: SetNull)
+  recurring      RecurringJob?   @relation(fields: [recurringId], references: [id], onDelete: SetNull)
   visits         Visit[]
   payments       Payment[]
   activities     Activity[]
@@ -878,6 +884,32 @@ model Job {
   @@index([status])
   @@index([leadId])
   @@index([companyId, status])
+  @@index([recurringId])
+}
+
+/// Bulldog recurring jobs (DripJobs "Recurring"): each service is its own Job, made by the tick `leadDays` before its date.
+model RecurringJob {
+  id            String   @id @default(cuid())
+  companyId     String
+  /// lib/job-repeat.ts JOB_FREQUENCIES
+  frequency     String
+  /// First service, YYYY-MM-DD; every later date counts from it.
+  firstOn       String
+  /// Last day a service can fall on; null = until stopped.
+  endsOn        String?
+  /// Contract price of each new job.
+  priceCents    Int      @default(0)
+  leadDays      Int      @default(14)
+  /// Number of the next service to make (0 = the first, the job it was set up on).
+  nextIndex     Int      @default(1)
+  active        Boolean  @default(true)
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobs    Job[]
+
+  @@index([active])
 }
 
 /// Bulldog crews (DripJobs "Crews"): a name and a colour, put on jobs. Owner keeps the list (Settings -> Crews).
@@ -1173,6 +1205,8 @@ model PaymentMilestone {
 enum WorkerKind {
   sub
   day_laborer
+  /// On payroll: no 1099 paperwork or crew payments; only their hours cost a job (wage + burden).
+  employee
 }
 
 enum WorkerStatus {
@@ -1391,6 +1425,8 @@ model WorkEntry {
   /// Days or hours; 1 for a job price.
   qty         Float
   rateCents   Int
+  /// Employees: payroll taxes and insurance on top of the wage when it was logged; part of amountCents.
+  burdenBps   Int      @default(0)
   amountCents Int
   note        String   @default("")
   paymentId   String?

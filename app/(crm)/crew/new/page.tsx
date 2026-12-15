@@ -13,7 +13,7 @@ export default async function NewCrewPage() {
         ← Crew
       </Link>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">Add crew member</h1>
-      <p className="text-sm text-gray-600">They get a private link to fill in their W-9, photo ID, agreement and how they want to be paid.</p>
+      <p className="text-sm text-gray-600">Contractors get a private link to fill in their W-9, photo ID, agreement and how they want to be paid.</p>
       <InviteForm companies={companies.map(({ id, name }) => ({ id, name }))} currentId={current.id} />
     </div>
   );

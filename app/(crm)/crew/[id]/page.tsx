@@ -9,7 +9,7 @@ import { formatPhone } from "@/lib/phone";
 import { NotFoundError } from "@/lib/services/actor";
 import { getCrewMember } from "@/lib/services/crew";
 import { TAX_CLASSES } from "@/lib/w9";
-import { AddFileButton, DeleteFileButton, EditWorkerButton, Reveal, ReviewBar } from "../crew-parts";
+import { AddFileButton, DeleteFileButton, EditWorkerButton, EmployeeBar, Reveal, ReviewBar } from "../crew-parts";
 
 export const metadata: Metadata = { title: "Crew member" };
 
@@ -40,7 +40,7 @@ export default async function CrewMemberPage({ params }: PageProps<"/crew/[id]">
             <EditWorkerButton
               id={w.id}
               companies={mine.map(({ id, name }) => ({ id, name }))}
-              worker={{ kind: w.kind, firstName: w.firstName, lastName: w.lastName, phone: formatPhone(w.phone), email: w.email, trade: w.trade, payType: w.payType, payRateCents: w.payRateCents, companyIds: w.companyIds, notes: w.notes }}
+              worker={{ kind: w.kind, firstName: w.firstName, lastName: w.lastName, phone: formatPhone(w.phone), email: w.email, trade: w.trade, payType: w.payType, payRateCents: w.payRateCents, companyIds: w.companyIds, notes: w.notes, street: w.street, city: w.city, state: w.state, zip: w.zip }}
             />
           </div>
         </div>
@@ -53,11 +53,11 @@ export default async function CrewMemberPage({ params }: PageProps<"/crew/[id]">
         </p>
       </div>
 
-      <ReviewBar id={w.id} status={w.status} link={link} reviewNote={w.reviewNote} ready={required.every((r) => r.ok)} />
+      {w.kind === "employee" ? <EmployeeBar id={w.id} active={w.status !== "inactive"} /> : <ReviewBar id={w.id} status={w.status} link={link} reviewNote={w.reviewNote} ready={required.every((r) => r.ok)} />}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-4">
-          <Section title="Photo ID">
+          {(w.kind !== "employee" || ids.length > 0) && <Section title="Photo ID">
             {ids.length ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 {ids.map((d) => (
@@ -80,8 +80,10 @@ export default async function CrewMemberPage({ params }: PageProps<"/crew/[id]">
             ) : (
               <Empty>Not sent yet.</Empty>
             )}
-          </Section>
+          </Section>}
 
+          {w.kind !== "employee" && (
+            <>
           <Section
             title="W-9"
             action={
@@ -133,8 +135,10 @@ export default async function CrewMemberPage({ params }: PageProps<"/crew/[id]">
               <Empty>Not signed yet.</Empty>
             )}
           </Section>
+            </>
+          )}
 
-          <Section title="Insurance, license and other files" action={<AddFileButton workerId={w.id} />}>
+          <Section title={w.kind === "employee" ? "License and other files" : "Insurance, license and other files"} action={<AddFileButton workerId={w.id} />}>
             {others.length ? (
               <ul className="divide-y text-sm">
                 {others.map((d) => {
@@ -169,6 +173,8 @@ export default async function CrewMemberPage({ params }: PageProps<"/crew/[id]">
         </div>
 
         <aside className="space-y-4">
+          {w.kind !== "employee" && (
+            <>
           <Section title="Required">
             <ul className="space-y-1 text-sm">
               {required.map((r) => (
@@ -196,13 +202,15 @@ export default async function CrewMemberPage({ params }: PageProps<"/crew/[id]">
               <Empty>Not set yet.</Empty>
             )}
           </Section>
+            </>
+          )}
           <Section title="Details">
             <dl className="space-y-2 text-sm">
               <Item k="Works for" v={companies.map((c) => c.name).join(", ")} />
               {w.email && <Item k="Email" v={w.email} />}
-              {w.street && <Item k="Address" v={`${w.street}, ${w.city}, ${w.state} ${w.zip}`} />}
+              {w.street && <Item k="Address" v={[w.street, w.city, `${w.state} ${w.zip}`.trim()].filter(Boolean).join(", ")} />}
               {w.emergencyName && <Item k="Emergency contact" v={`${w.emergencyName} ${formatPhone(w.emergencyPhone)}`} />}
-              {w.approvedAt && <Item k="Approved" v={`${formatDateTime(w.approvedAt)} by ${w.approvedByName}`} />}
+              {w.approvedAt && <Item k={w.kind === "employee" ? "Added" : "Approved"} v={`${formatDateTime(w.approvedAt)} by ${w.approvedByName}`} />}
               {w.notes && <Item k="Office notes" v={w.notes} />}
             </dl>
           </Section>

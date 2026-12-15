@@ -27,7 +27,7 @@ export default async function WorkOrdersPage() {
       {jobs.length === 0 ? (
         <p className="card p-6 text-center text-gray-500">No live jobs.</p>
       ) : (
-        <div className="card overflow-x-auto p-0">
+        <div className="card relative overflow-x-auto p-0">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500">
               <tr>
