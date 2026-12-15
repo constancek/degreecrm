@@ -1059,6 +1059,8 @@ model Enrollment {
 model Message {
   id           String   @id @default(cuid())
   customerId   String
+  /// Which company's number it went through. null = Degree (its text inbox); Bulldog's chat sets its id (services/chat.ts).
+  companyId    String?
   leadId       String?
   /// in | out
   direction    String
@@ -1078,6 +1080,16 @@ model Message {
   sentBy     User?       @relation(fields: [sentById], references: [id], onDelete: SetNull)
 
   @@index([customerId, createdAt])
+  @@index([companyId, customerId, createdAt])
+}
+
+/// Bulldog chat: when the office last read a contact's texts with this company (shared by the office).
+model ChatRead {
+  customerId String
+  companyId  String
+  readAt     DateTime
+
+  @@id([customerId, companyId])
 }
 
 /// A customer's preferred day + 3-hour arrival window, waiting for the owner to confirm.

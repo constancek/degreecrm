@@ -15,7 +15,7 @@ export async function unreadTexts(actor: Actor): Promise<number> {
   if (!runsService(actor)) return 0;
   const [row] = await db.$queryRaw<{ n: number }[]>`
     SELECT count(DISTINCT m."customerId")::int AS n FROM "Message" m JOIN "Customer" c ON c.id = m."customerId"
-    WHERE m.direction = 'in' AND m."createdAt" > c."textsReadAt"`;
+    WHERE m."companyId" IS NULL AND m.direction = 'in' AND m."createdAt" > c."textsReadAt"`;
   return row?.n ?? 0;
 }
 
@@ -28,9 +28,9 @@ export async function listConversations(actor: Actor, opts: { unread?: boolean; 
   return db.$queryRaw<Conversation[]>`
     SELECT * FROM (
       SELECT DISTINCT ON (m."customerId") m."customerId", c.name, c.phone, m.body, m.direction, m.status, m."createdAt",
-        (SELECT count(*)::int FROM "Message" u WHERE u."customerId" = c.id AND u.direction = 'in' AND u."createdAt" > c."textsReadAt") AS unread
+        (SELECT count(*)::int FROM "Message" u WHERE u."customerId" = c.id AND u."companyId" IS NULL AND u.direction = 'in' AND u."createdAt" > c."textsReadAt") AS unread
       FROM "Message" m JOIN "Customer" c ON c.id = m."customerId"
-      WHERE c.name ILIKE ${q} OR EXISTS (SELECT 1 FROM "Message" s WHERE s."customerId" = c.id AND s.body ILIKE ${q})
+      WHERE m."companyId" IS NULL AND (c.name ILIKE ${q} OR EXISTS (SELECT 1 FROM "Message" s WHERE s."customerId" = c.id AND s."companyId" IS NULL AND s.body ILIKE ${q}))
       ORDER BY m."customerId", m."createdAt" DESC
     ) t
     WHERE ${!opts.unread} OR unread > 0
@@ -39,7 +39,7 @@ export async function listConversations(actor: Actor, opts: { unread?: boolean; 
 
 /** A customer's latest 200 texts, oldest first, ready for the thread. */
 export async function customerTexts(customerId: string) {
-  const rows = await db.message.findMany({ where: { customerId }, orderBy: { createdAt: "desc" }, take: 200, include: { sentBy: { select: { name: true } } } });
+  const rows = await db.message.findMany({ where: { customerId, companyId: null }, orderBy: { createdAt: "desc" }, take: 200, include: { sentBy: { select: { name: true } } } });
   return rows.reverse().map((m) => ({ id: m.id, direction: m.direction, body: m.body, when: formatDateTime(m.createdAt), at: m.createdAt.toISOString(), status: m.status, by: m.sentBy?.name ?? (m.enrollmentId ? "automatic" : null) }));
 }
 

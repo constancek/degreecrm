@@ -58,7 +58,7 @@ export async function sendCustomerText(
 
 /** Has this customer ever received an automated (drip) text? The first one must carry STOP wording. */
 export async function hasReceivedAutomatedText(customerId: string) {
-  return (await db.message.count({ where: { customerId, direction: "out", enrollmentId: { not: null } } })) > 0;
+  return (await db.message.count({ where: { customerId, companyId: null, direction: "out", enrollmentId: { not: null } } })) > 0;
 }
 
 /** Text the owner's alert phone (Settings) — e.g. a proposal was signed. Falls back to Discord only. */
@@ -105,7 +105,7 @@ type QuoEvent = {
 export async function handleQuoEvent(event: QuoEvent) {
   const type = event.type ?? "";
   const m = event.data?.object ?? {};
-  if (type === "message.received") return handleInbound({ quoId: m.id ?? null, from: m.from ?? "", body: m.text ?? m.body ?? "" });
+  if (type === "message.received") return handleInbound({ quoId: m.id ?? null, from: m.from ?? "", to: Array.isArray(m.to) ? m.to[0] : m.to, body: m.text ?? m.body ?? "" });
   if (type === "message.delivered" || type === "message.failed" || type === "message.sent") {
     if (!m.id) return;
     const status = type === "message.delivered" ? "delivered" : type === "message.failed" ? "failed" : "sent";
@@ -119,7 +119,11 @@ export async function handleQuoEvent(event: QuoEvent) {
   }
 }
 
-export async function handleInbound(input: { quoId: string | null; from: string; body: string }) {
+export async function handleInbound(input: { quoId: string | null; from: string; to?: string | null; body: string }) {
+  // Sent to a remodel company's number (Bulldog): its chat, not Degree's inbox.
+  const chat = await import("./chat");
+  const remodel = await chat.remodelCompanyForNumber(input.to);
+  if (remodel) return chat.chatInbound(remodel, input);
   const phone = normalizePhone(input.from);
   if (!phone) return;
   if (input.quoId && (await db.message.findUnique({ where: { quoMessageId: input.quoId } }))) return; // duplicate delivery

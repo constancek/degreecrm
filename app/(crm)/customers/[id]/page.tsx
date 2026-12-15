@@ -241,6 +241,11 @@ export default async function CustomerPage({
               <Badge key={t} label={t} tone="bg-gray-100 text-gray-700" />
             ))}
             {c.archivedAt && <Badge label="Archived" tone="bg-gray-200 text-gray-700" />}
+            {bulldogLook && remodel && c.phone && (
+              <Link href={`/chat?c=${c.id}`} className="btn-secondary ml-auto">
+                Chat
+              </Link>
+            )}
           </div>
           {c.business && (
             <p className="mt-1 text-sm">

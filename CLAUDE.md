@@ -281,6 +281,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   filters, matched with `customerWhere` from customers.ts) and `BlastRecipient` (one per contact + channel, made when sent/scheduled, so the
   list is fixed). The tick's `runBlasts` sends pending rows (claimed once), re-checking opt-outs (`blastsOff` etc.) and texting hours; logs
   OutboundMessage kind "blast" (recordId = blast id, customerId; `markOpened` counts drip + blast). Seed and test reset clear the tables.
+- Chat (Phase 6 part 4, Bulldog office): services/chat.ts, /chat. `Message.companyId` null = Degree (text-inbox.ts filters `companyId IS NULL`;
+  keep it so in Degree queries), Bulldog's id = its chat. `handleInbound` (messages.ts) sends texts whose Quo `to` is a remodel company's
+  `textFrom` to `chatInbound`. The thread merges `Message` rows and `OutboundMessage` sms (drips, blasts, documents). `ChatRead` = office's
+  read mark per contact + company. QUO_WEBHOOK_SECRET may be a comma list (one per Quo webhook).
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

@@ -1,6 +1,7 @@
 import { signOut } from "@/lib/auth";
 import { companyScope } from "@/lib/company-scope";
 import { unreadTexts } from "@/lib/services/text-inbox";
+import { chatUnread } from "@/lib/services/chat";
 import { alertCount } from "@/lib/services/alerts";
 import { requireUser } from "@/lib/session";
 import { cookies } from "next/headers";
@@ -77,6 +78,7 @@ const NAV: Record<"service" | "remodel", { title?: string; items: Item[] }[]> =
           { href: "/sales/list", label: "Sales list", icon: "doc" },
           { href: "/sales", label: "Sales pipeline", icon: "lead" },
           { href: "/appointments", label: "Appointments", icon: "calendar" },
+          { href: "/chat", label: "Chat", icon: "message" },
           { href: "/tasks", label: "Tasks", icon: "task" },
           { href: "/automations", label: "Automations", icon: "gear", owner: true },
           { href: "/drips", label: "Drips", icon: "message", owner: true },
@@ -146,7 +148,7 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
   const isTech = user.role === "tech";
   const scope = isTech ? null : await companyScope();
   const kind = scope?.current.kind;
-  const [unread, alerts] = await Promise.all([kind === "service" ? unreadTexts(user) : 0, isTech ? undefined : alertCount(user)]);
+  const [unread, alerts] = await Promise.all([kind === "service" ? unreadTexts(user) : kind === "remodel" ? chatUnread(user, scope!.current.id) : 0, isTech ? undefined : alertCount(user)]);
 
   const groups: NavGroup[] = kind
     ? NAV[kind]
@@ -158,7 +160,7 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
               href: n.href,
               label: n.label,
               icon: n.icon,
-              ...(n.href === "/texts" ? { badge: unread } : {}),
+              ...(n.href === "/texts" || n.href === "/chat" ? { badge: unread } : {}),
             })),
         }))
         .filter((g) => g.items.length)
