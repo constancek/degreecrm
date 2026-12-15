@@ -46,6 +46,7 @@ test("from the Sales page the owner adds a Cabinets pipeline and an email series
   // A new deal on the Cabinets tab, straight into Proposal Sent.
   await page.goto("/sales");
   await page.getByRole("navigation", { name: "Pipelines" }).getByRole("link", { name: `Cabinets ${stamp}` }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Cabinets ${stamp}` })).toBeVisible();
   await page.getByRole("button", { name: "New Lead" }).click();
   await d.getByLabel("Deal name").fill(`Kitchen ${stamp}`);
   await d.getByLabel("Customer name").fill(`Sam ${stamp}`);

@@ -53,7 +53,7 @@ test("left menu, Create menu and Search records", async ({ page }) => {
   if (shots) await page.screenshot({ path: `${shots}/home-bulldog.png`, fullPage: true });
   await expect(menu.getByRole("link", { name: "Pipeline", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Lead", "Proposal", "Job", "Customer", "Crew member"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Lead", "Proposal", "Job", "Customer", "Business", "Crew member"]);
   await page.keyboard.press("Escape");
   if (shots) await page.screenshot({ path: `${shots}/shell-bulldog.png` });
   await page.getByRole("button", { name: "Degree" }).click();
