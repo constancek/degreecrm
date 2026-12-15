@@ -52,7 +52,7 @@ export async function createDealAction(companyId: string, customerId: string | u
 export async function updateDealAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
   const user = await requireOffice();
   try {
-    await updateDeal(user, id, { title: s(fd, "title"), source: s(fd, "source"), valueCents: dollars(fd, "value", "Value"), notes: s(fd, "notes") });
+    await updateDeal(user, id, { title: s(fd, "title"), source: s(fd, "source"), valueCents: dollars(fd, "value", "Value"), notes: s(fd, "notes"), ...(fd.has("ownerId") ? { ownerId: s(fd, "ownerId") } : {}) });
   } catch (err) {
     return { error: message(err) };
   }

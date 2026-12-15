@@ -18,7 +18,7 @@ import { formatCents } from "@/lib/money";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { formatPhone } from "@/lib/phone";
 import { NotFoundError } from "@/lib/services/actor";
-import { dealValue, getDeal } from "@/lib/services/deals";
+import { dealOwners, dealValue, getDeal } from "@/lib/services/deals";
 import { easternYmd } from "@/lib/services/dispatch";
 import { requireOffice } from "@/lib/session";
 import { dealNoteAction, deleteDealAction, scheduleDealAction, updateDealAction, winDealAction } from "../../deal-actions";
@@ -58,13 +58,14 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
   const address = p ? formatAddress(p) : "";
   const won = d.stage === "won";
   const quotes = d.job ? await quotesForJob(user, d.companyId, d.job.id) : [];
-  const [tasks, taskUsers, allLabels, onDeal, sources, calendars] = await Promise.all([
+  const [tasks, taskUsers, allLabels, onDeal, sources, calendars, sellers] = await Promise.all([
     tasksFor(user, { dealId: d.id }),
     scheduleUsers(user, d.companyId),
     listJobLabels(user, d.companyId),
     db.jobLabel.findMany({ where: { deals: { some: { id: d.id } } }, select: { id: true } }),
     listLeadSources(user, d.companyId),
     listCompanyCalendars(user, d.companyId),
+    dealOwners(user, d.companyId),
   ]);
   const apptMinutes = d.appointmentAt && d.appointmentEnd ? Math.round((d.appointmentEnd.getTime() - d.appointmentAt.getTime()) / 60_000) : 60;
   const openTasks = tasks.filter((t) => !t.doneAt).length;
@@ -82,7 +83,10 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
             Deal
           </nav>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{d.title}</h1>
-          <p className="mt-0.5 text-sm text-gray-500">Created {timeAgo(d.createdAt)}</p>
+          <p className="mt-0.5 text-sm text-gray-500">
+            Created {timeAgo(d.createdAt)} · Salesperson: {d.owner?.name ?? "nobody"}
+            {d.archivedAt && " · Archived"}
+          </p>
           <LabelPicker all={allLabels} on={new Set(onDeal.map((l) => l.id))} toggle={(labelId, add) => setDealLabelAction.bind(null, d.id, labelId, add)} />
           <div className="mt-3 flex flex-wrap gap-2">
             <FormDialog button="Edit deal" title={`Edit ${d.title}`} wide action={updateDealAction.bind(null, id)}>
@@ -92,6 +96,17 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
                   <input name="title" className="input" defaultValue={d.title} required maxLength={200} />
                 </label>
                 <DealSourceInput sources={sources.map((s) => s.name)} value={d.source} />
+                <label>
+                  <span className="label">Salesperson</span>
+                  <select name="ownerId" className="input" defaultValue={d.ownerId ?? ""}>
+                    <option value="">Nobody</option>
+                    {sellers.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label>
                   <span className="label">Expected value ($)</span>
                   <input name="value" className="input" inputMode="decimal" defaultValue={d.valueCents ? (d.valueCents / 100).toFixed(2) : ""} />

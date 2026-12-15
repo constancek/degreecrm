@@ -4,13 +4,14 @@
 import { z } from "zod";
 import { db, type Tx } from "@/lib/db";
 import { DEAL_STAGE_LABEL, OPEN_DEAL_STAGES, dealStageIndex } from "@/lib/deal-stages";
-import type { DealStage } from "@/generated/prisma/enums";
+import { DealStage as DEAL_STAGE_ENUM, type DealStage } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { nextNumber, requireCompany } from "./companies";
 import { checkServiceable, getCustomer } from "./customers";
-import { easternMidnight } from "./dispatch";
+import { easternMidnight, easternYmd } from "./dispatch";
+import { rangeDays, type DateRange, type SalesFilters } from "@/lib/sales-list";
 import { calendarIdFor } from "./company-calendars";
 import { findConflicts } from "./conflicts";
 import { removeGoogleCopies, syncDealAppointment } from "./bulldog-gcal";
@@ -18,6 +19,13 @@ import { scheduleUsers } from "./job-schedule";
 import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
 import { noteCardMoved } from "./automations";
 import { flushOutboxSoon } from "./outbox";
+
+const DEAL_STAGES = Object.values(DEAL_STAGE_ENUM);
+const addDays = (ymd: string, n: number) => {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
 
 const cents = z.number().int().min(0, "Amounts can't be negative").max(2_000_000_000, "That amount is too large");
 
@@ -37,7 +45,10 @@ const dealInput = z.object({
 });
 export type DealInput = z.input<typeof dealInput>;
 
-const dealEdit = dealInput.pick({ title: true, source: true, valueCents: true, notes: true });
+const dealEdit = dealInput.pick({ title: true, source: true, valueCents: true, notes: true }).extend({
+  /** The salesperson; left out = unchanged, "" = nobody. */
+  ownerId: z.string().trim().max(60).optional(),
+});
 export type DealEdit = z.input<typeof dealEdit>;
 
 const appointmentInput = z.object({
@@ -73,7 +84,41 @@ const include = {
   property: true,
   job: { select: { id: true, number: true, title: true, status: true, totalCents: true } },
   company: true,
+  owner: { select: { id: true, name: true } },
 } satisfies Prisma.DealInclude;
+
+/** Salespeople a deal can belong to: the owner and office staff of this company. */
+export async function dealOwners(actor: Actor, companyId: string) {
+  requireCompany(actor, companyId);
+  return db.user.findMany({ where: { active: true, OR: [{ role: "owner" }, { role: "office", companyIds: { has: companyId } }] }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+}
+async function checkOwner(companyId: string, ownerId: string) {
+  const u = await db.user.findFirst({ where: { id: ownerId, active: true, OR: [{ role: "owner" }, { role: "office", companyIds: { has: companyId } }] } });
+  if (!u) throw new ValidationError("Pick a salesperson from the list");
+}
+
+/** Board and Sales List filters (lib/sales-list.ts) as a query. `today` = Eastern day the ranges count from. */
+export function dealWhere(companyId: string, f: SalesFilters, today: string): Prisma.DealWhereInput {
+  const between = (r: DateRange) => {
+    const { from, to } = rangeDays(r, today);
+    return { gte: easternMidnight(from), lt: easternMidnight(addDays(to, 1)) };
+  };
+  const has = (v: string) => ({ contains: v, mode: "insensitive" as const });
+  const digits = f.q.replace(/\D/g, "");
+  return {
+    companyId,
+    ...(f.archived ? {} : { archivedAt: null }),
+    ...(f.owner === "none" ? { ownerId: null } : f.owner ? { ownerId: f.owner } : {}),
+    ...(f.label ? { labels: { some: { id: f.label } } } : {}),
+    ...((DEAL_STAGES as readonly string[]).includes(f.stage) ? { stage: f.stage as DealStage } : {}),
+    ...(f.source ? { source: { equals: f.source, mode: "insensitive" as const } } : {}),
+    ...(f.created ? { createdAt: between(f.created) } : {}),
+    ...(f.changed ? { updatedAt: between(f.changed) } : {}),
+    ...(f.q
+      ? { OR: [{ title: has(f.q) }, { customer: { name: has(f.q) } }, { customer: { email: has(f.q) } }, ...(digits.length >= 4 ? [{ customer: { phone: { contains: digits } } }] : [])] }
+      : {}),
+  };
+}
 
 async function remodelCompany(actor: Actor, companyId: string) {
   requireCompany(actor, companyId);
@@ -113,8 +158,10 @@ export async function createDeal(actor: Actor, companyId: string, raw: DealInput
     const property = input.street
       ? await findOrCreateProperty(tx, customer.id, { street: input.street, unit: undefined, city: input.city || undefined, state: input.state || undefined, zip: input.zip || undefined, county: undefined, notes: undefined })
       : await tx.property.findFirst({ where: { customerId: customer.id }, orderBy: { createdAt: "asc" } });
+    // The contact's salesperson, else whoever made it (if they sell).
+    const ownerId = customer.ownerId ?? (actor.kind === "user" && actor.role !== "tech" ? actor.id : null);
     const deal = await tx.deal.create({
-      data: { companyId: company.id, customerId: customer.id, propertyId: property?.id ?? null, title: input.title, stage: input.stage, source: input.source, valueCents: input.valueCents, notes: input.notes, ...placed },
+      data: { ownerId, companyId: company.id, customerId: customer.id, propertyId: property?.id ?? null, title: input.title, stage: input.stage, source: input.source, valueCents: input.valueCents, notes: input.notes, ...placed },
     });
     await recordActivity(tx, actor, { type: "deal_created", dealId: deal.id, customerId: customer.id, body: `New deal: ${deal.title} (${DEAL_STAGE_LABEL[deal.stage]})` });
     await noteCardMoved(tx, { kind: "deal", id: deal.id });
@@ -134,12 +181,12 @@ export async function getDeal(actor: Actor, id: string) {
 }
 export type DealView = Awaited<ReturnType<typeof getDeal>>;
 
-/** Open deals for the board (won deals have become jobs and leave it). */
-export async function dealBoard(actor: Actor, companyId: string, pipelineId: string | null = null) {
+/** Open deals for the board (won deals have become jobs and leave it; archived ones too). `filters` narrows it. */
+export async function dealBoard(actor: Actor, companyId: string, pipelineId: string | null = null, filters?: SalesFilters) {
   await remodelCompany(actor, companyId);
   const now = new Date();
   const rows = await db.deal.findMany({
-    where: { companyId, stage: { not: "won" }, pipelineId },
+    where: { AND: [{ companyId, stage: { not: "won" }, pipelineId, archivedAt: null }, filters ? dealWhere(companyId, { ...filters, archived: false }, easternYmd(now)) : {}] },
     include: { customer: { select: { id: true, name: true } }, property: { select: { street: true } }, job: { select: { id: true, number: true, totalCents: true, status: true } }, labels: { select: { id: true, name: true, color: true }, orderBy: { sortOrder: "asc" } } },
     orderBy: [{ appointmentAt: { sort: "asc", nulls: "last" } }, { updatedAt: "desc" }],
     take: 1000,
@@ -149,10 +196,11 @@ export async function dealBoard(actor: Actor, companyId: string, pipelineId: str
 }
 
 export async function updateDeal(actor: Actor, id: string, raw: DealEdit) {
-  const input = dealEdit.parse(raw);
+  const { ownerId, ...input } = dealEdit.parse(raw);
   const deal = await load(actor, id);
+  if (ownerId) await checkOwner(deal.companyId, ownerId);
   return db.$transaction(async (tx) => {
-    const row = await tx.deal.update({ where: { id }, data: input });
+    const row = await tx.deal.update({ where: { id }, data: { ...input, ...(ownerId === undefined ? {} : { ownerId: ownerId || null }) } });
     await recordActivity(tx, actor, { type: "deal_updated", dealId: id, customerId: deal.customerId, body: "Deal details changed" });
     return row;
   });

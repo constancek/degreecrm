@@ -253,6 +253,11 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   filters + bulk archive/export (app/(crm)/customers/contact-table.tsx; bulk forms post `id` checkboxes, `back` keeps the filters).
   services/businesses.ts: `Business` per company (legal name, DBA + `showDba`, industry from lib/business-industries.ts, address,
   billing, primary contact); balance = its contacts' sent invoices with that company. Seed and test reset clear it.
+- Sales List (Phase 5 part 2, Bulldog): /sales/list + filter row on /sales (components/sales/sales-filter-bar.tsx; GET forms, the
+  address holds the filters; lib/sales-list.ts parses them and works out date ranges). `dealWhere` (deals.ts) is the one query
+  for both; `dealBoard` hides archived deals. services/sales-list.ts: rows, sort, paging, CSV, `setDealsArchived` (archive /
+  Re-open), `SavedView` (per person + company: kind sales_columns | sales_filters; `filtersFrom` applies ?preset=). `Deal.ownerId`
+  = salesperson (new deals: the contact's salesperson, else the maker). Keep dialogs out of the bulk `<form>` (buttons use `form=`).
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

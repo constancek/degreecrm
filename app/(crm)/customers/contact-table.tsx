@@ -17,7 +17,7 @@ export function ContactTable({ rows, f, sources, owners, balances, canExport }: 
   const filtered = Boolean(f.q || f.tag || f.kind || f.source || f.owner || f.archived);
   return (
     <>
-      <form action="/customers" aria-label="Filter contacts" className="mt-5 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-4">
+      <form key={JSON.stringify(f)} action="/customers" aria-label="Filter contacts" className="mt-5 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-4">
         {f.tag && <input type="hidden" name="tag" value={f.tag} />}
         <input name="q" type="search" defaultValue={f.q} className="input max-w-56" aria-label="Search name, phone, email or address" placeholder="Search…" />
         <select name="kind" defaultValue={f.kind} aria-label="Type" className="input max-w-40">

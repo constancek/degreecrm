@@ -122,6 +122,7 @@ model Company {
   photos           Photo[]
   statements       Statement[]
   businesses       Business[]
+  savedViews       SavedView[]
 }
 
 /// Last number handed out per sequence ("job_bulldog", "po").
@@ -214,6 +215,8 @@ model User {
   timeEntries    TimeEntry[]
   photos         Photo[]
   customersOwned Customer[]     @relation("CustomerOwner")
+  dealsOwned     Deal[]         @relation("DealOwner")
+  savedViews     SavedView[]
 }
 
 model Customer {
@@ -1871,6 +1874,12 @@ model Deal {
   pipelineId String?
   photos     Photo[]
 
+  /// The salesperson (deal owner). New deals take the contact's salesperson, else whoever made it.
+  ownerId    String?
+  owner      User?     @relation("DealOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  /// Hidden from the board and the Sales List until "Show archived"; "Re-open" clears it.
+  archivedAt DateTime?
+
   @@index([companyId, stage])
   @@index([customerId])
 }
@@ -2684,4 +2693,21 @@ model Business {
   contacts       Customer[] @relation("BusinessContacts")
 
   @@index([companyId])
+}
+
+/// A person's saved Sales List view (columns) or filter preset, per company (services/sales-list.ts).
+model SavedView {
+  id        String   @id @default(cuid())
+  companyId String
+  userId    String
+  /// "sales_columns" | "sales_filters"
+  kind      String
+  name      String
+  data      Json
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId, kind, name])
 }

@@ -44,7 +44,7 @@ export default async function BusinessesPage({ searchParams }: PageProps<"/busin
           {String(sp.error)}
         </p>
       )}
-      <form action="/businesses" aria-label="Filter businesses" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-4">
+      <form key={qs} action="/businesses" aria-label="Filter businesses" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-4">
         <input name="q" type="search" defaultValue={q} className="input max-w-64" aria-label="Search businesses" placeholder="Search businesses…" />
         <select name="industry" defaultValue={industry} aria-label="Industry" className="input max-w-64">
           <option value="">All industries</option>
