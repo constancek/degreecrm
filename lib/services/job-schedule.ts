@@ -12,6 +12,7 @@ import { recordActivity } from "./activity";
 import { requireCompany } from "./companies";
 import { calendarIdFor } from "./company-calendars";
 import { findConflicts, jobEventIntervals } from "./conflicts";
+import { dripJobMoved } from "./drips";
 import { removeGoogleCopies, syncJobEvent } from "./bulldog-gcal";
 
 const nameOf = (a: Actor) => (a.kind === "user" ? a.name : a.label);
@@ -115,7 +116,11 @@ export async function saveJobEvent(actor: Actor, jobId: string, eventId: string 
     const last = all.reduce((m, e) => (e.endDate > m ? e.endDate : m), all[0]!.endDate);
     const startDate = !job.startDate || first < job.startDate ? first : job.startDate;
     const endDate = !job.endDate || last > job.endDate ? last : job.endDate;
-    if (startDate !== job.startDate || endDate !== job.endDate) await tx.job.update({ where: { id: jobId }, data: { startDate, endDate } });
+    if (startDate !== job.startDate || endDate !== job.endDate) {
+      await tx.job.update({ where: { id: jobId }, data: { startDate, endDate } });
+      // A first start date moves a Project Accepted card to Project Scheduled (lib/job-stages.ts).
+      if (!job.startDate) await dripJobMoved(tx, jobId);
+    }
     const what = `${input.title || JOB_EVENT_LABEL[input.type]}, ${range(input)}`;
     const body = eventId ? `Schedule changed: ${what}` : repeat && starts.length > 1 ? `Scheduled: ${what}, ${REPEAT_LABEL[repeat.rule].toLowerCase()} until ${repeat.until} (${starts.length} times)` : `Scheduled: ${what}`;
     await recordActivity(tx, actor, { type: "job_scheduled", jobId, body });

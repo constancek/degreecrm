@@ -16,7 +16,7 @@ import { randomToken } from "@/lib/crypto";
 import { appUrl, clientUrl } from "@/lib/env";
 import { DRIP_BUTTONS, autoOn, optOutReason, type OptOutKey, OPT_OUTS } from "@/lib/auto-messages";
 import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
-import { JOB_STATUS_LABEL } from "@/lib/job-labels";
+import { JOB_COLUMN_LABEL, jobColumn } from "@/lib/job-stages";
 import { fillTemplate } from "@/lib/message-templates";
 import { formatCents } from "@/lib/money";
 import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
@@ -28,7 +28,8 @@ import { sendEmailAs, sendTextAs } from "./messaging";
 
 type Client = Tx | typeof db;
 export type DripBoard = "deal" | "pipeline" | "job";
-export const JOB_DRIP_STATUSES = ["scheduled", "in_progress", "on_hold", "completed"] as const;
+/** Jobs Pipeline columns drips can start from (lib/job-stages.ts). */
+export const JOB_DRIP_STAGES = ["accepted", "scheduled", "materials", "in_progress", "complete", "on_hold"] as const;
 
 // ---- Boards and stages -------------------------------------------------------------------------
 
@@ -41,7 +42,7 @@ export async function dripBoards(actor: Actor, companyId: string): Promise<DripB
   const sales = (await triggerBoards(actor, companyId)).filter((b) => b.board !== "lead");
   return [
     ...sales.map((b) => ({ board: b.board as DripBoard, pipelineId: b.pipelineId, name: b.name, stages: b.stages.filter((s) => s.key !== "won") })),
-    { board: "job", pipelineId: null, name: "Jobs pipeline", stages: JOB_DRIP_STATUSES.map((s) => ({ key: s, label: JOB_STATUS_LABEL[s] })) },
+    { board: "job", pipelineId: null, name: "Jobs pipeline", stages: JOB_DRIP_STAGES.map((s) => ({ key: s, label: JOB_COLUMN_LABEL[s] })) },
   ];
 }
 
@@ -275,9 +276,14 @@ export async function dripCardMoved(tx: Client, card: Card, now = new Date()) {
 
 /** Call inside the transaction that changed a remodel job's status. */
 export async function dripJobMoved(tx: Client, jobId: string, now = new Date()) {
-  const job = await tx.job.findUnique({ where: { id: jobId }, select: { companyId: true, status: true, customerId: true, leadId: true } });
+  const job = await tx.job.findUnique({ where: { id: jobId }, select: { companyId: true, status: true, jobStage: true, startDate: true, customerId: true, leadId: true } });
   if (!job || job.leadId || !job.customerId) return;
-  await entered(tx, { companyId: job.companyId, board: "job", pipelineId: null, key: job.status }, { jobId, customerId: job.customerId }, now);
+  const key = jobColumn(job);
+  if (!key) {
+    await stopActive(tx, { jobId }, "Job cancelled");
+    return;
+  }
+  await entered(tx, { companyId: job.companyId, board: "job", pipelineId: null, key }, { jobId, customerId: job.customerId }, now);
 }
 
 async function cardPlace(c: Client, e: { dealId: string | null; jobId: string | null }): Promise<Place | null> {
@@ -285,8 +291,9 @@ async function cardPlace(c: Client, e: { dealId: string | null; jobId: string | 
     const p = await placeOf(c, { kind: "deal", id: e.dealId });
     return p && { ...p, board: p.board as DripBoard };
   }
-  const job = await c.job.findUnique({ where: { id: e.jobId! }, select: { companyId: true, status: true } });
-  return job && { companyId: job.companyId, board: "job", pipelineId: null, key: job.status };
+  const job = await c.job.findUnique({ where: { id: e.jobId! }, select: { companyId: true, status: true, jobStage: true, startDate: true } });
+  const key = job && jobColumn(job);
+  return job && key ? { companyId: job.companyId, board: "job", pipelineId: null, key } : null;
 }
 
 async function loadCard(actor: Actor, card: { dealId?: string; jobId?: string }) {

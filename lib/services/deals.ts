@@ -348,7 +348,7 @@ export async function winDeal(actor: Actor, id: string) {
     let jobId = deal.job?.id;
     if (deal.job) {
       if (deal.job.status === "estimating" || deal.job.status === "cancelled") {
-        await tx.job.update({ where: { id: deal.job.id }, data: { status: "scheduled" } });
+        await tx.job.update({ where: { id: deal.job.id }, data: { status: "scheduled", jobStage: null } });
         await recordActivity(tx, actor, { type: "job_status", jobId: deal.job.id, body: "Status changed to Scheduled" });
         await dripJobMoved(tx, deal.job.id);
       }

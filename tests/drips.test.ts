@@ -144,12 +144,12 @@ describe("starting and stopping", () => {
     expect(await db.activity.count({ where: { dealId: deal.id, type: { in: ["drip_started", "drip_stopped"] } } })).toBe(2);
   });
 
-  it("jobs start drips by status", async () => {
+  it("jobs start drips by stage", async () => {
     const owner = await makeUser("owner", "owner@x.test");
-    const seq = await D.saveSequence(owner, "bulldog", null, { board: "job", stageKey: "scheduled", name: "Proposal Accepted Sequence" });
+    const seq = await D.saveSequence(owner, "bulldog", null, { board: "job", stageKey: "accepted", name: "Proposal Accepted Sequence" });
     await D.saveStep(owner, "bulldog", seq.id, null, step({ method: "email", immediate: false, waitAmount: 30, waitUnit: "minutes" }));
     const job = await createRemodelJob(owner, "bulldog", { title: "Deck", customerName: "Dee Owes", customerPhone: "5135550103", customerEmail: "", street: "9 Pine", city: "Mason", state: "OH", zip: "", status: "scheduled", contractCents: 0, materialsBudgetCents: 0, startDate: "", endDate: "", notes: "" });
-    expect(await db.dripEnrollment.findFirst({ where: { jobId: job.id } })).toMatchObject({ status: "active", stageKey: "scheduled" });
+    expect(await db.dripEnrollment.findFirst({ where: { jobId: job.id } })).toMatchObject({ status: "active", stageKey: "accepted" });
     await setRemodelStatus(owner, job.id, "in_progress");
     expect(await db.dripEnrollment.findFirst({ where: { jobId: job.id } })).toMatchObject({ status: "stopped", stoppedReason: "Left the stage" });
   });

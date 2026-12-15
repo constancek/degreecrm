@@ -14,6 +14,7 @@ export const SETTINGS_SECTIONS = [
   { key: "automations", label: "Automations", owner: true },
   { key: "calendars", label: "Calendars (Bulldog)", owner: true },
   { key: "labels", label: "Card labels", owner: true },
+  { key: "crews", label: "Crews (Bulldog)", owner: true },
   { key: "sources", label: "Lead sources", owner: true },
   { key: "fields", label: "Custom fields", owner: true },
   { key: "taxes", label: "Sales tax", owner: true },

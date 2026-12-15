@@ -65,6 +65,8 @@ import { AutomationSettings } from "./automations";
 import { CompanyNotifySettings, EmailSettings, MyNotifySettings, TemplateSettings } from "./message-settings";
 import { emailSettings, listTemplates } from "@/lib/services/messaging";
 import { notifySettings } from "@/lib/services/notify";
+import { listCrews } from "@/lib/services/crews";
+import { CrewListSettings } from "./crew-list";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const user = await requireUser();
@@ -340,6 +342,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <p className="text-sm text-gray-600">The wording of each email and text the office sends from a proposal, change order, invoice or work order. The office can still change a message before it goes.</p>
         {companies.map((c, i) => (
           <TemplateSettings key={c.id} companyId={c.id} name={c.name} templates={lists[i]!} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "crews") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const all = await Promise.all(companies.map((c) => listCrews(user, c.id)));
+    return (
+      <div className="space-y-4">
+        {companies.map((c, i) => (
+          <CrewListSettings key={c.id} companyId={c.id} name={c.name} crews={all[i]!} />
         ))}
       </div>
     );

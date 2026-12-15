@@ -62,7 +62,7 @@ test("Bulldog sales pipeline: new lead, appointment, estimate, won into a job", 
   await page.goto("/sales");
   await expect(page.getByRole("link", { name: title })).toHaveCount(0);
   await page.goto("/jobs/board");
-  await expect(page.getByRole("region", { name: "Scheduled" }).getByRole("link", { name: title })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Project Accepted" }).getByRole("link", { name: title })).toBeVisible();
 
   // Degree has no sales pipeline of this kind.
   await switchCompany(page, "Degree", "/sales");

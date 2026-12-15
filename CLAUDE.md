@@ -285,6 +285,11 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   keep it so in Degree queries), Bulldog's id = its chat. `handleInbound` (messages.ts) sends texts whose Quo `to` is a remodel company's
   `textFrom` to `chatInbound`. The thread merges `Message` rows and `OutboundMessage` sms (drips, blasts, documents). `ChatRead` = office's
   read mark per contact + company. QUO_WEBHOOK_SECRET may be a comma list (one per Quo webhook).
+- Job stages (Phase 7 part 1, Bulldog): lib/job-stages.ts (pure). Board columns = DripJobs' Project Accepted / Scheduled / Materials Pending
+  / In Progress / Complete (+ On Hold, Estimating). Status still drives every rule; the three "scheduled" columns use `Job.jobStage` (set by
+  `setJobColumn`), else start date (none = Accepted). Every status write must clear `jobStage` and call `dripJobMoved` (keep it so). Job drip
+  stageKeys are columns (`jobColumn`). services/crews.ts: `Crew` (name + colour, owner, Settings -> Crews); `Job.crewId`; project manager =
+  `Job.assignedToId` (`setJobTeam`). Seed and test reset clear crews.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

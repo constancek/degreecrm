@@ -15,6 +15,8 @@ import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
 import { db } from "@/lib/db";
 import * as I from "@/components/ui/icons";
 import { MoveJob } from "../board/move-job";
+import { JOB_COLUMN_LABEL, jobColumn } from "@/lib/job-stages";
+import { listCrews, projectManagers } from "@/lib/services/crews";
 import { ActionButton } from "@/components/ui/action-button";
 import { CHANGE_ORDER_STATUS_LABEL, CHANGE_ORDER_STATUS_TONE, QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
 import { quotesForJob } from "@/lib/services/quotes";
@@ -31,6 +33,7 @@ import { listCompanyCalendars } from "@/lib/services/company-calendars";
 import { EventFields } from "../../schedule/event-fields";
 import { deleteJobEventAction, saveJobEventAction } from "../../schedule-actions";
 import { newJobQuoteAction } from "../../quote-actions";
+import { setJobTeamAction } from "../../job-actions";
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
@@ -95,6 +98,13 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
     listChecklistTemplates(user, job.companyId),
     listInvoices(user, { companyId: job.companyId, jobId: id, filter: "all" }),
   ]);
+  const stage = jobColumn(job);
+  const [crews, pms, team] = await Promise.all([
+    listCrews(user, job.companyId),
+    projectManagers(user, job.companyId),
+    db.job.findUniqueOrThrow({ where: { id }, select: { assignedTo: { select: { id: true, name: true } }, crew: { select: { id: true, name: true, color: true } }, deal: { select: { owner: { select: { name: true } } } }, customer: { select: { owner: { select: { name: true } } } } } }),
+  ]);
+  const salesperson = team.deal?.owner?.name ?? team.customer?.owner?.name ?? null;
   const [quotes, changeOrders, events, schedCrew, schedUsers, schedCalendars] = await Promise.all([
     quotesForJob(user, job.companyId, id),
     changeOrdersForJob(user, id),
@@ -224,6 +234,46 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
           {c.doNotService && <p className="mt-2 text-sm font-medium text-red-700">This customer is marked do not service{c.doNotServiceReason && `: ${c.doNotServiceReason}`}</p>}
         </section>
 
+        <section aria-labelledby="job-team" className="border-t border-gray-200 pt-4 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="job-team" className="font-semibold text-gray-900">
+              Team
+            </h2>
+            {user.role !== "tech" && (
+              <FormDialog button="Edit" title="Job team" className="btn-secondary px-2 py-0.5 text-xs" action={setJobTeamAction.bind(null, job.id)}>
+                <label className="block">
+                  <span className="label">Project manager</span>
+                  <select name="projectManagerId" defaultValue={team.assignedTo?.id ?? ""} className="input mt-1 w-full">
+                    <option value="">None</option>
+                    {pms.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="label">Crew</span>
+                  <select name="crewId" defaultValue={team.crew?.id ?? ""} className="input mt-1 w-full">
+                    <option value="">No crew assigned</option>
+                    {crews.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  {crews.length === 0 && <span className="mt-1 block text-xs text-gray-600">No crews yet: the owner adds them in Settings → Crews.</span>}
+                </label>
+              </FormDialog>
+            )}
+          </div>
+          <dl className="mt-2 space-y-1">
+            <Row label="Salesperson" value={salesperson ?? "None"} />
+            <Row label="Project manager" value={team.assignedTo?.name ?? "None"} />
+            <Row label="Crew" value={team.crew?.name ?? "No crew assigned"} />
+          </dl>
+        </section>
+
         <section aria-labelledby="job-info" className="border-t border-gray-200 pt-4 text-sm">
           <h2 id="job-info" className="font-semibold text-gray-900">
             Job info
@@ -255,8 +305,8 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
           <div>
             <div className="text-sm text-gray-500">Current stage</div>
             <div className="mt-1 flex items-center gap-3">
-              <span className="text-xl font-semibold text-gray-900">{JOB_STATUS_LABEL[job.status]}</span>
-              {job.status !== "cancelled" && <MoveJob jobId={job.id} title={job.title} status={job.status as RemodelStatus} />}
+              <span className="text-xl font-semibold text-gray-900">{stage ? JOB_COLUMN_LABEL[stage] : JOB_STATUS_LABEL[job.status]}</span>
+              {job.status !== "cancelled" && <MoveJob jobId={job.id} title={job.title} column={stage} />}
             </div>
           </div>
           <div className="text-sm text-gray-500 sm:ml-auto">Updated {timeAgo(job.updatedAt)}</div>

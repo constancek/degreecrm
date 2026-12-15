@@ -16,6 +16,7 @@ import { checkServiceable, getCustomer } from "./customers";
 import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
 import { poTotalCents } from "./purchase-orders";
 import { dripJobMoved } from "./drips";
+import { JOB_COLUMN_LABEL, columnStatus, isJobColumn, jobColumn } from "@/lib/job-stages";
 
 const ymd = z
   .string()
@@ -127,10 +128,11 @@ export async function updateRemodelJob(actor: Actor, id: string, raw: RemodelJob
     const property = await propertyFor(tx, job.customer.id, input);
     const updated = await tx.job.update({
       where: { id },
-      data: { ...jobColumns(input), propertyId: property?.id ?? null, ...(input.status === "completed" ? { completedAt: job.completedAt ?? new Date() } : { completedAt: null }) },
+      data: { ...jobColumns(input), ...(input.status !== job.status ? { jobStage: null } : {}), propertyId: property?.id ?? null, ...(input.status === "completed" ? { completedAt: job.completedAt ?? new Date() } : { completedAt: null }) },
       include,
     });
-    if (input.status !== job.status) await dripJobMoved(tx, id);
+    // A new status or start date can move the card to another column.
+    await dripJobMoved(tx, id);
     const body = input.status !== job.status ? `Status changed to ${JOB_STATUS_LABEL[input.status]}` : "Job details edited";
     await recordActivity(tx, actor, { type: input.status !== job.status ? "job_status" : "job_edited", jobId: id, body });
     return updated;
@@ -145,10 +147,30 @@ export async function setRemodelStatus(actor: Actor, id: string, status: Remodel
   return db.$transaction(async (tx) => {
     const updated = await tx.job.update({
       where: { id },
-      data: { status, ...(status === "completed" ? { completedAt: job.completedAt ?? new Date() } : { completedAt: null }) },
+      data: { status, jobStage: null, ...(status === "completed" ? { completedAt: job.completedAt ?? new Date() } : { completedAt: null }) },
       include,
     });
     await recordActivity(tx, actor, { type: "job_status", jobId: id, body: `Status changed to ${JOB_STATUS_LABEL[status]}` });
+    await dripJobMoved(tx, id);
+    return updated;
+  });
+}
+
+/** Jobs Pipeline: move a remodel job to a column (sets its status; the three "scheduled" columns also set jobStage). */
+export async function setJobColumn(actor: Actor, id: string, column: string) {
+  if (!isJobColumn(column) || column === "estimating") throw new ValidationError("Unknown stage");
+  const job = await getRemodelJob(actor, id);
+  if (actor.kind === "user" && actor.role === "tech") throw new ForbiddenError("Office only");
+  if (jobColumn(job) === column) return job;
+  const status = columnStatus(column);
+  const jobStage = status === "scheduled" ? column : null;
+  return db.$transaction(async (tx) => {
+    const updated = await tx.job.update({
+      where: { id },
+      data: { status, jobStage, ...(status === "completed" ? { completedAt: job.completedAt ?? new Date() } : { completedAt: null }) },
+      include,
+    });
+    await recordActivity(tx, actor, { type: "job_status", jobId: id, body: `Moved to ${JOB_COLUMN_LABEL[column]}` });
     await dripJobMoved(tx, id);
     return updated;
   });
@@ -206,8 +228,11 @@ export async function remodelBoard(actor: Actor, companyId: string, today: strin
   const jobs = await db.job.findMany({
     where: { companyId, leadId: null, status: { not: "cancelled" } },
     include: {
-      customer: { select: { id: true, name: true, notes: true } },
+      customer: { select: { id: true, name: true, notes: true, leadSource: true, ownerId: true } },
       property: { select: { street: true, city: true } },
+      crew: { select: { id: true, name: true, color: true } },
+      assignedTo: { select: { id: true, name: true } },
+      deal: { select: { ownerId: true } },
       invoices: { orderBy: { createdAt: "desc" }, include: { items: { select: { qty: true, unitCents: true } }, payments: { select: { amountCents: true, refundedCents: true } }, adjustments: { select: { kind: true, amountCents: true } } } },
       purchaseOrders: { where: { status: { not: "cancelled" } }, include: { items: { select: { status: true } } } },
       labels: { select: { id: true, name: true, color: true }, orderBy: { sortOrder: "asc" } },
@@ -224,9 +249,14 @@ export async function remodelBoard(actor: Actor, companyId: string, today: strin
       number: j.number,
       title: j.title,
       status: j.status,
+      column: jobColumn(j),
+      crew: j.crew,
+      projectManager: j.assignedTo,
+      /** The deal's salesperson, else the contact's. */
+      salespersonId: j.deal?.ownerId ?? j.customer?.ownerId ?? null,
       labels: j.labels,
       customer: j.customer && { id: j.customer.id, name: j.customer.name },
-      source: leadSourceOf(j.customer?.notes),
+      source: j.customer?.leadSource || leadSourceOf(j.customer?.notes),
       /** The newest invoice that went out, for the card's link. */
       invoice: ((i) => (i ? { id: i.id, number: i.number } : null))(j.invoices.find((i) => i.status === "sent")),
       street: j.property?.street ?? null,

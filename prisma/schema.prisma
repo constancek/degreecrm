@@ -84,6 +84,7 @@ model Company {
   autoConfig         Json              @default("{}")
   dripSequences      DripSequence[]
   blasts             Blast[]
+  crews              Crew[]
   messageTemplates   MessageTemplate[]
   outboundMessages   OutboundMessage[]
   /// Days until a new invoice is due.
@@ -821,6 +822,11 @@ model Job {
   propertyId           String?
   title                String
   status               JobStatus @default(unscheduled)
+  /// Bulldog Jobs Pipeline column while status is scheduled: accepted | scheduled | materials (lib/job-stages.ts).
+  /// null = worked out from the start date. Cleared by every status change.
+  jobStage             String?
+  /// Bulldog: the job's crew (services/crews.ts). Remodel jobs use assignedTo as the project manager.
+  crewId               String?
   assignedToId         String?
   totalCents           Int
   depositCents         Int
@@ -841,6 +847,7 @@ model Job {
   customer       Customer?       @relation(fields: [customerId], references: [id], onDelete: Restrict)
   property       Property?       @relation(fields: [propertyId], references: [id], onDelete: SetNull)
   assignedTo     User?           @relation("JobAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  crew           Crew?           @relation(fields: [crewId], references: [id], onDelete: SetNull)
   visits         Visit[]
   payments       Payment[]
   activities     Activity[]
@@ -864,6 +871,21 @@ model Job {
   @@index([status])
   @@index([leadId])
   @@index([companyId, status])
+}
+
+/// Bulldog crews (DripJobs "Crews"): a name and a colour, put on jobs. Owner keeps the list (Settings -> Crews).
+model Crew {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name      String
+  /// lib/appointment-types.ts EVENT_COLORS key
+  color     String   @default("purple")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  jobs      Job[]
+
+  @@index([companyId])
 }
 
 // ---- Purchase orders (internal only: never sent to vendors) --------------------

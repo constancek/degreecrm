@@ -664,7 +664,7 @@ async function approve(tx: Tx, actor: Actor, q: QuoteView, choice: { packageId: 
   await recordActivity(tx, actor, { type: "quote_accepted", jobId: q.jobId, quoteId: q.id, customerId: q.job.customerId, body: `Proposal ${q.number} approved${pkg ? ` (${pkg.name})` : ""} for ${formatCents(totals.totalCents)}` });
   // The job now has a price and is ready to schedule.
   const job = await tx.job.findUniqueOrThrow({ where: { id: q.jobId } });
-  await tx.job.update({ where: { id: q.jobId }, data: { totalCents: totals.totalCents, depositCents: totals.depositCents, ...(job.status === "estimating" || job.status === "cancelled" ? { status: "scheduled" } : {}) } });
+  await tx.job.update({ where: { id: q.jobId }, data: { totalCents: totals.totalCents, depositCents: totals.depositCents, ...(job.status === "estimating" || job.status === "cancelled" ? { status: "scheduled", jobStage: null } : {}) } });
   if (job.status === "estimating" || job.status === "cancelled") await dripJobMoved(tx, q.jobId);
   if (job.status === "estimating" || job.status === "cancelled") await recordActivity(tx, actor, { type: "job_status", jobId: q.jobId, body: "Status changed to Scheduled", data: { why: "proposal approved" } });
   const deal = await tx.deal.findUnique({ where: { jobId: q.jobId } });
