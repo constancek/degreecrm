@@ -18,7 +18,7 @@ async function main() {
     db.outboundMessage.deleteMany(),
     db.paymentCheckout.deleteMany(),
     db.notifyPref.deleteMany(),
-    db.company.updateMany({ where: { kind: "remodel" }, data: { costingIncludesTax: true, sendMode: "test" } }),
+    db.company.updateMany({ where: { kind: "remodel" }, data: { costingIncludesTax: true, sendMode: "test", textFrom: "" } }),
     db.company.updateMany({ where: { kind: "service" }, data: { costingIncludesTax: false, sendMode: "live" } }),
     db.photo.deleteMany(),
     db.automationRun.deleteMany(),

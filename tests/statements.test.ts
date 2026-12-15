@@ -26,6 +26,8 @@ afterAll(async () => {
   setEmailClient(null);
   setQuoClient(null);
   setPdfRenderer(null);
+  // The e2e run shares this database and expects Bulldog without a texting number.
+  await resetDb();
   await db.$disconnect();
 });
 
