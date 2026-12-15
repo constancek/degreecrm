@@ -5,7 +5,7 @@ import { formatPhone } from "@/lib/phone";
 import type { workOrder } from "@/lib/services/job-extras";
 import { JOB_EVENT_LABEL } from "@/lib/services/job-schedule";
 
-const qtyText = (qty: number, unit: string) => (qty === 1 && (unit === "ea" || !unit) ? "" : `${qty} ${unit}`.trim());
+const qtyText = (qty: number | null, unit: string) => (qty === null || (qty === 1 && (unit === "ea" || !unit)) ? "" : `${qty} ${unit}`.trim());
 
 type WorkOrder = Omit<Awaited<ReturnType<typeof workOrder>>, "crewToken" | "customer"> & { customer: { name: string; phone: string | null } | null };
 
@@ -25,7 +25,7 @@ export function WorkOrderView({ wo, fileHref, top }: { wo: WorkOrder; fileHref: 
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-gray-300 pb-4">
         <div>
           <p className="text-sm font-semibold text-gray-500">{wo.company.name}</p>
-          <h1 className="text-2xl font-semibold tracking-tight">Work order · {wo.job.number}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Work order{wo.show.number && wo.job.number ? ` · ${wo.job.number}` : ""}</h1>
           <p className="text-lg">{wo.job.title}</p>
         </div>
         <dl className="text-sm">
@@ -47,6 +47,12 @@ export function WorkOrderView({ wo, fileHref, top }: { wo: WorkOrder; fileHref: 
               <dd className="inline">{address}</dd>
             </div>
           )}
+          {[...wo.customerFields, ...wo.jobFields].map((f, n) => (
+            <div key={n}>
+              <dt className="inline font-semibold">{f.label}: </dt>
+              <dd className="inline">{f.shown}</dd>
+            </div>
+          ))}
           {(wo.job.startDate || wo.job.endDate) && (
             <div>
               <dt className="inline font-semibold">Planned: </dt>
@@ -115,6 +121,7 @@ export function WorkOrderView({ wo, fileHref, top }: { wo: WorkOrder; fileHref: 
                 </li>
               ))}
             </ol>
+            {q.clientNote && <p className="text-sm whitespace-pre-line text-gray-700">{q.clientNote}</p>}
             {q.crewNote && (
               <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm whitespace-pre-line">
                 <span className="font-semibold">Crew note: </span>

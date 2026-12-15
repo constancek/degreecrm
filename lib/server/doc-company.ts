@@ -1,7 +1,7 @@
 import "server-only";
 import { formatPhone } from "@/lib/phone";
 import type { DocCompany, DocLook } from "@/components/print/doc-parts";
-import { DOC_FONTS, FOOTER_SIZES, LOGO_SIZES, SOCIALS, type DocStyle, type Socials } from "@/lib/company-look";
+import { DOC_COLORS, DOC_FONTS, FOOTER_SIZES, LOGO_SIZES, SOCIALS, type DocStyle, type Socials } from "@/lib/company-look";
 
 /** A company row as printed on its invoices and proposals. */
 export function docCompany(c: { id: string; name: string; legalName: string; phone: string; address: string; licenseNumber: string; color: string; logoPath: string | null; logoVersion: number }): DocCompany {
@@ -15,6 +15,9 @@ export function docCompany(c: { id: string; name: string; legalName: string; pho
     logo: c.logoPath ? `/brand/logo?company=${c.id}&v=${c.logoVersion}` : null,
   };
 }
+
+/** The PDF's main colour: the one picked in PDF options, else the company's. */
+export const docAccent = (style: DocStyle, company: DocCompany) => DOC_COLORS[style.color].hex || company.color;
 
 /** The PDF options as CSS values for <Doc look>. */
 export function docLook(style: DocStyle): DocLook {

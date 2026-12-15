@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { ActionButton } from "@/components/ui/action-button";
 import { ErrorText, useKeepForm } from "@/lib/client/use-keep-form";
-import { DISPLAY_FLAG_KEYS, DISPLAY_FLAG_LABEL, DOCUMENT_CATEGORIES, DOC_FONTS, FOOTER_SIZES, LOGO_SIZES, PROPOSAL_SECTIONS, SOCIALS, TRUST_ICONS, documentCategoryLabel, type DocColumns, type DocStyle, type ProposalPage, type ProposalSection, type Socials } from "@/lib/company-look";
+import { DISPLAY_FLAG_KEYS, DISPLAY_FLAG_LABEL, DOCUMENT_CATEGORIES, DOC_COLORS, DOC_FONTS, FOOTER_SIZES, LOGO_SIZES, PROPOSAL_SECTIONS, SOCIALS, TRUST_ICONS, WORK_ORDER_SHOW, documentCategoryLabel, type DocColumns, type DocStyle, type ProposalPage, type ProposalSection, type Socials } from "@/lib/company-look";
 import { addCompanyDocumentAction, brandImageAction, brandLinksAction, deleteCompanyDocumentAction, docStyleAction, proposalPageAction, removeBrandImageAction } from "./look-actions";
 
 const Ok = ({ text }: { text?: string }) =>
@@ -44,7 +44,17 @@ export function DocStyleSettings({ companyId, name, style }: { companyId: string
     <section className="card p-4">
       <h2 className="font-semibold">{name}: PDF options</h2>
       <form onSubmit={onSubmit} className="mt-3 space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <label>
+            <span className="label">Main color</span>
+            <select name="color" className="input" defaultValue={style.color}>
+              {Object.entries(DOC_COLORS).map(([k, f]) => (
+                <option key={k} value={k}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             <span className="label">Font</span>
             <select name="font" className="input" defaultValue={style.font}>
@@ -85,9 +95,19 @@ export function DocStyleSettings({ companyId, name, style }: { companyId: string
         <div className="space-y-2 border-t pt-3">
           <h3 className="text-sm font-semibold">Invoices</h3>
           <Columns prefix="invoice" value={style.invoice.columns} what="Line item" />
-          <Check name="invoice.payLink" label="Show the pay online link" defaultChecked={style.invoice.payLink} />
+          <Check name="invoice.payLink" label="Show the pay online link (when online payment is on)" defaultChecked={style.invoice.payLink} />
           <Check name="invoice.links" label="Show website and social links in the footer" defaultChecked={style.invoice.links} />
           <Check name="invoice.openInvoices" label="List the customer's other open invoices" defaultChecked={style.invoice.openInvoices} />
+          <p className="text-xs text-gray-500">The tax column needs a tax rate on the invoice. Without one, the subtotal column is called Amount.</p>
+        </div>
+        <div className="space-y-2 border-t pt-3">
+          <h3 className="text-sm font-semibold">Work orders</h3>
+          <div className="grid gap-x-5 gap-y-1 sm:grid-cols-2">
+            {(Object.keys(WORK_ORDER_SHOW) as (keyof typeof WORK_ORDER_SHOW)[]).map((k) => (
+              <Check key={k} name={`workOrder.${k}`} label={WORK_ORDER_SHOW[k]} defaultChecked={style.workOrder[k]} />
+            ))}
+          </div>
+          <p className="text-xs text-gray-500">For the printed work order and the crew&apos;s link. The crew&apos;s link never shows the customer&apos;s name, phone, custom fields or the job notes.</p>
         </div>
         <ErrorText text={state?.error} />
         <Ok text={state?.ok} />

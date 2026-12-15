@@ -3,14 +3,16 @@ import { notFound } from "next/navigation";
 import { Doc, DocHead, Lines, Md, PartyBox } from "@/components/print/doc-parts";
 import { formatYmd } from "@/lib/format";
 import { PAY_METHOD_LABEL } from "@/lib/invoice-labels";
+import { clientUrl } from "@/lib/env";
 import { formatCents, formatRate, lineTotalCents } from "@/lib/money";
 import { verifyDocPrint } from "@/lib/pdf";
 import { formatPhone } from "@/lib/phone";
 import { docStyleOf, socialsOf } from "@/lib/company-look";
-import { docCompany, docLinks, docLook } from "@/lib/server/doc-company";
+import { docAccent, docCompany, docLinks, docLook } from "@/lib/server/doc-company";
 import { SYSTEM } from "@/lib/services/actor";
 import { remitTo } from "@/lib/services/company-info";
-import { getInvoice } from "@/lib/services/invoices";
+import { payChoices } from "@/lib/services/online-payments";
+import { getInvoice, otherOpenInvoices } from "@/lib/services/invoices";
 
 export const metadata: Metadata = { title: { absolute: "Invoice" }, robots: { index: false } };
 
@@ -30,6 +32,11 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
   const remit = remitTo(inv.company);
   const cols = style.invoice.columns;
   const priced = !inv.quantityOnly;
+  // The tax per line is only known when the invoice has a rate. With it: Subtotal, Tax, Total; without: one Amount column.
+  const taxBps = priced && cols.tax ? (inv.taxBps ?? 0) : 0;
+  const owed = inv.status === "sent" && inv.balanceCents > 0;
+  const payUrl = style.invoice.payLink && owed && (await payChoices(inv, "invoice")).methods.length > 0 ? `${clientUrl()}/i/${inv.token}` : null;
+  const others = style.invoice.openInvoices ? await otherOpenInvoices(inv.id) : [];
   const links = style.invoice.links ? docLinks({ website: inv.company.website, socials: socialsOf(inv.company.socials) }) : [];
   const c = inv.job.customer;
   const p = inv.site;
@@ -38,7 +45,7 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
     inv.state === "paid" ? ({ text: "Paid", tone: "paid" } as const) : inv.state === "void" ? ({ text: "Void", tone: "void" } as const) : inv.state === "draft" ? ({ text: "Draft", tone: "draft" } as const) : inv.state === "overdue" ? ({ text: "Past due", tone: "overdue" } as const) : undefined;
 
   return (
-    <Doc accent={company.color} look={docLook(style)}>
+    <Doc accent={docAccent(style, company)} look={docLook(style)}>
       <DocHead
         company={company}
         title="Invoice"
@@ -77,12 +84,15 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
             <th>Product / service</th>
             {(cols.qty || !priced) && <th className="num">Qty</th>}
             {cols.price && priced && <th className="num">Price</th>}
-            {priced && <th className="num">Amount</th>}
+            {priced && cols.subtotal && <th className="num">{taxBps ? "Subtotal" : "Amount"}</th>}
+            {taxBps > 0 && <th className="num">Tax</th>}
+            {taxBps > 0 && <th className="num">Total</th>}
           </tr>
         </thead>
         <tbody>
           {inv.items.map((i) => {
             const total = lineTotalCents(i);
+            const tax = i.taxable ? Math.round((total * taxBps) / 10_000) : 0;
             return (
               <tr key={i.id}>
                 <td>
@@ -91,7 +101,9 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
                 </td>
                 {(cols.qty || !priced) && <td className="num">{Number.isInteger(i.qty) ? i.qty : i.qty.toFixed(2)}</td>}
                 {cols.price && priced && <td className={`num${i.unitCents < 0 ? " credit" : ""}`}>{money(i.unitCents)}</td>}
-                {priced && <td className={`num${total < 0 ? " credit" : ""}`}>{money(total)}</td>}
+                {priced && cols.subtotal && <td className={`num${total < 0 ? " credit" : ""}`}>{money(total)}</td>}
+                {taxBps > 0 && <td className="num">{money(tax)}</td>}
+                {taxBps > 0 && <td className={`num${total < 0 ? " credit" : ""}`}>{money(total + tax)}</td>}
               </tr>
             );
           })}
@@ -170,6 +182,39 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
         <section className="section">
           <h2>Notes</h2>
           <Md className="">{inv.notes}</Md>
+        </section>
+      )}
+
+      {payUrl && (
+        <section className="section note">
+          <h2>Pay online</h2>
+          <a href={payUrl}>{payUrl}</a>
+        </section>
+      )}
+
+      {others.length > 0 && (
+        <section className="section">
+          <h2>Other open invoices</h2>
+          <table className="grid-table tnum">
+            <thead>
+              <tr>
+                <th>Invoice</th>
+                <th>Project</th>
+                <th>Due</th>
+                <th className="num">Balance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {others.map((x) => (
+                <tr key={x.id}>
+                  <td>{x.number}</td>
+                  <td>{x.title}</td>
+                  <td>{day(x.dueOn)}</td>
+                  <td className="num">{usd(x.balanceCents)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </section>
       )}
 

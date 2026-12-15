@@ -324,6 +324,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Customer messages (2026-12-15, Bulldog): `tellCustomer` (appointments.ts) = ticks on the appointment change forms (`moved` picks the re-scheduled wording). Message kinds
   `job_scheduled` / `job_rescheduled` (recordId = job) and `quote_updated` (recordId = quote; sending it clears `waitingChangeRequests`). `sendQuoteAuto` (reminders.ts) answers an event
   right away, not on the tick: AUTO_KINDS `change_request_replies` and `financing_updates` (approved + funded = one message). A `card` has no padding of its own: add `p-4`.
+- PDF options (2026-12-15, Bulldog): `docStyle.color` (`docAccent` in lib/server/doc-company.ts; every print page uses it) and `docStyle.workOrder`
+  (`WORK_ORDER_SHOW`), applied in `buildWorkOrder`; the crew link always drops customer details and job notes, whatever is switched on.
+  `otherOpenInvoices` lists the customer's other unpaid invoices on the invoice PDF.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

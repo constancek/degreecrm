@@ -92,7 +92,7 @@ async function loadRecord(actor: Actor, record: FieldRecord, id: string): Promis
   return { companyIds: [j.companyId], values: asValues(j.customFields), save: (v) => db.job.update({ where: { id }, data: { customFields: v } }) };
 }
 
-export type FieldView = { id: string; label: string; kind: FieldKind; options: string[]; value: string; shown: string; company: string };
+export type FieldView = { id: string; label: string; kind: FieldKind; options: string[]; value: string; shown: string; companyId: string; company: string };
 
 function shownValue(kind: string, v: string) {
   if (!v) return "";
@@ -107,7 +107,7 @@ export async function recordFields(actor: Actor, record: FieldRecord, id: string
   const ids = r.companyIds.filter((c) => canWorkIn(actor, c));
   if (!ids.length) return [];
   const fields = await db.customField.findMany({ where: { companyId: { in: ids }, record, active: true }, orderBy: [{ companyId: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }], include: { company: { select: { shortName: true } } } });
-  return fields.map((f) => ({ id: f.id, label: f.label, kind: f.kind as FieldKind, options: f.options, value: r.values[f.id] ?? "", shown: shownValue(f.kind, r.values[f.id] ?? ""), company: f.company.shortName }));
+  return fields.map((f) => ({ id: f.id, label: f.label, kind: f.kind as FieldKind, options: f.options, value: r.values[f.id] ?? "", shown: shownValue(f.kind, r.values[f.id] ?? ""), companyId: f.companyId, company: f.company.shortName }));
 }
 
 function checkValue(f: { label: string; kind: string; options: string[] }, raw: string) {

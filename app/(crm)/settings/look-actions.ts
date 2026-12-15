@@ -3,7 +3,7 @@
 // Settings -> PDF options and Settings -> Proposal page (Bulldog). Rules live in lib/services/company-look.ts.
 
 import { revalidatePath } from "next/cache";
-import { DISPLAY_FLAG_KEYS, PROPOSAL_SECTIONS } from "@/lib/company-look";
+import { DISPLAY_FLAG_KEYS, PROPOSAL_SECTIONS, WORK_ORDER_SHOW } from "@/lib/company-look";
 import { message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
 import * as L from "@/lib/services/company-look";
@@ -27,11 +27,13 @@ export async function docStyleAction(companyId: string, _prev: FormResult, fd: F
   const user = await requireOffice();
   return run(() =>
     L.saveDocStyle(user, companyId, {
+      color: s(fd, "color"),
       font: s(fd, "font"),
       logoSize: s(fd, "logoSize"),
       footerSize: s(fd, "footerSize"),
       quote: { columns: cols(fd, "quote"), signatureLine: on(fd, "quote.signatureLine"), links: on(fd, "quote.links") },
       invoice: { columns: cols(fd, "invoice"), payLink: on(fd, "invoice.payLink"), links: on(fd, "invoice.links"), openInvoices: on(fd, "invoice.openInvoices") },
+      workOrder: Object.fromEntries(Object.keys(WORK_ORDER_SHOW).map((k) => [k, on(fd, `workOrder.${k}`)])),
     }),
   );
 }

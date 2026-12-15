@@ -12,15 +12,43 @@ export const DOC_FONTS = {
   trebuchet: { label: "Trebuchet", css: "'Trebuchet MS', Helvetica, sans-serif" },
   verdana: { label: "Verdana", css: "Verdana, Geneva, sans-serif" },
   courier: { label: "Courier", css: "'Courier New', Courier, monospace" },
+  comicsans: { label: "Comic Sans", css: "'Comic Sans MS', 'Comic Sans', cursive" },
 } as const;
 export type DocFont = keyof typeof DOC_FONTS;
+/** The PDFs' main colour; "default" = the company's own colour (Settings -> Company). */
+export const DOC_COLORS = {
+  default: { label: "Company color", hex: "" },
+  blue: { label: "Blue", hex: "#1f5fa8" },
+  gray: { label: "Gray", hex: "#4b5563" },
+  sandstone: { label: "Sandstone", hex: "#8a6d3b" },
+} as const;
+export type DocColor = keyof typeof DOC_COLORS;
 export const LOGO_SIZES = { small: { label: "Small", px: 56 }, medium: { label: "Medium", px: 88 }, large: { label: "Large", px: 120 } } as const;
 export const FOOTER_SIZES = { normal: { label: "Normal", pt: 9 }, small: { label: "Small", pt: 8 }, xsmall: { label: "Extra small", pt: 7 } } as const;
 
 const on = z.boolean().catch(true);
 const columns = z.object({ note: on, qty: on, price: on, subtotal: on, tax: on }).catch({ note: true, qty: true, price: true, subtotal: true, tax: true });
 
+const off = z.boolean().catch(false);
+/** What the crew's work order shows. The last three are off until the owner turns them on. */
+const workOrderSchema = z.object({ address: on, phone: on, number: on, description: on, instructions: on, quantity: on, crewNote: on, checklist: on, clientNote: off, jobFields: off, customerFields: off });
+export type WorkOrderShow = z.infer<typeof workOrderSchema>;
+export const WORK_ORDER_SHOW: Record<keyof WorkOrderShow, string> = {
+  address: "Customer address",
+  phone: "Customer phone (office copy only)",
+  number: "Job number",
+  description: "Line descriptions",
+  instructions: "Job notes (office copy only)",
+  quantity: "Quantity",
+  crewNote: "Crew note",
+  checklist: "Checklist",
+  clientNote: "The proposal's note to the customer",
+  jobFields: "Custom job fields",
+  customerFields: "Custom customer fields (office copy only)",
+};
+
 const docStyleSchema = z.object({
+  color: z.enum(Object.keys(DOC_COLORS) as [DocColor, ...DocColor[]]).catch("default"),
   font: z.enum(Object.keys(DOC_FONTS) as [DocFont, ...DocFont[]]).catch("default"),
   logoSize: z.enum(["small", "medium", "large"]).catch("medium"),
   footerSize: z.enum(["normal", "small", "xsmall"]).catch("normal"),
@@ -30,6 +58,7 @@ const docStyleSchema = z.object({
   invoice: z
     .object({ columns, payLink: on, links: on, openInvoices: z.boolean().catch(false) })
     .catch({ columns: { note: true, qty: true, price: true, subtotal: true, tax: true }, payLink: true, links: true, openInvoices: false }),
+  workOrder: workOrderSchema.catch(() => workOrderSchema.parse({})),
 });
 export type DocStyle = z.infer<typeof docStyleSchema>;
 export type DocColumns = DocStyle["quote"]["columns"];

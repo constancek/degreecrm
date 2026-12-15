@@ -7,7 +7,7 @@ import { formatCents } from "@/lib/money";
 import { verifyDocPrint } from "@/lib/pdf";
 import { formatPhone } from "@/lib/phone";
 import { docStyleOf } from "@/lib/company-look";
-import { docCompany, docLook } from "@/lib/server/doc-company";
+import { docAccent, docCompany, docLook } from "@/lib/server/doc-company";
 import { SYSTEM } from "@/lib/services/actor";
 import { getStatement } from "@/lib/services/statements";
 
@@ -28,7 +28,7 @@ export default async function PrintStatement({ params, searchParams }: PageProps
   const site = p ? [p.street, [p.city, p.state].filter(Boolean).join(", ") + (p.zip ? ` ${p.zip}` : "")].filter((x) => x.trim()).join("\n") : "";
 
   return (
-    <Doc accent={company.color} look={docLook(docStyleOf(st.company.docStyle))}>
+    <Doc accent={docAccent(docStyleOf(st.company.docStyle), company)} look={docLook(docStyleOf(st.company.docStyle))}>
       <DocHead
         company={company}
         title="Statement"

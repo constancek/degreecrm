@@ -7,7 +7,7 @@ import { formatCents } from "@/lib/money";
 import { verifyDocPrint } from "@/lib/pdf";
 import { formatPhone } from "@/lib/phone";
 import { formatPct, includedItems, itemCents, measurementsText, optionalItems, quoteTotals, type Measurements } from "@/lib/quote-math";
-import { docCompany, docLinks, docLook } from "@/lib/server/doc-company";
+import { docAccent, docCompany, docLinks, docLook } from "@/lib/server/doc-company";
 import { SYSTEM } from "@/lib/services/actor";
 import { changeOrdersForPrint } from "@/lib/services/change-orders";
 import { clientQuote, getQuote, quoteSignatureImage } from "@/lib/services/quotes";
@@ -148,7 +148,7 @@ export default async function PrintQuote({ params, searchParams }: PageProps<"/p
   const status = q.status === "draft" ? "Draft" : q.status === "rejected" ? "Rejected" : q.expired ? "Expired" : null;
 
   return (
-    <Doc accent={company.color} look={docLook(style)}>
+    <Doc accent={docAccent(style, company)} look={docLook(style)}>
       <div className="doc-title">
         Proposal #{q.number}
         {status && <span className="stamp void" style={{ marginLeft: 12, fontSize: "10pt", verticalAlign: "middle" }}>{status}</span>}

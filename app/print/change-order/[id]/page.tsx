@@ -6,7 +6,7 @@ import { formatYmd } from "@/lib/format";
 import { formatCents, lineTotalCents } from "@/lib/money";
 import { verifyDocPrint } from "@/lib/pdf";
 import { formatPhone } from "@/lib/phone";
-import { docCompany, docLinks, docLook } from "@/lib/server/doc-company";
+import { docAccent, docCompany, docLinks, docLook } from "@/lib/server/doc-company";
 import { SYSTEM } from "@/lib/services/actor";
 import { changeOrderSignatureImage, clientChangeOrder, getChangeOrder } from "@/lib/services/change-orders";
 
@@ -31,7 +31,7 @@ export default async function PrintChangeOrder({ params, searchParams }: PagePro
   const status = c.accepted ? `Accepted via ${c.accepted.method === "staff" ? "the office" : "customer signature"} on ${longDay(c.accepted.at)}` : row.status === "cancelled" ? "CANCELLED" : "PENDING — not yet accepted";
 
   return (
-    <Doc accent={company.color} look={docLook(style)}>
+    <Doc accent={docAccent(style, company)} look={docLook(style)}>
       <div className="doc-title">Change Order #{c.number}</div>
       <header className="head3">
         <div>

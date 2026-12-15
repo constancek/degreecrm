@@ -53,6 +53,14 @@ export async function getInvoice(actor: Actor, id: string) {
   return withSums(inv);
 }
 
+/** The same customer's other sent invoices with this company that still have a balance, oldest first (for the PDF). */
+export async function otherOpenInvoices(invoiceId: string) {
+  const inv = await db.invoice.findUnique({ where: { id: invoiceId }, select: { companyId: true, job: { select: { customerId: true } } } });
+  if (!inv?.job.customerId) return [];
+  const rows = await db.invoice.findMany({ where: { id: { not: invoiceId }, companyId: inv.companyId, status: "sent", job: { customerId: inv.job.customerId } }, include, orderBy: { dueOn: "asc" } });
+  return rows.map(withSums).filter((r) => r.balanceCents > 0).map((r) => ({ id: r.id, number: r.number, title: r.title || r.job.title, dueOn: r.dueOn, balanceCents: r.balanceCents }));
+}
+
 export type InvoiceFilter = "unpaid" | "all" | "offline" | InvoiceState;
 /** DripJobs' amount filter: Amount / Paid / Balance, =, < or >. */
 export type AmountFilter = { field: "amount" | "paid" | "balance"; op: "eq" | "lt" | "gt"; cents: number };

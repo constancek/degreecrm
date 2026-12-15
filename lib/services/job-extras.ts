@@ -3,10 +3,11 @@
 
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { docStyleOf } from "@/lib/company-look";
 import { randomToken } from "@/lib/crypto";
 import { LABEL_COLORS, USUAL_LABELS } from "@/lib/job-label-colors";
 import { getBlobStore } from "@/lib/integrations/blob";
-import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, runsService, type Actor } from "./actor";
+import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, canWorkIn, isOwner, runsService, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { requireCompany } from "./companies";
 
@@ -147,8 +148,8 @@ async function buildWorkOrder(jobId: string) {
   const job = await db.job.findUniqueOrThrow({
     where: { id: jobId },
     include: {
-      company: { select: { name: true, phone: true } },
-      customer: { select: { name: true, phone: true } },
+      company: { select: { name: true, phone: true, docStyle: true } },
+      customer: { select: { id: true, name: true, phone: true } },
       property: true,
       events: { orderBy: [{ startDate: "asc" }, { startTime: "asc" }] },
       files: { where: { onWorkOrder: true }, orderBy: { createdAt: "asc" } },
@@ -161,22 +162,30 @@ async function buildWorkOrder(jobId: string) {
     db.worker.findMany({ where: { companyIds: { has: job.companyId } }, select: { id: true, firstName: true, lastName: true } }),
   ]);
   const crewName = new Map(crew.map((c) => [c.id, `${c.firstName} ${c.lastName}`.trim()]));
-  const line = (i: { name: string; description: string; qty: number; unit: string }) => ({ name: i.name, description: i.description, qty: i.qty, unit: i.unit });
+  // Settings -> PDF options says what is on it. What's off is left out here, so it never reaches the crew's page.
+  const show = docStyleOf(job.company.docStyle).workOrder;
+  const line = (i: { name: string; description: string; qty: number; unit: string }) => ({ name: i.name, description: show.description ? i.description : "", qty: show.quantity ? i.qty : null, unit: i.unit });
+  const filled = async (record: "job" | "customer", id: string | undefined) => (id ? (await (await import("./custom-fields")).recordFields(SYSTEM("Work order"), record, id)).filter((f) => f.value && f.companyId === job.companyId).map((f) => ({ label: f.label, shown: f.shown })) : []);
+  const [jobFields, customerFields] = await Promise.all([show.jobFields ? filled("job", job.id) : [], show.customerFields ? filled("customer", job.customer?.id) : []]);
   return {
-    job: { id: job.id, number: job.number, title: job.title, notes: job.notes, startDate: job.startDate, endDate: job.endDate },
-    company: job.company,
-    customer: job.customer,
-    property: job.property,
+    show,
+    jobFields,
+    customerFields,
+    job: { id: job.id, number: job.number, title: job.title, notes: show.instructions ? job.notes : "", startDate: job.startDate, endDate: job.endDate },
+    company: { name: job.company.name, phone: job.company.phone },
+    customer: job.customer ? { name: job.customer.name, phone: show.phone ? job.customer.phone : null } : null,
+    property: show.address ? job.property : null,
     days: job.events.map((e) => ({ id: e.id, type: e.type, title: e.title, startDate: e.startDate, endDate: e.endDate, startTime: e.startTime, endTime: e.endTime, notes: e.notes, crew: e.crewIds.map((id) => crewName.get(id) ?? "Former crew") })),
     scope: job.quotes.map((q) => ({
       number: q.number,
       title: q.displayName,
-      crewNote: q.crewNote,
+      crewNote: show.crewNote ? q.crewNote : "",
+      clientNote: show.clientNote ? q.clientNote : "",
       packageName: q.packages.find((p) => p.id === q.acceptedPackageId)?.name ?? null,
       items: q.items.filter((i) => (!i.packageId || i.packageId === q.acceptedPackageId) && (!i.optional || q.acceptedOptionIds.includes(i.id))).map(line),
     })),
     changes: job.changeOrders.map((c) => ({ number: c.number, title: c.title, items: c.items.map((i) => ({ ...line(i), credit: i.unitCents < 0 })) })),
-    tasks: tasks.map((t) => ({ id: t.id, title: t.title, done: Boolean(t.doneAt) })),
+    tasks: (show.checklist ? tasks : []).map((t) => ({ id: t.id, title: t.title, done: Boolean(t.doneAt) })),
     photos: job.files.map((f) => ({ id: f.id, name: f.name, contentType: f.contentType })),
   };
 }
@@ -212,7 +221,7 @@ export async function workOrderByToken(token: string) {
   const job = await db.job.findUnique({ where: { workOrderToken: token }, select: { id: true, company: { select: { kind: true } } } });
   if (!job || job.company.kind !== "remodel") return null;
   const wo = await buildWorkOrder(job.id);
-  return { ...wo, customer: null, job: { ...wo.job, notes: "" } };
+  return { ...wo, customer: null, customerFields: [], job: { ...wo.job, notes: "" } };
 }
 
 /** One photo marked for the work order, by the crew link. */
