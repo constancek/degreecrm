@@ -42,7 +42,7 @@ export default async function CustomerInvoicePage({ params, searchParams }: Page
         </p>
       )}
       {choices && choices.methods.length > 0 && <PayBox title="Pay this invoice" choices={choices} action={payInvoiceAction.bind(null, token)} />}
-      <InvoicePaper inv={inv} />
+      <InvoicePaper inv={inv} filesBase={`/i/${token}/files`} />
       <a href={`/i/${token}/pdf`} className="btn-secondary inline-flex">
         Download PDF
       </a>

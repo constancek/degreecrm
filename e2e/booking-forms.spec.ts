@@ -92,6 +92,13 @@ test("booking forms: the owner makes one, a customer requests an appointment on 
   await expect.poll(() => photo.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   if (shots) await page.screenshot({ path: `${shots}/booking-deal.png`, fullPage: true });
 
+  // A proposal for the deal carries the answers on its Booking form tab.
+  await page.getByRole("button", { name: "Create proposal" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Proposal BRG-P-\d+$/ })).toBeVisible();
+  await page.getByRole("link", { name: "Booking form", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Appointment request" })).toContainText("Morning");
+  if (shots) await page.screenshot({ path: `${shots}/booking-proposal-tab.png`, fullPage: true });
+
   // Send booking link: test mode says why it won't go to a customer.
   await page.goto("/appointments");
   await page.getByRole("button", { name: "Send booking link" }).click();

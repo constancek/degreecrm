@@ -1609,6 +1609,10 @@ model Invoice {
   salespersonId String?
   /// The address it's for; null = the job's address.
   propertyId    String?
+  /// Inside only; `notes` is the one printed on the invoice.
+  companyNote   String        @default("")
+  /// The customer sees each line's quantity but not its price (totals still show).
+  quantityOnly  Boolean       @default(false)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -1620,12 +1624,30 @@ model Invoice {
   payments    InvoicePayment[]
   checkouts   PaymentCheckout[]
   adjustments InvoiceAdjustment[]
+  files       InvoiceFile[]
 
   /// e.g. dj-invoice:552437 when copied in from DripJobs.
   importRef String? @unique
 
   @@index([jobId])
   @@index([companyId, status, dueOn])
+}
+
+/// A photo or PDF on an invoice.
+model InvoiceFile {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  name        String
+  blobPath    String
+  contentType String
+  size        Int
+  /// Shown on the customer's invoice page.
+  shared      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
 }
 
 model InvoiceItem {
@@ -2219,6 +2241,8 @@ model QuoteItem {
   kind         String   @default("service")
   /// Length, width, height, rise, run (numbers as typed; see lib/quote-math.ts MEASUREMENTS).
   measurements Json     @default("{}")
+  /// Attachments shown with this line (QuoteFile ids of the same proposal).
+  fileIds      String[] @default([])
   sortOrder    Int
   createdAt    DateTime @default(now())
 

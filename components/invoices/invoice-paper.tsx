@@ -7,7 +7,7 @@ import type { InvoiceView } from "@/lib/services/invoices";
 const usd = (c: number) => formatCents(c, { cents: true });
 
 /** The invoice as the customer sees it. Used on their private link and, once it can't be edited, in the office. */
-export function InvoicePaper({ inv }: { inv: InvoiceView }) {
+export function InvoicePaper({ inv, filesBase }: { inv: InvoiceView; /** Customer page only: where the shared attachments open. */ filesBase?: string }) {
   const p = inv.site;
   return (
     <section className="card p-5 text-sm sm:p-8" aria-label={`Invoice ${inv.number}`}>
@@ -60,11 +60,11 @@ export function InvoicePaper({ inv }: { inv: InvoiceView }) {
               {i.details && <div className="mt-1 break-words whitespace-pre-line text-gray-600">{i.details}</div>}
               {i.qty !== 1 && (
                 <div className="text-gray-500">
-                  {i.qty} at {usd(i.unitCents)}
+                  {inv.quantityOnly ? `Quantity ${i.qty}` : `${i.qty} at ${usd(i.unitCents)}`}
                 </div>
               )}
             </div>
-            <div className="tabular-nums">{usd(lineTotalCents(i))}</div>
+            {!inv.quantityOnly && <div className="tabular-nums">{usd(lineTotalCents(i))}</div>}
           </li>
         ))}
       </ul>
@@ -85,6 +85,27 @@ export function InvoicePaper({ inv }: { inv: InvoiceView }) {
         )}
       </dl>
       {inv.notes && <p className="mt-6 break-words whitespace-pre-line text-gray-700">{inv.notes}</p>}
+      {filesBase && inv.files.some((f) => f.shared) && (
+        <section aria-label="Attachments" className="mt-6">
+          <h2 className="font-semibold">Attachments</h2>
+          <ul className="mt-2 flex flex-wrap gap-3">
+            {inv.files
+              .filter((f) => f.shared)
+              .map((f) => (
+                <li key={f.id}>
+                  <a href={`${filesBase}/${f.id}`} target="_blank" rel="noreferrer" className="block border border-gray-200 p-2 text-brand hover:bg-gray-50">
+                    {f.contentType.startsWith("image/") ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- private file, streamed by our own route
+                      <img src={`${filesBase}/${f.id}`} alt={f.name} className="h-28 w-40 object-cover" />
+                    ) : (
+                      <span className="block px-2 py-6">{f.name}</span>
+                    )}
+                  </a>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
       {inv.company.payInstructions && inv.balanceCents > 0 && (
         <div className="mt-6 rounded-md bg-gray-50 p-4">
           <h2 className="font-semibold">How to pay</h2>

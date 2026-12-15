@@ -154,6 +154,19 @@ export function ChangeOrderDocument({ c, base, accept }: { c: ClientChangeOrder;
   );
 }
 
+/** Approve and sign from the proposal's own page. */
+export function ApproveChangeOrderButton({ c, accept }: { c: ClientChangeOrder; accept: ChangeOrderAccept }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700" aria-label={`Approve change order ${c.number}`} onClick={() => setOpen(true)}>
+        Approve
+      </button>
+      {open && <ApproveDialog c={c} onClose={() => setOpen(false)} onSubmit={accept} />}
+    </>
+  );
+}
+
 function ApproveDialog({ c, onClose, onSubmit }: { c: ClientChangeOrder; onClose: () => void; onSubmit: ChangeOrderAccept }) {
   const [name, setName] = useState(c.customer.name);
   const [email, setEmail] = useState(c.customer.email);

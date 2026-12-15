@@ -29,6 +29,7 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
   const style = docStyleOf(inv.company.docStyle);
   const remit = remitTo(inv.company);
   const cols = style.invoice.columns;
+  const priced = !inv.quantityOnly;
   const links = style.invoice.links ? docLinks({ website: inv.company.website, socials: socialsOf(inv.company.socials) }) : [];
   const c = inv.job.customer;
   const p = inv.site;
@@ -74,9 +75,9 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
         <thead>
           <tr>
             <th>Product / service</th>
-            {cols.qty && <th className="num">Qty</th>}
-            {cols.price && <th className="num">Price</th>}
-            <th className="num">Amount</th>
+            {(cols.qty || !priced) && <th className="num">Qty</th>}
+            {cols.price && priced && <th className="num">Price</th>}
+            {priced && <th className="num">Amount</th>}
           </tr>
         </thead>
         <tbody>
@@ -88,9 +89,9 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
                   <div className="item">{i.description}</div>
                   {cols.note && <Md>{i.details}</Md>}
                 </td>
-                {cols.qty && <td className="num">{Number.isInteger(i.qty) ? i.qty : i.qty.toFixed(2)}</td>}
-                {cols.price && <td className={`num${i.unitCents < 0 ? " credit" : ""}`}>{money(i.unitCents)}</td>}
-                <td className={`num${total < 0 ? " credit" : ""}`}>{money(total)}</td>
+                {(cols.qty || !priced) && <td className="num">{Number.isInteger(i.qty) ? i.qty : i.qty.toFixed(2)}</td>}
+                {cols.price && priced && <td className={`num${i.unitCents < 0 ? " credit" : ""}`}>{money(i.unitCents)}</td>}
+                {priced && <td className={`num${total < 0 ? " credit" : ""}`}>{money(total)}</td>}
               </tr>
             );
           })}

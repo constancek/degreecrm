@@ -19,6 +19,22 @@ export function measurementsOf(raw: unknown): Measurements {
   }
   return out;
 }
+/** The line calculator, as in DripJobs: what each way of measuring asks for, and the quantity it gives. */
+export const CALCULATORS = {
+  area: { label: "Area", fields: ["length", "width"] },
+  volume: { label: "Volume", fields: ["length", "width", "height"] },
+  pitch: { label: "Pitch ratio", fields: ["rise", "run"] },
+} as const satisfies Record<string, { label: string; fields: readonly (keyof typeof MEASUREMENTS)[] }>;
+export type Calculator = keyof typeof CALCULATORS;
+/** Area and volume multiply; pitch is the length of the slope. Null until every measurement is filled in. */
+export function calculatedQty(kind: Calculator, m: Measurements): number | null {
+  const v = CALCULATORS[kind].fields.map((f) => m[f] ?? 0);
+  if (v.some((n) => !(n > 0))) return null;
+  const n = kind === "pitch" ? Math.hypot(...v) : v.reduce((a, b) => a * b, 1);
+  return Math.round(n * 100) / 100;
+}
+/** Which calculator a saved line was measured with. */
+export const calculatorOf = (m: Measurements): Calculator => (m.rise || m.run ? "pitch" : m.height ? "volume" : "area");
 export const measurementsText = (m: Measurements) =>
   (Object.keys(MEASUREMENTS) as (keyof typeof MEASUREMENTS)[])
     .filter((k) => m[k])
@@ -116,6 +132,8 @@ export type QuoteTotals = ReturnType<typeof quoteTotals>;
 
 export const formatPct = (bps: number) => `${(bps / 100).toFixed(bps % 100 ? 2 : 0)}%`;
 
+export type ClientFile = { id: string; name: string; contentType: string };
+
 /** What the customer's page (and the office's preview) is drawn from. Plain data, safe to send to the browser. */
 export type ClientQuote = {
   number: string;
@@ -135,12 +153,13 @@ export type ClientQuote = {
   discountLabel: string;
   flags: { showSchedule: boolean; showSchedulePct: boolean; quantityOnly: boolean; hideTotal: boolean; hideTopDeposit: boolean; hideBottomDeposit: boolean; allowReject: boolean; allowChanges: boolean; countersign: boolean };
   packages: { id: string; name: string; description: string; priceCents: number | null; taxManual: boolean; hideNotIncluded: boolean }[];
-  items: (QuoteMathItem & { name: string; description: string; unit: string; kind: string; measurements: Measurements })[];
+  /** `files` = the attachments shown with the line. */
+  items: (QuoteMathItem & { name: string; description: string; unit: string; kind: string; measurements: Measurements; files: ClientFile[] })[];
   sections: { id: string; title: string; body: string }[];
   milestones: QuoteMilestoneMath[];
   clientNote: string;
   terms: string;
-  files: { id: string; name: string; contentType: string }[];
+  files: ClientFile[];
   accepted: { packageId: string | null; optionIds: string[]; signerName: string; method: string; at: string; hasImage: boolean } | null;
   rejected: { at: string; reason: string } | null;
   /** The company's countersignature (when the proposal asks for one): who, and when they signed (null = not yet). */

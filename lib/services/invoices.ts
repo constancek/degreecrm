@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db, type Tx } from "@/lib/db";
 import { randomToken } from "@/lib/crypto";
 import { clientUrl } from "@/lib/env";
+import { getBlobStore } from "@/lib/integrations/blob";
 import { formatYmd } from "@/lib/format";
 import { blockedReason, sendTextAs, textClientFor } from "./messaging";
 import { ADJUSTMENT_KINDS, ADJUSTMENT_LABEL, INVOICE_STATE_LABEL, PAY_METHODS, PAY_METHOD_LABEL, invoiceSums, lineTaxCents, type AdjustmentKind, type InvoiceState } from "@/lib/invoice-labels";
@@ -30,6 +31,7 @@ const include = {
   items: { orderBy: { sortOrder: "asc" } },
   payments: { orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }] },
   adjustments: { orderBy: { createdAt: "asc" } },
+  files: { orderBy: { createdAt: "asc" } },
   salesperson: { select: { id: true, name: true, email: true, phone: true } },
   property: true,
   company: true,
@@ -196,6 +198,7 @@ const detailsInput = z.object({
     .regex(/^[\w#./ -]+$/, "Use letters, numbers, spaces and - # . / only"),
   salespersonId: z.string().nullable(),
   propertyId: z.string().nullable(),
+  quantityOnly: z.boolean().optional(),
 });
 export type InvoiceDetailsInput = z.input<typeof detailsInput>;
 
@@ -214,9 +217,64 @@ export async function saveInvoiceDetails(actor: Actor, id: string, raw: InvoiceD
   if (input.number !== inv.number && (await db.invoice.findUnique({ where: { number: input.number }, select: { id: true } }))) throw new ValidationError(`Another invoice already has the number ${input.number}`);
   await db.$transaction(async (tx) => {
     await lock(tx, id);
-    await tx.invoice.update({ where: { id }, data: { number: input.number, salespersonId: input.salespersonId, propertyId, version: { increment: 1 } } });
+    await tx.invoice.update({ where: { id }, data: { number: input.number, salespersonId: input.salespersonId, propertyId, ...(input.quantityOnly === undefined ? {} : { quantityOnly: input.quantityOnly }), version: { increment: 1 } } });
     if (input.number !== inv.number) await recordActivity(tx, actor, { type: "invoice_edited", jobId: inv.jobId, body: `Invoice ${inv.number} renumbered to ${input.number}` });
   });
+}
+
+/** The office's own note on the invoice; never on the customer's page or the PDF. */
+export async function saveInvoiceNote(actor: Actor, id: string, raw: string) {
+  const companyNote = z.string().trim().max(10_000, "That note is too long").parse(raw);
+  await getInvoice(actor, id);
+  await db.invoice.update({ where: { id }, data: { companyNote } });
+}
+
+// ---------- attachments ----------
+
+/** Server actions accept up to 4 MB (next.config.ts). */
+const MAX_FILE = 4 * 1024 * 1024;
+const FILE_TYPES = /^(image\/(png|jpeg|gif|webp|heic|heif)|application\/pdf)$/;
+
+/** A photo or PDF on the invoice. Payments don't matter: the amounts stay as they are. */
+export async function addInvoiceFile(actor: Actor, id: string, file: { name: string; type: string; bytes: Buffer }) {
+  if (!file.bytes.length) throw new ValidationError("Pick a file");
+  if (file.bytes.length > MAX_FILE) throw new ValidationError("Files can be up to 4 MB");
+  if (!FILE_TYPES.test(file.type)) throw new ValidationError("Photos and PDFs only");
+  const inv = await getInvoice(actor, id);
+  if (inv.status === "void") throw new ValidationError("This invoice is void");
+  const blobPath = `invoices/${id}/${randomToken(8)}-${file.name.replace(/[^\w.-]+/g, "_").slice(-80)}`;
+  await getBlobStore().put(blobPath, file.bytes, file.type);
+  await db.$transaction(async (tx) => {
+    await tx.invoiceFile.create({ data: { invoiceId: id, name: file.name.slice(0, 200), blobPath, contentType: file.type, size: file.bytes.length } });
+    await recordActivity(tx, actor, { type: "invoice_file", jobId: inv.jobId, body: `File added to invoice ${inv.number}: ${file.name}` });
+  });
+}
+
+export async function setInvoiceFileShared(actor: Actor, id: string, fileId: string, shared: boolean) {
+  await getInvoice(actor, id);
+  const { count } = await db.invoiceFile.updateMany({ where: { id: fileId, invoiceId: id }, data: { shared } });
+  if (!count) throw new NotFoundError("File not found");
+}
+
+export async function deleteInvoiceFile(actor: Actor, id: string, fileId: string) {
+  const inv = await getInvoice(actor, id);
+  const f = inv.files.find((x) => x.id === fileId);
+  if (!f) throw new NotFoundError("File not found");
+  await db.invoiceFile.delete({ where: { id: fileId } });
+  await getBlobStore().del(f.blobPath);
+  await recordActivity(db, actor, { type: "invoice_file", jobId: inv.jobId, body: `File removed from invoice ${inv.number}: ${f.name}` });
+}
+
+/** Staff download; customers get shared files of sent invoices through invoiceFileByToken. */
+export async function invoiceFile(actor: Actor, id: string, fileId: string) {
+  const f = (await getInvoice(actor, id)).files.find((x) => x.id === fileId);
+  if (!f) throw new NotFoundError("File not found");
+  return { file: f, blob: await getBlobStore().get(f.blobPath) };
+}
+
+export async function invoiceFileByToken(token: string, fileId: string) {
+  const f = (await invoiceByToken(token))?.files.find((x) => x.id === fileId && x.shared);
+  return f ? { file: f, blob: await getBlobStore().get(f.blobPath) } : null;
 }
 
 /** Who can be picked as the salesperson: the owner and office staff of the invoice's company. */
@@ -379,6 +437,7 @@ export async function deleteDraftInvoice(actor: Actor, id: string) {
     if (!count) throw new ValidationError("Only drafts can be deleted. Void this one instead.");
     await recordActivity(tx, actor, { type: "invoice_deleted", jobId: inv.jobId, body: `Draft invoice ${inv.number} deleted` });
   });
+  for (const f of inv.files) await getBlobStore().del(f.blobPath).catch(() => undefined);
   return { jobId: inv.jobId };
 }
 

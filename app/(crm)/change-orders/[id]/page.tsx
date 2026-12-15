@@ -13,6 +13,7 @@ import { NotFoundError } from "@/lib/services/actor";
 import { changeOrderActivity, getChangeOrder } from "@/lib/services/change-orders";
 import { listCatalog } from "@/lib/services/quotes";
 import * as A from "../../change-order-actions";
+import { writeItemAction } from "../../quote-actions";
 import { ItemDialog, SendButtons, type ItemValue } from "../../quotes/[id]/builder-parts";
 
 export const metadata: Metadata = { title: "Change order" };
@@ -33,6 +34,8 @@ export default async function ChangeOrderPage({ params }: PageProps<"/change-ord
   const blank: ItemValue = { name: "", description: "", qty: 1, unit: "ea", unitCents: 0, taxable: c.taxRateBps > 0, optional: false, textOnly: false, packageId: null };
   const cat = catalog.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name, description: x.description, unit: x.unit, unitCents: x.unitCents, taxable: x.taxable }));
   const total = c.status === "accepted" ? (c.acceptedTotalCents ?? c.totals.totalCents) : c.totals.totalCents;
+
+  const write = writeItemAction.bind(null, c.companyId);
 
   return (
     <div className="w-full max-w-5xl space-y-6 p-4 sm:p-6">
@@ -122,7 +125,7 @@ export default async function ChangeOrderPage({ params }: PageProps<"/change-ord
           <h2 id="li" className="text-xl font-semibold">
             Changes
           </h2>
-          {!ro && <ItemDialog simple button="Add Item" className="btn-primary" title="Add a line" action={A.changeOrderItemAction.bind(null, id, null)} catalog={cat} packages={[]} initial={blank} />}
+          {!ro && <ItemDialog simple button="Add Item" className="btn-primary" title="Add a line" action={A.changeOrderItemAction.bind(null, id, null)} catalog={cat} packages={[]} write={write} initial={blank} />}
         </div>
         {c.items.length === 0 ? (
           <p className="mt-4 rounded-md bg-blue-50 p-3 text-sm text-blue-900">No lines yet. Add the extra work, or a line with a minus price for work taken off.</p>
@@ -163,6 +166,7 @@ export default async function ChangeOrderPage({ params }: PageProps<"/change-ord
                             action={A.changeOrderItemAction.bind(null, id, i.id)}
                             catalog={cat}
                             packages={[]}
+                            write={write}
                             initial={{ ...blank, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable }}
                           />
                           <ActionButton className="btn-secondary px-2 py-1 text-xs text-red-700" label={`Remove ${i.name}`} ask={`Remove "${i.name}"?`} action={A.deleteChangeOrderItemAction.bind(null, id, i.id)}>

@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvoicePaper } from "@/components/invoices/invoice-paper";
+import { ActionButton } from "@/components/ui/action-button";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime, formatYmd } from "@/lib/format";
 import { INVOICE_STATE_LABEL, INVOICE_STATE_TONE, PAY_METHOD_LABEL } from "@/lib/invoice-labels";
@@ -14,7 +15,7 @@ import { formatCents, formatRate } from "@/lib/money";
 import { NotFoundError } from "@/lib/services/actor";
 import { easternYmd } from "@/lib/services/dispatch";
 import { contractSummary, getInvoice, invoiceAddressChoices, invoiceProducts, invoiceSalespeople, listInvoices } from "@/lib/services/invoices";
-import { applyAdjustmentAction, saveInvoiceDetailsAction } from "../../invoice-actions";
+import { addInvoiceFileAction, applyAdjustmentAction, deleteInvoiceFileAction, saveInvoiceDetailsAction, saveInvoiceNoteAction, shareInvoiceFileAction } from "../../invoice-actions";
 import { DiscountFields, LateFeeFields, RemoveAdjustment } from "./invoice-adjust";
 import { requireOffice } from "@/lib/session";
 import { SendPanel as MessagePanel } from "@/components/messages/send-panel";
@@ -122,6 +123,13 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                       ))}
                     </select>
                   </label>
+                  <label className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" name="quantityOnly" className="mt-1" defaultChecked={inv.quantityOnly} />
+                    <span>
+                      Line item quantity only
+                      <span className="block text-xs text-gray-500">The customer sees each line and its quantity, not its price. The totals still show.</span>
+                    </span>
+                  </label>
                 </FormDialog>
               )}
             </div>
@@ -132,7 +140,54 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
               <dd>{inv.salesperson?.name ?? "Nobody"}</dd>
               <dt className="text-gray-600">Address</dt>
               <dd>{inv.site ? addr(inv.site) : "None"}</dd>
+              <dt className="text-gray-600">Line prices</dt>
+              <dd>{inv.quantityOnly ? "Hidden from the customer" : "Shown"}</dd>
             </dl>
+          </section>
+          <section aria-label="Attachments" className="card p-4 text-sm">
+            <div className="flex items-start justify-between gap-2">
+              <h2 className="font-semibold">Attachments</h2>
+              {inv.status !== "void" && (
+                <FormDialog button="Add" title="Add a photo or PDF" className="text-sm text-brand hover:underline" action={addInvoiceFileAction.bind(null, id)}>
+                  <input type="file" name="file" aria-label="File" accept="image/*,application/pdf" className="block text-sm" required />
+                  <p className="text-xs text-gray-500">Up to 4 MB. The customer sees it on their invoice until you hide it.</p>
+                </FormDialog>
+              )}
+            </div>
+            {inv.files.length === 0 ? (
+              <p className="mt-2 text-gray-600">None yet.</p>
+            ) : (
+              <ul className="mt-2 divide-y">
+                {inv.files.map((f) => (
+                  <li key={f.id} className="space-y-1 py-2">
+                    <a href={`/invoices/${id}/files/${f.id}`} target="_blank" rel="noreferrer" className="break-words text-brand hover:underline">
+                      {f.name}
+                    </a>
+                    <span className="block text-xs text-gray-500">{f.shared ? "Customer sees it" : "Office only"}</span>
+                    <span className="flex gap-2">
+                      <ActionButton className="btn-secondary px-2 py-1 text-xs" label={`${f.shared ? "Hide" : "Show"} ${f.name}`} action={shareInvoiceFileAction.bind(null, id, f.id, !f.shared)}>
+                        {f.shared ? "Hide from customer" : "Show to customer"}
+                      </ActionButton>
+                      <ActionButton className="btn-secondary px-2 py-1 text-xs text-red-700" label={`Delete ${f.name}`} ask={`Delete ${f.name}?`} action={deleteInvoiceFileAction.bind(null, id, f.id)}>
+                        Delete
+                      </ActionButton>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <section aria-label="Company note" className="card p-4 text-sm">
+            <div className="flex items-start justify-between gap-2">
+              <h2 className="font-semibold">Company note</h2>
+              <FormDialog button="Edit" title="Company note" className="text-sm text-brand hover:underline" action={saveInvoiceNoteAction.bind(null, id)}>
+                <label className="block">
+                  <span className="label">Only the office sees this</span>
+                  <textarea name="companyNote" rows={6} className="input" maxLength={10_000} defaultValue={inv.companyNote} />
+                </label>
+              </FormDialog>
+            </div>
+            <p className="mt-2 whitespace-pre-line text-gray-700">{inv.companyNote || "Inside only. The note for the customer is in the invoice."}</p>
           </section>
           {inv.adjustments.length > 0 && (
             <section aria-label="Late fees and discounts" className="card p-4 text-sm">

@@ -54,11 +54,13 @@ test("Bulldog builder: Add Multiple, item type and measurements, fixed deposit, 
   await it.getByLabel("Name").fill("Stairs");
   await it.getByLabel("Item type").selectOption({ label: "Product" });
   await it.getByLabel("Price ($)").fill("1000");
-  await it.getByText("Measurements").click();
+  await it.getByText("Calculator", { exact: true }).click();
   await it.getByLabel("Length").fill("12");
-  await it.getByLabel("Rise").fill("7.5");
+  await it.getByLabel("Width").fill("7.5");
+  await expect(it.getByLabel("Quantity", { exact: true })).toHaveValue("90");
+  await it.getByLabel("Quantity", { exact: true }).fill("1");
   await it.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Length 12 · Rise 7.5")).toBeVisible();
+  await expect(page.getByText("Length 12 · Width 7.5")).toBeVisible();
 
   // A $500 deposit instead of a percent. Total = 1,200 + 800 + 1,000 = $3,000.
   await page.getByLabel("Deposit", { exact: true }).fill("500");

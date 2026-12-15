@@ -56,6 +56,8 @@ function view(q: Loaded) {
 }
 export type QuoteView = ReturnType<typeof view>;
 
+const fileForClient = (f: { id: string; name: string; contentType: string }) => ({ id: f.id, name: f.name, contentType: f.contentType });
+
 /** The customer-facing data (no internal notes, no crew notes, only shared files). */
 export function clientQuote(q: QuoteView, opts: { preview?: boolean } = {}): ClientQuote {
   const c = q.job.customer;
@@ -78,13 +80,13 @@ export function clientQuote(q: QuoteView, opts: { preview?: boolean } = {}): Cli
     discountLabel: q.discountLabel,
     flags: { showSchedule: q.showSchedule, showSchedulePct: q.showSchedulePct, quantityOnly: q.quantityOnly, hideTotal: q.hideTotal, hideTopDeposit: q.hideTopDeposit, hideBottomDeposit: q.hideBottomDeposit, allowReject: q.allowReject, allowChanges: q.allowChanges, countersign: q.countersign },
     packages: q.packages.map((x) => ({ id: x.id, name: x.name, description: x.description, priceCents: x.priceCents, taxManual: x.taxManual, hideNotIncluded: x.hideNotIncluded })),
-    items: q.items.map((i) => ({ id: i.id, packageId: i.packageId, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, kind: i.kind, measurements: measurementsOf(i.measurements) })),
+    items: q.items.map((i) => ({ id: i.id, packageId: i.packageId, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, kind: i.kind, measurements: measurementsOf(i.measurements), files: q.files.filter((f) => i.fileIds.includes(f.id)).map(fileForClient) })),
     sections: q.sections.map((x) => ({ id: x.id, title: x.title, body: x.body })),
     milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps, cents: m.cents })),
     clientNote: q.clientNote,
     // A draft shows today's terms from Settings (what sending would copy on), unless it has its own.
     terms: q.customTerms ? q.terms : q.status === "draft" || opts.preview && !q.terms ? q.company.quoteTerms : q.terms,
-    files: q.files.filter((f) => f.shared).map((f) => ({ id: f.id, name: f.name, contentType: f.contentType })),
+    files: q.files.filter((f) => f.shared).map(fileForClient),
     accepted: q.status === "accepted" && q.acceptedAt ? { packageId: q.acceptedPackageId, optionIds: q.acceptedOptionIds, signerName: q.signerName ?? "", method: q.signatureMethod ?? "", at: q.acceptedAt.toISOString(), hasImage: Boolean(q.signatureImagePath) } : null,
     rejected: q.status === "rejected" && q.rejectedAt ? { at: q.rejectedAt.toISOString(), reason: q.rejectReason } : null,
     countersign: q.countersign ? { name: q.countersignName, at: q.countersignedAt?.toISOString() ?? null } : null,
@@ -379,6 +381,14 @@ export async function moveQuoteItem(actor: Actor, quoteId: string, itemId: strin
   });
 }
 
+/** Drag to reorder: every line of the proposal, in its new order. */
+export async function reorderQuoteItems(actor: Actor, quoteId: string, ids: string[]) {
+  await edit(actor, quoteId, "", async (tx, q) => {
+    if (ids.length !== q.items.length || new Set(ids).size !== ids.length || q.items.some((i) => !ids.includes(i.id))) throw new ValidationError("The lines changed while you had this open. Reload the page and try again.");
+    for (const [sortOrder, id] of ids.entries()) await tx.quoteItem.update({ where: { id }, data: { sortOrder } });
+  });
+}
+
 export async function setItemPackage(actor: Actor, quoteId: string, itemId: string, packageId: string | null) {
   await edit(actor, quoteId, "A line moved between packages", async (tx, q) => {
     if (packageId && !q.packages.some((p) => p.id === packageId)) throw new ValidationError("That package isn't on this proposal");
@@ -556,17 +566,30 @@ export async function deleteSectionTemplate(actor: Actor, id: string) {
 const MAX_FILE = 4 * 1024 * 1024;
 const FILE_TYPES = /^(image\/(png|jpeg|gif|webp|heic|heif)|application\/pdf)$/;
 
-export async function addQuoteFile(actor: Actor, quoteId: string, file: { name: string; type: string; bytes: Buffer }) {
+export async function addQuoteFile(actor: Actor, quoteId: string, file: { name: string; type: string; bytes: Buffer }, opts: { itemId?: string } = {}) {
   if (!file.bytes.length) throw new ValidationError("Pick a file");
   if (file.bytes.length > MAX_FILE) throw new ValidationError("Files can be up to 4 MB");
   if (!FILE_TYPES.test(file.type)) throw new ValidationError("Photos and PDFs only");
   const q = await load(actor, quoteId);
+  const line = opts.itemId ? q.items.find((i) => i.id === opts.itemId) : null;
+  if (opts.itemId && !line) throw new NotFoundError("Item not found");
   const blobPath = `quotes/${q.id}/${randomToken(8)}-${file.name.replace(/[^\w.-]+/g, "_").slice(-80)}`;
   await getBlobStore().put(blobPath, file.bytes, file.type);
   await db.$transaction(async (tx) => {
-    await tx.quoteFile.create({ data: { quoteId, name: file.name.slice(0, 200), blobPath, contentType: file.type, size: file.bytes.length } });
-    await recordActivity(tx, actor, { type: "quote_file", jobId: q.jobId, quoteId, body: `File added: ${file.name}` });
+    // Added on a line: it shows there, not a second time with the proposal's own attachments.
+    const f = await tx.quoteFile.create({ data: { quoteId, name: file.name.slice(0, 200), blobPath, contentType: file.type, size: file.bytes.length, shared: !line } });
+    if (line) await tx.quoteItem.update({ where: { id: line.id }, data: { fileIds: { push: f.id } } });
+    await recordActivity(tx, actor, { type: "quote_file", jobId: q.jobId, quoteId, body: `File added${line ? ` to "${line.name}"` : ""}: ${file.name}` });
   });
+}
+
+/** Which of the proposal's files show with a line. The same file can be on several lines. */
+export async function setItemFiles(actor: Actor, quoteId: string, itemId: string, fileIds: string[]) {
+  const q = await load(actor, quoteId);
+  const line = q.items.find((i) => i.id === itemId);
+  if (!line) throw new NotFoundError("Item not found");
+  const ids = q.files.filter((f) => fileIds.includes(f.id)).map((f) => f.id);
+  await db.quoteItem.update({ where: { id: itemId }, data: { fileIds: ids } });
 }
 
 export async function setQuoteFileShared(actor: Actor, quoteId: string, fileId: string, shared: boolean) {
@@ -579,7 +602,10 @@ export async function deleteQuoteFile(actor: Actor, quoteId: string, fileId: str
   const q = await load(actor, quoteId);
   const f = q.files.find((x) => x.id === fileId);
   if (!f) throw new NotFoundError("File not found");
-  await db.quoteFile.delete({ where: { id: fileId } });
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`UPDATE "QuoteItem" SET "fileIds" = array_remove("fileIds", ${fileId}) WHERE "quoteId" = ${quoteId}`;
+    await tx.quoteFile.delete({ where: { id: fileId } });
+  });
   await getBlobStore().del(f.blobPath);
   await recordActivity(db, actor, { type: "quote_file", jobId: q.jobId, quoteId, body: `File removed: ${f.name}` });
 }
@@ -813,13 +839,21 @@ export async function requestQuoteChanges(token: string, request: string) {
   const q = await quoteByToken(token);
   if (!q) throw new NotFoundError("Proposal not found");
   if (!q.allowChanges) throw new ForbiddenError("Please contact us about this proposal");
-  openForCustomer(q);
-  await recordActivity(db, SYSTEM("Customer"), { type: "quote_change_request", jobId: q.jobId, quoteId: q.id, customerId: q.job.customerId, body: `Customer asked for changes to ${q.number}: ${text}` });
+  // Once approved, what they ask for becomes a change order the office writes; the proposal itself stays as signed.
+  if (q.status !== "accepted") openForCustomer(q);
+  await recordActivity(db, SYSTEM("Customer"), { type: "quote_change_request", jobId: q.jobId, quoteId: q.id, customerId: q.job.customerId, body: `Customer asked for ${q.status === "accepted" ? "an additional change on approved proposal" : "changes to"} ${q.number}: ${text}` });
+}
+
+/** What the customer asked for since approving, newest first (the builder's Change Orders card). */
+export async function changeRequestsFor(actor: Actor, quoteId: string) {
+  const q = await load(actor, quoteId);
+  if (!q.acceptedAt) return [];
+  return db.activity.findMany({ where: { quoteId, type: "quote_change_request", createdAt: { gte: q.acceptedAt } }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, body: true, createdAt: true } });
 }
 
 export async function quoteFileByToken(token: string, fileId: string) {
   const q = await quoteByToken(token);
-  const f = q?.files.find((x) => x.id === fileId && x.shared);
+  const f = q?.files.find((x) => x.id === fileId && (x.shared || q.items.some((i) => i.fileIds.includes(x.id))));
   if (!q || !f) return null;
   return { file: f, blob: await getBlobStore().get(f.blobPath) };
 }

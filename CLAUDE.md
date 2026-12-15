@@ -314,6 +314,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   list, never `APPOINTMENT_TYPES` (that's only the starting list). `contactKind` may be an owner's own type (`contactKindLabel`). `incomingDefaults` =
   people for booking-form leads. `LeadSourceName.internal` = never shown to customers. services/profile.ts = My profile (signature goes into
   `composeMessage`; `googleAppointments` / `googleJobs` checked in bulldog-gcal). `User.duties` (lib/staff-duties.ts): only job_costing grants access (`seesJobCosting`).
+- Line extras (2026-12-15, Bulldog): `QuoteItem.fileIds` = which of the proposal's `QuoteFile`s show on that line (`setItemFiles`, `addQuoteFile(…, { itemId })`; works
+  after approval; a file on a line is public on /q even when not `shared`). `CALCULATORS` / `calculatedQty` (lib/quote-math.ts). services/item-writer.ts = "Write with AI"
+  (suggestion only). `requestQuoteChanges` also works on approved proposals (`changeRequestsFor` lists them for the office); change orders can be signed on /q
+  (`openChangeOrders`). Invoices: `InvoiceFile` (`shared`), `companyNote` (office only), `quantityOnly` (hides line prices on the page and PDF).
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

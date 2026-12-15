@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
-import { createInvoiceWithJob, applyAdjustment, removeAdjustment, saveInvoiceDetails, createInvoice, deleteDraftInvoice, deleteInvoicePayment, markSent, recordInvoicePayment, saveInvoice, saveInvoiceSettings, textInvoice, voidInvoice, type InvoiceInput, type InvoicePaymentInput } from "@/lib/services/invoices";
+import { addInvoiceFile, deleteInvoiceFile, saveInvoiceNote, setInvoiceFileShared, createInvoiceWithJob, applyAdjustment, removeAdjustment, saveInvoiceDetails, createInvoice, deleteDraftInvoice, deleteInvoicePayment, markSent, recordInvoicePayment, saveInvoice, saveInvoiceSettings, textInvoice, voidInvoice, type InvoiceInput, type InvoicePaymentInput } from "@/lib/services/invoices";
 import { sendReceipt } from "@/lib/services/outbound";
 import { removeCompanyLogo, saveCompanyLogo } from "@/lib/services/companies";
 import { requireOffice, type StaffActor } from "@/lib/session";
@@ -158,5 +158,21 @@ export async function removeAdjustmentAction(id: string, adjustmentId: string) {
 }
 export async function saveInvoiceDetailsAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
   const s = (k: string) => String(fd.get(k) ?? "");
-  return run(id, (u) => saveInvoiceDetails(u, id, { number: s("number"), salespersonId: s("salespersonId") || null, propertyId: s("propertyId") || null }));
+  return run(id, (u) => saveInvoiceDetails(u, id, { number: s("number"), salespersonId: s("salespersonId") || null, propertyId: s("propertyId") || null, quantityOnly: fd.get("quantityOnly") === "on" }));
+}
+export async function saveInvoiceNoteAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  return run(id, (u) => saveInvoiceNote(u, id, String(fd.get("companyNote") ?? "")));
+}
+export async function addInvoiceFileAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const f = fd.get("file");
+  return run(id, async (u) => {
+    if (!(f instanceof File) || !f.size) throw new ValidationError("Pick a file");
+    await addInvoiceFile(u, id, { name: f.name, type: f.type, bytes: Buffer.from(await f.arrayBuffer()) });
+  });
+}
+export async function shareInvoiceFileAction(id: string, fileId: string, shared: boolean) {
+  return run(id, (u) => setInvoiceFileShared(u, id, fileId, shared));
+}
+export async function deleteInvoiceFileAction(id: string, fileId: string) {
+  return run(id, (u) => deleteInvoiceFile(u, id, fileId));
 }

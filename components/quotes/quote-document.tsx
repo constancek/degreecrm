@@ -12,9 +12,30 @@ import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { TrustIcon } from "@/components/quotes/trust-icon";
 import { DEFAULT_SECTION_ORDER, documentCategoryLabel, videoEmbedUrl, type ProposalBrand } from "@/lib/company-look";
-import { QUOTE_STATUS_LABEL, formatPct, includedItems, itemCents, optionalItems, quoteTotals, type ClientQuote } from "@/lib/quote-math";
+import { QUOTE_STATUS_LABEL, formatPct, includedItems, itemCents, optionalItems, quoteTotals, type ClientFile, type ClientQuote } from "@/lib/quote-math";
 
 const usd = (c: number) => formatCents(c, { cents: true });
+
+/** Photos and PDFs the office put on one line. */
+function LineFileList({ files, base, name }: { files: ClientFile[]; base: string; name: string }) {
+  if (!files.length) return null;
+  return (
+    <ul aria-label={`Attachments for ${name}`} className="flex flex-wrap gap-2 px-4 pb-3">
+      {files.map((f) => (
+        <li key={f.id}>
+          <a href={`${base}/files/${f.id}`} target="_blank" rel="noreferrer" className="block border border-gray-200 p-1 text-sm text-brand hover:bg-gray-50">
+            {f.contentType.startsWith("image/") ? (
+              // eslint-disable-next-line @next/next/no-img-element -- private file, streamed by our own route
+              <img src={`${base}/files/${f.id}`} alt={f.name} className="h-20 w-28 object-cover" />
+            ) : (
+              <span className="block px-2 py-3">{f.name}</span>
+            )}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
 type Result = Promise<{ error?: string } | undefined>;
 export type QuoteHandlers = {
   accept: (input: { packageId: string | null; optionIds: string[]; name: string; email: string; termsAccepted: true; esignConsent: true; signature: SignatureValue }) => Result;
@@ -255,7 +276,7 @@ export function QuoteDocument({ q, base, handlers, preview, brand }: { q: Client
                       </SectionTitle>
                       <ul className="space-y-3">
                         {included.map((i) => (
-                          <LineItem key={i.id} name={i.name} description={i.description} right={i.textOnly || !showLinePrices ? (i.qty !== 1 && !i.textOnly ? `${i.qty} ${i.unit}` : "") : usd(itemCents(i))} sub={!i.textOnly && i.qty !== 1 && showLinePrices ? `${i.qty} ${i.unit} × ${usd(i.unitCents)}` : ""} />
+                          <LineItem key={i.id} name={i.name} description={i.description} right={i.textOnly || !showLinePrices ? (i.qty !== 1 && !i.textOnly ? `${i.qty} ${i.unit}` : "") : usd(itemCents(i))} sub={!i.textOnly && i.qty !== 1 && showLinePrices ? `${i.qty} ${i.unit} × ${usd(i.unitCents)}` : ""} files={i.files} base={base} />
                         ))}
                         {pkg && pkg.priceCents !== null && showLinePrices && (
                           <li className="flex justify-between rounded-lg border border-gray-200 px-4 py-3 text-sm font-semibold">
@@ -294,6 +315,7 @@ export function QuoteDocument({ q, base, handlers, preview, brand }: { q: Client
                                   )}
                                 </span>
                               </label>
+                              <LineFileList files={i.files} base={base} name={i.name} />
                             </li>
                           ))}
                         </ul>
@@ -424,6 +446,14 @@ export function QuoteDocument({ q, base, handlers, preview, brand }: { q: Client
             </section>
           )}
 
+          {q.status === "accepted" && handlers && q.flags.allowChanges && (
+            <div className="border-t border-gray-200 pt-5">
+              <p className="mb-2 text-sm text-gray-600">Need something added or changed? Tell us and we&apos;ll send a change order to approve.</p>
+              <button type="button" className="btn-secondary" onClick={() => setDialog("changes")}>
+                Ask for an additional change
+              </button>
+            </div>
+          )}
           {open && (q.flags.allowChanges || q.flags.allowReject) && (
             <div className="flex flex-wrap gap-2 border-t border-gray-200 pt-5">
               {q.flags.allowChanges && (
@@ -498,7 +528,7 @@ export function QuoteDocument({ q, base, handlers, preview, brand }: { q: Client
       )}
       {dialog === "changes" && handlers && (
         <TextDialog
-          title="Request changes"
+          title={q.status === "accepted" ? "Ask for an additional change" : "Request changes"}
           label="What would you like changed?"
           submit="Send request"
           onClose={() => setDialog("")}
@@ -522,7 +552,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function LineItem({ name, description, right, sub }: { name: string; description: string; right: string; sub: string }) {
+function LineItem({ name, description, right, sub, files, base }: { name: string; description: string; right: string; sub: string; files: ClientFile[]; base: string }) {
   return (
     <li className="rounded-lg border border-gray-200">
       <details open className="group">
@@ -538,6 +568,7 @@ function LineItem({ name, description, right, sub }: { name: string; description
             <Text>{description}</Text>
           </div>
         )}
+        <LineFileList files={files} base={base} name={name} />
       </details>
     </li>
   );

@@ -9,6 +9,7 @@ import { requireOffice } from "@/lib/session";
 import { ValidationError } from "@/lib/services/actor";
 import * as Q from "@/lib/services/quotes";
 import { bulkCatalog, duplicateCatalogItem, renameCategory } from "@/lib/services/catalog";
+import { writeLineItem } from "@/lib/services/item-writer";
 import { MEASUREMENTS } from "@/lib/quote-math";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
@@ -111,6 +112,32 @@ export async function quoteItemAction(id: string, itemId: string | null, _prev: 
       saveToCatalog: on(fd, "saveToCatalog"),
     }),
   );
+}
+
+export async function reorderQuoteItemsAction(id: string, ids: string[]) {
+  const user = await requireOffice();
+  return run(id, () => Q.reorderQuoteItems(user, id, ids.map(String)));
+}
+export async function itemFilesAction(id: string, itemId: string, fileIds: string[]) {
+  const user = await requireOffice();
+  return run(id, () => Q.setItemFiles(user, id, itemId, fileIds.map(String)));
+}
+export async function itemFileUploadAction(id: string, itemId: string, fd: FormData) {
+  const user = await requireOffice();
+  const f = fd.get("file");
+  return run(id, async () => {
+    if (!(f instanceof File) || !f.size) throw new ValidationError("Pick a file");
+    await Q.addQuoteFile(user, id, { name: f.name, type: f.type, bytes: Buffer.from(await f.arrayBuffer()) }, { itemId });
+  }, "Added");
+}
+/** "Write with AI" in the line dialogs (proposals and change orders): a suggestion, nothing saved. */
+export async function writeItemAction(companyId: string, input: { name: string; notes: string }): Promise<{ error: string } | { name: string; description: string }> {
+  const user = await requireOffice();
+  try {
+    return await writeLineItem(user, companyId, input);
+  } catch (err) {
+    return { error: message(err) };
+  }
 }
 
 /** Length, width, height, rise, run from the item dialog (blank = not measured). */

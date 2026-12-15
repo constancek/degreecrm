@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { message } from "@/lib/server/form";
 import { requestMeta } from "@/lib/server/request-meta";
+import { acceptChangeOrder, type ChangeOrderSignInput } from "@/lib/services/change-orders";
 import { acceptQuote, rejectQuote, requestQuoteChanges, type QuoteSignInput } from "@/lib/services/quotes";
 
 async function run(token: string, fn: () => Promise<unknown>) {
@@ -20,6 +21,12 @@ async function run(token: string, fn: () => Promise<unknown>) {
 export async function acceptQuoteAction(token: string, input: QuoteSignInput) {
   const meta = await requestMeta();
   return run(token, () => acceptQuote(token, input, meta));
+}
+
+/** The same signing as the change order's own page, without leaving the proposal. */
+export async function acceptChangeOrderOnQuoteAction(token: string, changeToken: string, input: ChangeOrderSignInput) {
+  const meta = await requestMeta();
+  return run(token, () => acceptChangeOrder(changeToken, input, meta));
 }
 
 export async function rejectQuoteAction(token: string, reason: string) {

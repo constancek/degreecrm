@@ -411,6 +411,12 @@ export async function changeOrdersForQuote(actor: Actor, quoteId: string) {
  * For the customer's proposal page (reached by the proposal's private link): change orders they were sent or accepted,
  * with their own links. Never drafts or cancelled ones.
  */
+/** The sent change orders of a proposal, as its page shows them for approval. */
+export async function openChangeOrders(quoteId: string) {
+  const rows = await db.changeOrder.findMany({ where: { quoteId, status: "sent" }, include, orderBy: { createdAt: "asc" } });
+  return Promise.all(rows.map(async (c) => ({ token: c.token, c: await clientChangeOrder(view(c)) })));
+}
+
 export async function customerChangeOrders(quoteId: string) {
   const rows = await db.changeOrder.findMany({ where: { quoteId, status: { in: ["sent", "accepted"] } }, include, orderBy: { createdAt: "asc" } });
   return rows.map((c) => {

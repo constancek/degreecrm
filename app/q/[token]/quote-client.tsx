@@ -2,8 +2,13 @@
 
 import { QuoteDocument } from "@/components/quotes/quote-document";
 import type { ProposalBrand } from "@/lib/company-look";
-import type { ClientQuote } from "@/lib/quote-math";
-import { acceptQuoteAction, changesQuoteAction, rejectQuoteAction } from "./actions";
+import type { ClientChangeOrder, ClientQuote } from "@/lib/quote-math";
+import { ApproveChangeOrderButton } from "@/components/quotes/change-order-document";
+import { acceptChangeOrderOnQuoteAction, acceptQuoteAction, changesQuoteAction, rejectQuoteAction } from "./actions";
+
+export function ApproveOnProposal({ c, token, changeToken }: { c: ClientChangeOrder; token: string; changeToken: string }) {
+  return <ApproveChangeOrderButton c={c} accept={(v) => acceptChangeOrderOnQuoteAction(token, changeToken, v)} />;
+}
 
 export function CustomerQuote({ q, token, brand }: { q: ClientQuote; token: string; brand: ProposalBrand }) {
   return (

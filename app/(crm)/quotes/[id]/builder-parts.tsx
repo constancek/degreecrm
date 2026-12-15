@@ -7,7 +7,8 @@ import { useState, useTransition } from "react";
 import { Modal } from "@/lib/client/modal";
 import { ErrorText, useKeepForm } from "@/lib/client/use-keep-form";
 import { formatCents } from "@/lib/money";
-import { ITEM_KINDS, MEASUREMENTS, type Measurements } from "@/lib/quote-math";
+import { ITEM_KINDS, type Measurements } from "@/lib/quote-math";
+import { AiWriter, QuantityCalculator, type WriteItem } from "./item-helpers";
 
 type Result = { error?: string; ok?: string } | undefined;
 type FormAction = (prev: Result, fd: FormData) => Promise<Result>;
@@ -38,7 +39,7 @@ function DialogShell({ title, onClose, action, submit = "Save", wide, children }
 }
 
 /** Add Item / Add Optional / edit a line. Picking a product fills the fields; everything can still be changed. */
-export function ItemDialog({ button, className = "btn-secondary", title, action, catalog, packages, initial, label, simple }: { button: React.ReactNode; className?: string; title: string; action: FormAction; catalog: CatalogOption[]; packages: { id: string; name: string }[]; initial: ItemValue; label?: string; /** Change-order lines: no optional/text/save-to-catalog choices. */ simple?: boolean }) {
+export function ItemDialog({ button, className = "btn-secondary", title, action, catalog, packages, initial, label, simple, write, taxRateBps }: { button: React.ReactNode; className?: string; title: string; action: FormAction; catalog: CatalogOption[]; packages: { id: string; name: string }[]; initial: ItemValue; label?: string; /** Change-order lines: no optional/text/save-to-catalog choices. */ simple?: boolean; /** "Write with AI". */ write?: WriteItem; /** Shown next to the price; set once for the whole proposal. */ taxRateBps?: number }) {
   const [open, setOpen] = useState(false);
   const [v, setV] = useState(initial);
   const set = (patch: Partial<ItemValue>) => setV((x) => ({ ...x, ...patch }));
@@ -128,22 +129,12 @@ export function ItemDialog({ button, className = "btn-secondary", title, action,
               </label>
               <label className="flex items-end gap-2 pb-2 text-sm">
                 <input type="checkbox" name="taxable" checked={v.taxable} onChange={(e) => set({ taxable: e.target.checked })} />
-                Taxable
+                Taxable{v.taxable && taxRateBps ? ` (${toPct(taxRateBps)}%)` : ""}
               </label>
             </div>
           )}
           {!v.textOnly && !simple && (
-            <details className="rounded-md border border-gray-200 p-3" open={Object.keys(v.measurements ?? {}).length > 0}>
-              <summary className="cursor-pointer text-sm font-medium">Measurements</summary>
-              <div className="mt-2 grid gap-3 sm:grid-cols-5">
-                {(Object.entries(MEASUREMENTS) as [keyof typeof MEASUREMENTS, string][]).map(([k, l]) => (
-                  <label key={k}>
-                    <span className="label">{l}</span>
-                    <input name={`m.${k}`} className="input" inputMode="decimal" defaultValue={v.measurements?.[k] ?? ""} />
-                  </label>
-                ))}
-              </div>
-            </details>
+            <QuantityCalculator initial={initial.measurements ?? {}} onQty={(qty) => set({ qty })} />
           )}
           {packages.length > 0 && (
             <label className="block">
@@ -158,6 +149,7 @@ export function ItemDialog({ button, className = "btn-secondary", title, action,
               </select>
             </label>
           )}
+          {write && <AiWriter name={v.name} write={write} onUse={(d) => set(d)} />}
           <label className="block">
             <span className="label">Description</span>
             <textarea name="description" className="input" rows={8} value={v.description} onChange={(e) => set({ description: e.target.value })} maxLength={20_000} placeholder="Scope of work, what's included, warranty…" />

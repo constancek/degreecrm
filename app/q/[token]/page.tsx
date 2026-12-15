@@ -3,13 +3,13 @@ import { iconsFor } from "@/lib/app-icons";
 import Link from "next/link";
 import { CHANGE_ORDER_STATUS_LABEL } from "@/lib/quote-math";
 import { formatCents } from "@/lib/money";
-import { customerChangeOrders } from "@/lib/services/change-orders";
+import { customerChangeOrders, openChangeOrders } from "@/lib/services/change-orders";
 import { clientQuote, markQuoteViewed, quoteByToken } from "@/lib/services/quotes";
 import { proposalBrand } from "@/lib/company-look";
 import { companyLook, listCompanyDocuments } from "@/lib/services/company-look";
 import { PortalMenu } from "@/components/portal/portal-menu";
 import { portalMenuFor } from "@/lib/services/portal";
-import { CustomerQuote } from "./quote-client";
+import { ApproveOnProposal, CustomerQuote } from "./quote-client";
 import { PayBox } from "@/components/payments/pay-box";
 import { CheckoutNote } from "@/components/payments/checkout-note";
 import { FinancingWidget } from "@/components/payments/financing-widget";
@@ -39,6 +39,7 @@ export default async function CustomerQuotePage({ params, searchParams }: PagePr
   const deposit = q.status === "accepted" ? await depositChoices(q.id) : null;
   const financing = await quoteFinancing(q);
   const changes = q.status === "accepted" ? await customerChangeOrders(q.id) : [];
+  const toApprove = changes.some((c) => c.status === "sent") ? await openChangeOrders(q.id) : [];
   const accepted = changes.filter((c) => c.status === "accepted");
   const base = q.acceptedTotalCents ?? 0;
   const [look, docs] = await Promise.all([companyLook(q.companyId), listCompanyDocuments(q.companyId)]);
@@ -59,7 +60,9 @@ export default async function CustomerQuotePage({ params, searchParams }: PagePr
               Change orders
             </h2>
             <ul className="mt-3 divide-y divide-gray-100">
-              {changes.map((c) => (
+              {changes.map((c) => {
+                const waiting = toApprove.find((x) => x.token === c.token);
+                return (
                 <li key={c.number} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                   <span>
                     <Link href={`/co/${c.token}`} className="font-medium text-brand underline">
@@ -68,9 +71,13 @@ export default async function CustomerQuotePage({ params, searchParams }: PagePr
                     </Link>
                     <span className="ml-2 text-gray-500">{c.status === "sent" ? "Waiting for your approval" : CHANGE_ORDER_STATUS_LABEL[c.status]}</span>
                   </span>
-                  <span className="tabular-nums">{formatCents(c.totalCents, { cents: true })}</span>
+                  <span className="flex items-center gap-3 tabular-nums">
+                    {formatCents(c.totalCents, { cents: true })}
+                    {waiting && <ApproveOnProposal c={waiting.c} token={token} changeToken={c.token} />}
+                  </span>
                 </li>
-              ))}
+                );
+              })}
             </ul>
             {accepted.length > 0 && (
               <dl className="mt-3 space-y-1 border-t border-gray-200 pt-3 text-sm">

@@ -15,12 +15,15 @@ import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, formatPct, itemCents, optionalItems } from "@/lib/quote-math";
 import { NotFoundError } from "@/lib/services/actor";
-import { countersigners, quoteAddressChoices, getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
+import { changeRequestsFor, countersigners, quoteAddressChoices, getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
 import { changeOrdersForQuote } from "@/lib/services/change-orders";
 import { discountValue, listDiscounts } from "@/lib/services/discounts";
 import { CHANGE_ORDER_STATUS_LABEL, CHANGE_ORDER_STATUS_TONE } from "@/lib/quote-math";
 import * as A from "../../quote-actions";
 import * as CO from "../../change-order-actions";
+import { LineFiles, SortLines, SortableRow } from "./line-rows";
+import { RequestCard } from "../../sales/request-card";
+import { dealRequest } from "@/lib/services/booking-forms";
 import { AddMultipleDialog, ItemDialog, SendButtons, SettingsForm, StaffApprove, type ItemValue } from "./builder-parts";
 import { ITEM_KINDS, measurementsOf, measurementsText } from "@/lib/quote-math";
 
@@ -31,6 +34,7 @@ const TABS = [
   { key: "sections", label: "Custom sections" },
   { key: "notes", label: "Notes" },
   { key: "attachments", label: "Attachments" },
+  { key: "booking", label: "Booking form" },
   { key: "activity", label: "Activity log" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
@@ -47,7 +51,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const [catalog, sectionTemplates, log, changeOrders, savedDiscounts, people, addresses] = await Promise.all([
+  const [catalog, sectionTemplates, log, changeOrders, savedDiscounts, people, addresses, requests, booking] = await Promise.all([
     listCatalog(user, q.companyId),
     tab === "sections" ? listSectionTemplates(user, q.companyId) : [],
     tab === "activity" ? quoteActivity(user, id) : [],
@@ -55,7 +59,10 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
     listDiscounts(user, q.companyId),
     tab === "settings" ? countersigners(user, q.companyId) : [],
     quoteAddressChoices(user, id),
+    q.status === "accepted" ? changeRequestsFor(user, id) : [],
+    tab === "booking" && q.job.deal ? dealRequest(q.job.deal.id) : null,
   ]);
+  const write = A.writeItemAction.bind(null, q.companyId);
   const declined = q.status === "accepted" ? q.items.filter((i) => i.optional && !i.textOnly && !q.acceptedOptionIds.includes(i.id) && (i.packageId === null || i.packageId === q.acceptedPackageId)) : [];
   const acceptedCos = changeOrders.filter((x) => x.status === "accepted").reduce((sum, x) => sum + (x.acceptedTotalCents ?? 0), 0);
   const c = q.job.customer;
@@ -216,19 +223,21 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
           {!ro && (
             <div className="flex flex-wrap gap-2">
               <AddMultipleDialog action={A.addMultipleItemsAction.bind(null, id)} catalog={cat} packages={pkgs} />
-              <ItemDialog button="Add Optional" title="Add optional item" action={A.quoteItemAction.bind(null, id, null)} catalog={cat} packages={pkgs} initial={{ ...blank, optional: true }} />
+              <ItemDialog button="Add Optional" title="Add optional item" action={A.quoteItemAction.bind(null, id, null)} catalog={cat} packages={pkgs} write={write} taxRateBps={q.taxRateBps} initial={{ ...blank, optional: true }} />
               <ItemDialog button="Add Text" title="Add a description line" action={A.quoteItemAction.bind(null, id, null)} catalog={[]} packages={pkgs} initial={{ ...blank, textOnly: true }} />
-              <ItemDialog button="Add Item" className="btn-primary" title="Add item" action={A.quoteItemAction.bind(null, id, null)} catalog={cat} packages={pkgs} initial={blank} />
+              <ItemDialog button="Add Item" className="btn-primary" title="Add item" action={A.quoteItemAction.bind(null, id, null)} catalog={cat} packages={pkgs} write={write} taxRateBps={q.taxRateBps} initial={blank} />
             </div>
           )}
         </div>
         {q.items.length === 0 ? (
           <p className="mt-4 rounded-md bg-blue-50 p-3 text-sm text-blue-900">No line items yet. Add the work, or pick from your products and services.</p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
+          <SortLines ids={q.items.map((i) => i.id)} action={A.reorderQuoteItemsAction.bind(null, id)}>
+          <div className="relative mt-4 overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-gray-500">
                 <tr className="border-b border-gray-200">
+                  {!ro && <th><span className="sr-only">Reorder</span></th>}
                   <th className="py-2 pr-3 font-medium">Product / service</th>
                   {pkgs.length > 0 && <th className="py-2 pr-3 font-medium">Package</th>}
                   <th className="py-2 pr-3 text-right font-medium">Quantity</th>
@@ -240,8 +249,9 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                 </tr>
               </thead>
               <tbody>
-                {q.items.map((i) => (
-                  <tr key={i.id} className="border-b border-gray-100 align-top">
+                {q.items.map((i) => {
+                  const cells = (
+                    <>
                     <td className="py-3 pr-3">
                       <span className="font-medium text-gray-900">{i.name}</span>
                       {i.optional && <span className="ml-2 rounded bg-purple-100 px-1.5 py-0.5 text-xs text-purple-800">Optional</span>}
@@ -250,6 +260,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                       {!i.taxable && !i.textOnly && <span className="ml-2 text-xs text-gray-500">No tax</span>}
                       {measurementsText(measurementsOf(i.measurements)) && <p className="mt-0.5 text-xs text-gray-600">{measurementsText(measurementsOf(i.measurements))}</p>}
                       {i.description && <p className="mt-1 line-clamp-2 max-w-xl text-xs whitespace-pre-line text-gray-500">{i.description}</p>}
+                      <LineFiles name={i.name} quoteId={id} files={q.files.map((f) => ({ id: f.id, name: f.name, contentType: f.contentType }))} fileIds={i.fileIds} save={A.itemFilesAction.bind(null, id, i.id)} upload={A.itemFileUploadAction.bind(null, id, i.id)} />
                     </td>
                     {pkgs.length > 0 && (
                       <td className="py-3 pr-3 text-gray-700">{q.packages.find((x) => x.id === i.packageId)?.name ?? "Every package"}</td>
@@ -270,6 +281,8 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                             action={A.quoteItemAction.bind(null, id, i.id)}
                             catalog={cat}
                             packages={pkgs}
+                            write={write}
+                            taxRateBps={q.taxRateBps}
                             initial={{ name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, packageId: i.packageId, kind: i.kind, measurements: measurementsOf(i.measurements) }}
                           />
                           <ActionButton className="btn-secondary px-2 py-1 text-xs" label={`Move ${i.name} up`} action={A.moveQuoteItemAction.bind(null, id, i.id, "up")}>
@@ -287,11 +300,22 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                         </div>
                       </td>
                     )}
-                  </tr>
-                ))}
+                    </>
+                  );
+                  return ro ? (
+                    <tr key={i.id} className="border-b border-gray-100 align-top">
+                      {cells}
+                    </tr>
+                  ) : (
+                    <SortableRow key={i.id} id={i.id} name={i.name}>
+                      {cells}
+                    </SortableRow>
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          </SortLines>
         )}
       </section>
 
@@ -421,6 +445,18 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
             This proposal is approved, so it can&apos;t change. To add or take off work, start a change order. Contract: {usd(q.acceptedTotalCents ?? q.totals.totalCents)} proposal
             {acceptedCos ? ` + ${usd(acceptedCos)} in accepted change orders = ${usd((q.acceptedTotalCents ?? q.totals.totalCents) + acceptedCos)}` : ""}.
           </p>
+          {requests.length > 0 && (
+            <div className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-950">
+              <h3 className="font-semibold">The customer asked for</h3>
+              <ul className="mt-1 space-y-1">
+                {requests.map((r) => (
+                  <li key={r.id}>
+                    {r.body} <span className="text-amber-800">({formatDateTime(r.createdAt)})</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {changeOrders.length > 0 && (
             <ul className="mt-3 divide-y divide-gray-100 rounded-lg border border-gray-200">
               {changeOrders.map((x) => (
@@ -599,6 +635,17 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
             )}
           </div>
         )}
+        {tab === "booking" &&
+          (booking ? (
+            <div className="space-y-4">
+              <RequestCard dealId={q.job.deal!.id} />
+              <Link href={`/sales/${q.job.deal!.id}`} className="text-sm text-brand hover:underline">
+                Their photos are on the deal
+              </Link>
+            </div>
+          ) : (
+            <p className="rounded-md bg-gray-50 p-3 text-sm text-gray-600">No booking form data. When the customer comes in through a booking form, their answers show here.</p>
+          ))}
         {tab === "activity" && (
           <ol className="space-y-3">
             {log.length === 0 && <li className="text-sm text-gray-500">Nothing yet.</li>}

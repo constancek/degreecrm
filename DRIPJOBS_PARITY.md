@@ -19,13 +19,13 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 
 | # | Feature | DripJobs | We have | Status |
 |---|---|---|---|---|
-| A1 | Line items | Product/service, qty, price, subtotal, tax, total per line; drag to reorder; duplicate line; attachments per line | Lines with qty/price/taxable; Price / Subtotal / Tax / Total columns (2026-12-14); reorder with arrows (no drag); text lines, credits; duplicate line. Missing: attachments per line | partial |
-| A2 | Item details | Item type (product/service), description-only line, measurements (length, width, height, rise, run), tax rate per item, "Save as new product/service" | Item type product/service on lines and in the product list; description-only (text) line; measurements length/width/height/rise/run, shown under the line and on the PDF; Save as product (2026-12-14). Missing: a tax rate per item (only taxable yes/no) | partial |
-| A3 | AI item description | "Generate with AI" writes the item description | Degree has Claude drafting; Bulldog proposals don't | missing |
+| A1 | Line items | Product/service, qty, price, subtotal, tax, total per line; drag to reorder; duplicate line; attachments per line | Lines with qty/price/taxable; Price / Subtotal / Tax / Total columns; drag a line by its handle (or the arrows); text lines, credits; duplicate line; attachments per line from one shared set of files, also after approval, shown under the line on the customer page (2026-12-15). Photos and PDFs up to 4 MB (DripJobs: pictures up to 10 MB), no drag-and-drop upload box. `tests/proposal-gaps.test.ts`, `e2e/proposal-gaps.spec.ts`. Compared with DripJobs (screenshots, private) | have |
+| A2 | Item details | Item type (product/service), description-only line, measurements (length, width, height, rise, run), tax rate per item, "Save as new product/service" | Item type on lines and in the product list; description-only line; Calculator like DripJobs (area, volume, pitch ratio) fills the quantity and keeps the measurements under the line; Save as product. DripJobs' "tax rate per item" is a locked field showing the proposal's rate, so ours shows that rate next to Taxable (2026-12-15). Same tests as A1. Compared with DripJobs (screenshots, private) | have |
+| A3 | AI item description | "Generate with AI" writes the item description | "Write with AI" in the line dialog (proposals and change orders): rough notes in, a suggested name + description to use or discard; never prices (2026-12-15). Tests use a stand-in for the AI; DripJobs' own wording was not seen (Generate not pressed). Same tests as A1 | have |
 | A4 | Add Multiple | Add several catalog items at once | Add Multiple: search, tick, quantity each, package, optional (2026-12-14) | have |
 | A5 | Optional items | Add Optional; customer ticks them | Optional add-ons | have |
 | A6 | Packages | Name, description, manual price or summed, tax on manual price, tax preview, items per package, customer picks | Same | have |
-| A7 | Areas | "Areas + Optional Areas" (rooms/areas with their own items; tied to Production Rates) | Sections only | missing |
+| A7 | Areas | "Areas + Optional Areas" (rooms/areas with their own items; tied to Production Rates) | Not needed: areas belong to Production Rates, DripJobs' $99/month painting add-on, which Bulldog doesn't have (checked 2026-12-15). Custom sections cover headings | not needed |
 | A8 | Discount | Quick 5/10/15/20%, amount, note | Saved or typed, $ or % | have |
 | A9 | Deposit | % or $ | % or a fixed $ amount, never more than the total (2026-12-14) | have |
 | A10 | Payment schedule | Named payments in $ or %; show schedule / show % toggles | Each payment in % or $; fixed ones come out of what's left; toggles (2026-12-14) | have |
@@ -43,10 +43,10 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | A22 | Attachments | Attachments tab | Files, share with customer | have |
 | A23 | Video | Video tab | Video link (YouTube / Vimeo / Loom) in the builder; plays on the customer page; link on the PDF | have (2026-12-14) |
 | A24 | Custom sections | Custom Sections tab + section templates | Same | have |
-| A25 | Booking form tab | Link a booking form to the proposal | None | missing |
+| A25 | Booking form tab | Link a booking form to the proposal | Booking form tab on the proposal: the answers the customer sent, or "none" (DripJobs' tab does only this); their photos are on the deal (2026-12-15). `e2e/booking-forms.spec.ts`. Compared with DripJobs (empty tab only) | have |
 | A26 | Activity log | Load activity log | Activity on the proposal | have |
-| A27 | Actions | Re-send, duplicate, archive, delete, approve without signature | Same, but "send" is text only | partial |
-| A28 | Work order from proposal | View/send/copy work order, **secret work order** (no prices), download work order PDF | Printable work order (print to PDF); secret crew link go.…/wo/<token> without prices, customer name/phone or job notes, office copies it and can turn it off (2026-12-14). Not built: sending it (nothing is sent until go-live) | partial |
+| A27 | Actions | Re-send, duplicate, archive, delete, approve without signature | Same; proposals go out by email or text from the builder, now or later, or as a copied link. Test mode until the owner presses Go live (rechecked 2026-12-15) | have |
+| A28 | Work order from proposal | View/send/copy work order, **secret work order** (no prices), download work order PDF | Printable work order (print to PDF); secret crew link go.…/wo/<token> without prices, customer name/phone or job notes, which the office copies, emails, texts or turns off (rechecked 2026-12-15) | have |
 | A29 | Proposal templates | New/edit/duplicate, active/default, deposit columns, custom section templates | Templates + section templates | have |
 | A30 | Proposals list | Status filter, columns, new from template | List with filters | have |
 
@@ -65,7 +65,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | B9 | Approve & Pay | Pays deposit by card/ACH right after signing | After signing, "Pay your deposit" on the proposal link: Stripe Checkout by card / ACH (fee shown), or the alternative payment; the deposit invoice opens and the payment is recorded with a receipt (2026-12-14) | have (2026-12-14; Stripe test keys needed) |
 | B10 | Reject with reason | Yes | Yes | have |
 | B11 | Request changes | Message to the office | Yes | have |
-| B12 | Change orders on the proposal page | Pending + accepted change orders, approve change order, "Create additional change request" | Linked change orders shown; approve on its own page | partial |
+| B12 | Change orders on the proposal page | Pending + accepted change orders, approve change order, "Create additional change request" | Pending change orders can be approved and signed on the proposal page; accepted ones add to the project total; "Ask for an additional change" after approval, which the office sees in the proposal's Change Orders box (2026-12-15). Same tests as A1 | have |
 | B13 | Signed PDFs | Download signed proposal / signed change order PDF | Proposal PDF and change order PDF, both with signatures | have (2026-12-14) |
 | B14 | Financing "Check my rate" | Acorn | "Check my rate" on the proposal link opens the Acorn link and tells the office (bell / notification "Financing") (2026-12-14) | have (2026-12-14) |
 | B15 | Language picker | Customer picks language | None | missing **[decision]** |
@@ -89,7 +89,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 |---|---|---|---|---|
 | D1 | List | Status filter (pending/sent/accepted/cancelled), proposal, deal, total | List | have |
 | D2 | Builder + customer approve | Yes | Yes | have |
-| D3 | Customer can start a change request | "Create additional change request" from the portal | Request changes on proposal only | partial |
+| D3 | Customer can start a change request | "Create additional change request" from the portal | "Ask for an additional change" on the approved proposal, opened from the portal (2026-12-15). Same tests as A1 | have |
 | D4 | Send by email/text | Templates "Change Order Email/SMS", "Accepted" emails | Email or text the change order from its template, now or later; once accepted, email or text the "Change Order Accepted" confirmation ({change-order-amount}, {invoice-number}) (2026-12-14) | have (2026-12-14) |
 | D5 | Change order PDF | Signed PDF | Change order PDF (customer link and office), signed | have (2026-12-14) |
 ## E. Invoices & payments
@@ -107,7 +107,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | E9 | Receive payment | Date, amount, method, ref #, note, deposit flag, **receipt by email/text** | Date, amount, method, ref #, office note, Deposit payment flag (shown on the invoice, link and PDF), receipt by email and/or text (Receipt Email / Receipt SMS templates; BCC on email). Tested | done |
 | E10a | Refunds | Refund an online payment | Owner: Refund on an online payment (part or all) through Stripe; refunded money is owed again; fee kept (2026-12-14) | have (2026-12-14) |
 | E10 | Online pay | Card / ACH, convenience fee, waive fee per invoice, alternative payment instructions | "Pay this invoice" on the invoice link: any amount up to the balance, card / ACH through Stripe Checkout with the fee on top, alternative payment button; recorded once Stripe says paid (ACH after it clears), fee kept on the payment, receipt emailed; per-invoice choices on the office invoice page (2026-12-14) | have (2026-12-14; Stripe test keys needed) |
-| E11 | Mark as paid / void / delete / attachments | Yes | Record payment (also from the list), void, delete drafts; no invoice attachments yet (DripJobs' attachment behaviour not checked) | partial |
+| E11 | Mark as paid / void / delete / attachments | Yes | Record payment (also from the list), void, delete drafts; attachments (shown to the customer until hidden), company note (office only), "Line item quantity only" on the page and PDF (2026-12-15). Same tests as A1. Compared with DripJobs (screenshots, private) | have |
 | E12 | QuickBooks sync | Sync invoice | Degree only | not copying (owner, 2026-12-14: no QuickBooks for Bulldog) |
 | E13 | Customer invoice page | Items, payments, pay buttons, language | Items, payments, PDF | partial |
 | E14 | Statements | Customer statement by email / text / PDF (Current = open invoices, or Date Range = all invoices in a period) | Customer page -> Statements: Current or Date range; Download PDF, Customer view (go.<host>/s/<token>, invoice numbers open each invoice), Email (PDF attached) / Text from the Statement Email / SMS templates. Tested (statements.test, statements.spec); compared with DripJobs | done |
