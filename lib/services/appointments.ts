@@ -92,7 +92,7 @@ const DATE = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", we
 const TIME = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
 
 /** Keyword values for the confirmation templates. */
-function keywordValues(o: {
+export function keywordValues(o: {
   company: { name: string; phone: string; website: string };
   customer: { name: string };
   type: string;

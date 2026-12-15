@@ -126,8 +126,8 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | F6 | Blast | Mass email/text to contacts | None | missing |
 | F7 | Email inbox | Customer replies route into the CRM; filters by salesperson / PM / unread | None | missing **[account: reply domain]** |
 | F8 | Chat / text inbox | Two-way texting per contact | Degree only | missing for Bulldog |
-| F9 | Appointment reminders | Email/SMS reminders before appointments | None for Bulldog | missing |
-| F10 | Review request | Review request email/SMS | Degree only | missing for Bulldog |
+| F9 | Appointment reminders | Email/SMS reminders before appointments | Phase 6 part 2: Settings -> Automatic messages: Appointment reminders (estimate visits + appointments, N hours before), Job reminders (N days before the start date, from a set hour), Invoice reminders (N days past due, then every N days, up to N); each on/off with email / text ticks, templates in Message templates, 9 am–8 pm Mon–Sat, sent once per time (a moved appointment gets a new one), contact opt-out "reminders", logged on the contact. All start off. DripJobs' own Reminders settings weren't visible (off on the account), so the timing choices are ours. `tests/reminders.test.ts` | have |
+| F10 | Review request | Review request email/SMS | Bulldog (Phase 6 part 2): N days after a job is set to Completed, once, with the review link from Settings -> Proposal page ({review-button}); switch + timing in Settings -> Automatic messages | have |
 | F11 | Staff notifications | New appointment, proposal accepted/rejected/viewed, invoice viewed/paid, chat received; reply forwarding | Settings -> Notifications: DripJobs' per-event switches per company (owner) plus each person's in app / email / text choice; adds invoice viewed and invoice paid events (2026-12-14). Missing: reply forwarding (phase 6) | have |
 | F12 | Opt-outs | Newsletters, drips, all SMS, reminders per contact; customer unsubscribe page | Contact page Opt-outs (drips, blasts, reminders, all emails, all texts, email suppressed); customer page go.<host>/u/<link> from every drip email (tick what you don't want, or everything); changes logged on the contact. Automatic messages honour them; "all emails" covers automatic emails, proposals / invoices still go when the office sends them. Phase 6 part 1 | have |
 
@@ -220,7 +220,7 @@ Rates (paid, not enabled), Google-Translate language picker (needs a paid transl
    balance, invoice PDF options, open invoices on PDF.
 5. **Contacts, businesses, sales list** (G). Businesses, multi email/phone/address, contact tabs, opt-outs, sales list
    table with saved views, pipeline filters + saved presets, appointment form with event types and confirmations.
-6. **Follow-up: drips, inbox, texts, reviews** (F5–F10, F12). Part 1 (2026-12-14): drips (sales + jobs pipelines), contact opt-outs + Status filter, unsubscribe page, Settings -> Automatic messages switch. Drip sequences with your 8-step new-lead drip,
+6. **Follow-up: drips, inbox, texts, reviews** (F5–F10, F12). Part 1 (2026-12-14): drips (sales + jobs pipelines), contact opt-outs + Status filter, unsubscribe page, Settings -> Automatic messages switch. Part 2 (2026-12-14): appointment / job / invoice reminders and review requests, each with a switch and timing. Drip sequences with your 8-step new-lead drip,
    two-way texting for Bulldog, email inbox with reply routing, appointment reminders, review requests, blasts,
    unsubscribe page. Every reminder and automatic message gets its own on/off switch in Settings (appointment
    reminders, invoice reminders, proposal follow-ups, review requests, drips). **[account: reply-routing domain; Bulldog Quo number now, Twilio later]**

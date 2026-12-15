@@ -134,6 +134,62 @@ export const TEMPLATES = {
     body: "Hi, {first-name}! Your {appointment-type} with {company-name} is set for {appointment-date} at {appointment-time}, at {appointment-location}, with {salesperson-name}. Reply here if you have questions or need to change it.",
     keywords: [...COMMON, "appointment-type", "appointment-date", "appointment-time", "appointment-location", "salesperson-name"],
   },
+  appointment_reminder_email: {
+    label: "Appointment Reminder Email",
+    channel: "email",
+    subject: "Reminder: your {appointment-type} on {appointment-date}",
+    body: "Hi, {first-name}!\n\nA reminder of your {appointment-type} with {company-name} on {appointment-date} at {appointment-time}, at {appointment-location}, with {salesperson-name}.\n\nIf you need to change the time, just reply to this email or call {company-phone}.\n\nThank you!\n{company-name}",
+    keywords: [...COMMON, "appointment-type", "appointment-date", "appointment-time", "appointment-location", "salesperson-name"],
+  },
+  appointment_reminder_sms: {
+    label: "Appointment Reminder SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi, {first-name}! A reminder of your {appointment-type} with {company-name} on {appointment-date} at {appointment-time}, at {appointment-location}. Reply here if you need to change it.",
+    keywords: [...COMMON, "appointment-type", "appointment-date", "appointment-time", "appointment-location", "salesperson-name"],
+  },
+  job_reminder_email: {
+    label: "Job Reminder Email",
+    channel: "email",
+    subject: "Your project starts {job-start-date}",
+    body: "Hi, {first-name}!\n\nA reminder that work on {job-name} starts {job-start-date} at {job-location}.\n\nIf you have any questions before then, reply to this email or call {company-phone}.\n\nThank you!\n{company-name}",
+    keywords: [...COMMON, "job-start-date", "job-location"],
+  },
+  job_reminder_sms: {
+    label: "Job Reminder SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi, {first-name}! A reminder from {company-name}: work on {job-name} starts {job-start-date}. Reply here with any questions.",
+    keywords: [...COMMON, "job-start-date", "job-location"],
+  },
+  invoice_reminder_email: {
+    label: "Invoice Reminder Email",
+    channel: "email",
+    subject: "Reminder: invoice {invoice-number} from {company-name}",
+    body: "Hi {customer-name},\n\nA friendly reminder that invoice {invoice-number} has a balance of {invoice-balance}, due {invoice-due-date}.\n\n{online-payment-button}\n\nIf you've already paid, thank you, and please ignore this reminder.\n\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "invoice-number", "invoice-balance", "invoice-due-date", "online-payment-button"],
+  },
+  invoice_reminder_sms: {
+    label: "Invoice Reminder SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi {first-name}, a reminder from {company-name}: invoice {invoice-number} has a balance of {invoice-balance}. {online-payment-button}",
+    keywords: [...COMMON, "invoice-number", "invoice-balance", "invoice-due-date", "online-payment-button"],
+  },
+  review_request_email: {
+    label: "Review Request Email",
+    channel: "email",
+    subject: "How did we do, {first-name}?",
+    body: "Hi, {first-name}!\n\nThank you for choosing {company-name} for {job-name}. If you were happy with the work, a short review would mean a lot to us.\n\n{review-button}\n\nThank you!\n{company-name}",
+    keywords: [...COMMON, "review-button"],
+  },
+  review_request_sms: {
+    label: "Review Request SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi {first-name}, thank you for choosing {company-name}! If you were happy with the work, would you leave us a quick review? {review-button}",
+    keywords: [...COMMON, "review-button"],
+  },
 } as const satisfies Record<string, { label: string; channel: Channel; subject: string; body: string; keywords: string[] }>;
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATES) as TemplateKey[];
@@ -159,6 +215,7 @@ export const BUTTONS: Record<string, string> = {
   "online-payment-button": "View invoice",
   "view-secret-work-order-button": "View work order",
   "view-statement-button": "View statement",
+  "review-button": "Leave a review",
 };
 
 /** Replaces {keyword}s that have a value; anything else stays as written. */

@@ -65,7 +65,7 @@ test("drips: a sequence with a drip on a stage, a deal entering the stage starts
   const nl = page.getByRole("dialog", { name: "New lead" });
   await nl.getByLabel("Deal name").fill(`Porch ${stamp}`);
   await nl.getByLabel("Customer name").fill(`Drew ${stamp}`);
-  await nl.getByLabel("Phone").fill("513-555-0177");
+  await nl.getByLabel("Phone").fill("513-555-0172");
   await nl.getByRole("button", { name: "Add lead" }).click();
   await expect(page.getByRole("heading", { level: 1, name: `Porch ${stamp}` })).toBeVisible();
   const panel = page.getByRole("region", { name: "Drip" });
@@ -119,6 +119,22 @@ test("drips: a sequence with a drip on a stage, a deal entering the stage starts
   // Settings -> Automatic messages has the company switch.
   await page.goto("/settings?section=auto");
   await expect(page.getByRole("region", { name: "Bulldog Remodel Group automatic messages" }).getByRole("switch", { name: "Drips" })).toHaveAttribute("aria-checked", "true");
+  const auto = page.getByRole("region", { name: "Bulldog Remodel Group automatic messages" });
+  const appt = auto.getByRole("listitem", { name: "Appointment reminders" });
+  await expect(appt.getByRole("switch", { name: "Appointment reminders" })).toHaveAttribute("aria-checked", "false");
+  await expect(appt).toContainText("24 hours before, by email and text");
+  await appt.getByRole("button", { name: "Timing" }).click();
+  const t = page.getByRole("dialog", { name: "Appointment reminders: timing" });
+  await t.getByLabel("Hours before").fill("2");
+  await t.getByLabel("Text").uncheck();
+  await t.getByRole("button", { name: "Save" }).click();
+  await expect(appt).toContainText("2 hours before, by email");
+  await expect(auto.getByRole("listitem", { name: "Review requests" })).toContainText("No review link yet");
+  await appt.getByRole("switch", { name: "Appointment reminders" }).click();
+  await expect(appt.getByRole("switch", { name: "Appointment reminders" })).toHaveAttribute("aria-checked", "true");
+  if (shots) await page.screenshot({ path: `${shots}/auto-messages.png`, fullPage: true });
+  await appt.getByRole("switch", { name: "Appointment reminders" }).click();
+  await expect(appt.getByRole("switch", { name: "Appointment reminders" })).toHaveAttribute("aria-checked", "false");
 
   // Clean up so other tests' deals don't start this sequence.
   await page.goto("/drips?board=deal&stage=on_hold");

@@ -7,7 +7,7 @@ import { message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
 import * as S from "@/lib/services/drips";
 import { OPT_OUTS, type AutoKind, type OptOutKey } from "@/lib/auto-messages";
-import { setAutoOn } from "@/lib/services/auto-settings";
+import { saveAutoTiming, setAutoOn } from "@/lib/services/auto-settings";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -93,4 +93,12 @@ export async function stopDripAction(card: { dealId?: string; jobId?: string }) 
 export async function optOutsAction(customerId: string, _p: FormResult, fd: FormData) {
   const values = Object.fromEntries([...OPT_OUTS.map((o) => o.key), "emailSuppressed"].map((k) => [k, fd.get(k) === "on"])) as Record<OptOutKey | "emailSuppressed", boolean>;
   return run((u) => S.setOptOuts(u, customerId, values), "Opt-outs saved.", [`/customers/${customerId}`]);
+}
+
+export async function autoTimingAction(companyId: string, kind: Exclude<AutoKind, "drips">, _p: FormResult, fd: FormData) {
+  const num = (k: string) => (fd.has(k) ? Number(String(fd.get(k)).trim()) : undefined);
+  const values = Object.fromEntries(
+    Object.entries({ hoursBefore: num("hoursBefore"), daysBefore: num("daysBefore"), sendHour: num("sendHour"), daysAfterDue: num("daysAfterDue"), repeatDays: num("repeatDays"), maxReminders: num("maxReminders"), daysAfter: num("daysAfter") }).filter(([, v]) => v !== undefined),
+  );
+  return run((u) => saveAutoTiming(u, companyId, kind, { ...values, email: fd.get("email") === "on", sms: fd.get("sms") === "on" }), "Saved.", ["/settings"]);
 }

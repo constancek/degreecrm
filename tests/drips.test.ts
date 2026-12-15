@@ -221,7 +221,7 @@ describe("sending", () => {
 
     // Company switch off: skipped.
     await setAutoOn(owner, "bulldog", "drips", false);
-    expect((await autoSettings(owner, "bulldog")).find((k) => k.key === "drips")!.on).toBe(false);
+    expect((await autoSettings(owner, "bulldog")).kinds.find((k) => k.key === "drips")!.on).toBe(false);
     await D.runDueDrips(TUESDAY_11AM);
     expect((await db.dripSend.findUniqueOrThrow({ where: { id: hello.id } })).note).toMatch(/switched off/);
     await setAutoOn(owner, "bulldog", "drips", true);

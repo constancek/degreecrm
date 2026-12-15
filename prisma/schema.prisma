@@ -80,6 +80,8 @@ model Company {
   notifyOff          String[]          @default([])
   /// Automatic customer messages switched off for the whole company (lib/auto-messages.ts keys: drips, ...).
   autoOff            String[]          @default([])
+  /// Timing and switches of the other automatic messages (lib/auto-messages.ts AutoConfig).
+  autoConfig         Json              @default("{}")
   dripSequences      DripSequence[]
   messageTemplates   MessageTemplate[]
   outboundMessages   OutboundMessage[]
@@ -2865,4 +2867,23 @@ model DripSend {
 
   @@unique([enrollmentId, stepId])
   @@index([status, dueAt])
+}
+
+/// One automatic message (reminder / review request) already handled for a record, so it never goes twice.
+model AutoMessageLog {
+  id        String   @id @default(cuid())
+  companyId String
+  /// appointment_reminders | job_reminders | invoice_reminders | review_requests
+  kind      String
+  /// "deal:<id>" | "appointment:<id>" | "job:<id>" | "invoice:<id>"
+  recordId  String
+  /// Which one (e.g. the appointment time it was for, or "1", "2" for invoice reminders).
+  key       String
+  /// sent | skipped
+  status    String
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([kind, recordId, key])
+  @@index([companyId, kind])
 }

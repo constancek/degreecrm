@@ -5,11 +5,45 @@
 
 export const AUTO_KINDS = {
   drips: { label: "Drips", help: "Email and text sequences that start when a deal or job enters a stage (Drips page)." },
+  appointment_reminders: { label: "Appointment reminders", help: "Before each estimate visit and appointment, to the contact." },
+  job_reminders: { label: "Job reminders", help: "Before a job's start date, to the customer." },
+  invoice_reminders: { label: "Invoice reminders", help: "After a sent invoice's due date while it has a balance." },
+  review_requests: { label: "Review requests", help: "After a job is set to Completed, with the review link (Settings -> Proposal page)." },
 } as const;
 export type AutoKind = keyof typeof AUTO_KINDS;
 export const AUTO_KEYS = Object.keys(AUTO_KINDS) as AutoKind[];
 
-export const autoOn = (company: { autoOff: string[] }, kind: AutoKind) => !company.autoOff.includes(kind);
+/** Timing per kind (Company.autoConfig). Everything but drips starts switched off. */
+export type AutoConfig = {
+  appointment_reminders: { on: boolean; hoursBefore: number; email: boolean; sms: boolean };
+  job_reminders: { on: boolean; daysBefore: number; sendHour: number; email: boolean; sms: boolean };
+  invoice_reminders: { on: boolean; daysAfterDue: number; repeatDays: number; maxReminders: number; email: boolean; sms: boolean };
+  review_requests: { on: boolean; daysAfter: number; email: boolean; sms: boolean };
+};
+export const AUTO_DEFAULTS: AutoConfig = {
+  appointment_reminders: { on: false, hoursBefore: 24, email: true, sms: true },
+  job_reminders: { on: false, daysBefore: 1, sendHour: 17, email: true, sms: true },
+  invoice_reminders: { on: false, daysAfterDue: 3, repeatDays: 7, maxReminders: 3, email: true, sms: false },
+  review_requests: { on: false, daysAfter: 1, email: true, sms: true },
+};
+
+const int = (v: unknown, d: number, min: number, max: number) => (typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : d);
+const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
+
+/** The stored settings with defaults filled in and out-of-range numbers replaced. */
+export function autoConfig(raw: unknown): AutoConfig {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, Record<string, unknown> | undefined>;
+  const a = r.appointment_reminders ?? {}, j = r.job_reminders ?? {}, i = r.invoice_reminders ?? {}, v = r.review_requests ?? {};
+  const D = AUTO_DEFAULTS;
+  return {
+    appointment_reminders: { on: bool(a.on, false), hoursBefore: int(a.hoursBefore, D.appointment_reminders.hoursBefore, 1, 168), email: bool(a.email, true), sms: bool(a.sms, true) },
+    job_reminders: { on: bool(j.on, false), daysBefore: int(j.daysBefore, D.job_reminders.daysBefore, 0, 14), sendHour: int(j.sendHour, D.job_reminders.sendHour, 7, 20), email: bool(j.email, true), sms: bool(j.sms, true) },
+    invoice_reminders: { on: bool(i.on, false), daysAfterDue: int(i.daysAfterDue, D.invoice_reminders.daysAfterDue, 0, 90), repeatDays: int(i.repeatDays, D.invoice_reminders.repeatDays, 1, 60), maxReminders: int(i.maxReminders, D.invoice_reminders.maxReminders, 1, 10), email: bool(i.email, true), sms: bool(i.sms, false) },
+    review_requests: { on: bool(v.on, false), daysAfter: int(v.daysAfter, D.review_requests.daysAfter, 0, 30), email: bool(v.email, true), sms: bool(v.sms, true) },
+  };
+}
+
+export const autoOn = (company: { autoOff: string[]; autoConfig?: unknown }, kind: AutoKind) => (kind === "drips" ? !company.autoOff.includes("drips") : autoConfig(company.autoConfig)[kind].on);
 
 export type OptOuts = { smsOptOut: boolean; dripsOff: boolean; blastsOff: boolean; remindersOff: boolean; emailOptOut: boolean; emailSuppressed: boolean };
 
@@ -24,7 +58,7 @@ export const OPT_OUTS = [
 export type OptOutKey = (typeof OPT_OUTS)[number]["key"];
 
 /** Why this automatic message can't go to this contact, or null. `kind` = which opt-out applies besides the channel ones. */
-export function optOutReason(c: OptOuts, channel: "email" | "sms", kind: "drip" | "blast" | "reminder"): string | null {
+export function optOutReason(c: OptOuts, channel: "email" | "sms", kind: "drip" | "blast" | "reminder" | "other"): string | null {
   if (kind === "drip" && c.dripsOff) return "the contact opted out of drips";
   if (kind === "blast" && c.blastsOff) return "the contact opted out of blasts";
   if (kind === "reminder" && c.remindersOff) return "the contact opted out of reminders";
