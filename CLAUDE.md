@@ -303,6 +303,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   public go.<host>/book/<slug> (+ /privacy, /terms; framable anywhere) -> `submitAppointmentRequest`: contact (a known one is never changed), deal in
   estimate_requested, `AppointmentRequest` (`clientId` = idempotent), photos on the deal, the form's drip (`switchDealDrip`). /book alone is Degree's
   (booking.ts). Message kind "booking_link" (recordId = form id). Portal menu: `portalMenuFor` / components/portal/portal-menu.tsx.
+- Metrics (Phase 9, Bulldog, owner): lib/metrics.ts (pure: periods, report columns + filters) + services/metrics.ts; /metrics and /metrics/reports
+  (+ /export CSV). A sale = approved proposal or change order (approval day) + sent invoice for a job that never had an approved proposal.
+  Closing ratio = proposals sent in the period that were approved, whenever. Nothing is stored; /reports (money, owed, profit) is separate.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

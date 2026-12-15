@@ -112,6 +112,7 @@ const NAV: Record<"service" | "remodel", { title?: string; items: Item[] }[]> =
           { href: "/crew", label: "Crew", icon: "users" },
           { href: "/pay", label: "Pay", icon: "dollar" },
           { href: "/timesheets", label: "Timesheets", icon: "clock" },
+          { href: "/metrics", label: "Metrics", icon: "chart", owner: true },
           { href: "/reports", label: "Reports", icon: "chart", owner: true },
           { href: "/job-costing", label: "Job costing", icon: "dollar", owner: true },
         ],

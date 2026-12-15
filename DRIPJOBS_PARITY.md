@@ -174,8 +174,8 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 
 | # | Feature | DripJobs | We have | Status |
 |---|---|---|---|---|
-| J1 | Metrics | Date range, insights, table / chart | Home goals + Reports | partial |
-| J2 | Reports | Leads, leads by source, proposals sent, leads → appointments, sales by source / salesperson / zip / crew / product, closing ratio by salesperson / source / zip, closed deals; filters; CSV | Money, owed, job profit, sales, contracts | partial |
+| J1 | Metrics | Date range, insights, table / chart | Phase 9: /metrics (menu "Metrics", owner): periods + own dates; sales, jobs won, average job size, closing ratio, set rate, appointments; plain-English insights worked out from the records (not AI); ten cards (leads by source, leads to appointments, sales and closing ratio by source / salesperson / ZIP, sales by crew / product), table or chart, each row opens its report; print or save as PDF (whole page; DripJobs has a PDF per card). Production-rate cards not copied. `tests/metrics.test.ts`, `e2e/metrics.spec.ts`. Compared with DripJobs (screenshots, private) | have |
+| J2 | Reports | Leads, leads by source, proposals sent, leads → appointments, sales by source / salesperson / zip / crew / product, closing ratio by salesperson / source / zip, closed deals; filters; CSV | Phase 9: /metrics/reports: Leads, Closed Deals, Sales, Production, Total Proposals Sent, with DripJobs' filters, dates, count + total, CSV. Money, owed, job profit stay in /reports | have |
 | J3 | Activity | Emails, invoices, proposals, SMS feed | Activity feed | have |
 
 ## K. Settings & admin
