@@ -9,9 +9,13 @@ test("bill part of a contract, the customer opens it, the office records the pay
   await expect(page.getByRole("heading", { name: "Jobs", exact: true })).toBeVisible();
   const stamp = Date.now();
 
+  await page.goto("/settings?section=company");
+  const info = page.getByRole("form", { name: /: company information$/ });
+  await info.getByLabel("Company address, printed on invoices and proposals").fill("100 Test Street\nCincinnati, OH 45202");
+  await info.getByRole("button", { name: "Save" }).click();
+  await expect(info.getByRole("status")).toHaveText("Saved");
   await page.goto("/settings?section=invoices");
   await page.getByText(/: invoices and proposals$/).click();
-  await page.getByLabel("Company address, printed on invoices and proposals").fill("100 Test Street\nCincinnati, OH 45202");
   await page.getByLabel("How to pay, printed on every invoice").fill("Checks to Bulldog Remodel Group");
   await page.locator("form", { has: page.getByLabel("Days until due") }).getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();

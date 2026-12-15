@@ -50,6 +50,14 @@ model Company {
   payInstructions     String               @default("")
   /// Mailing address printed on invoices and proposals (lines as typed).
   address             String               @default("")
+  /// Settings -> Company (services/company-info.ts). The license prints under the address on PDFs; the tax registration number on
+  /// invoices when showTaxReg. Billing = where checks go; blank = the company's own name and address.
+  businessType        String               @default("")
+  licenseNumber       String               @default("")
+  taxRegNumber        String               @default("")
+  showTaxReg          Boolean              @default(false)
+  billingName         String               @default("")
+  billingAddress      String               @default("")
   /// Logo on invoices and proposals (private blob, served by /brand/logo?company=<id>). Degree's customer pages use its profile logo.
   logoPath            String?
   logoVersion         Int                  @default(0)
@@ -2283,19 +2291,23 @@ model QuoteSectionTemplate {
 
 /// Bulldog's products and services, picked when adding a proposal line.
 model CatalogItem {
-  id          String   @id @default(cuid())
-  companyId   String
-  name        String
-  description String   @default("")
-  unit        String   @default("ea")
-  unitCents   Int      @default(0)
-  taxable     Boolean  @default(true)
+  id           String   @id @default(cuid())
+  companyId    String
+  name         String
+  description  String   @default("")
+  unit         String   @default("ea")
+  unitCents    Int      @default(0)
+  taxable      Boolean  @default(true)
   /// "product" or "service".
-  kind        String   @default("service")
-  active      Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  importRef   String?  @unique
+  kind         String   @default("service")
+  /// Free text; the list of categories is whatever the items use.
+  category     String   @default("")
+  sku          String   @default("")
+  manufacturer String   @default("")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  importRef    String?  @unique
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 

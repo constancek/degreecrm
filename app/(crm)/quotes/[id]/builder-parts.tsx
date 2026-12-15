@@ -15,7 +15,7 @@ const toDollars = (c: number) => (c ? (c / 100).toFixed(2) : "");
 const toPct = (bps: number) => String(bps / 100);
 
 export type ItemValue = { name: string; description: string; qty: number; unit: string; unitCents: number; taxable: boolean; optional: boolean; textOnly: boolean; packageId: string | null; kind?: string; measurements?: Measurements };
-export type CatalogOption = { id: string; name: string; description: string; unit: string; unitCents: number; taxable: boolean; kind?: string };
+export type CatalogOption = { id: string; name: string; description: string; unit: string; unitCents: number; taxable: boolean; kind?: string; category?: string; sku?: string };
 
 function DialogShell({ title, onClose, action, submit = "Save", wide, children }: { title: string; onClose: () => void; action: FormAction; submit?: string; wide?: boolean; children: React.ReactNode }) {
   const { state, pending, onSubmit } = useKeepForm<{ error?: string; ok?: string }>(action, onClose);
@@ -407,7 +407,7 @@ export function StaffApprove({ action, packages, optional, customerName }: { act
 export function AddMultipleDialog({ action, catalog, packages }: { action: FormAction; catalog: CatalogOption[]; packages: { id: string; name: string }[] }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const shown = catalog.filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = catalog.filter((c) => `${c.name} ${c.category ?? ""} ${c.sku ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
       <button type="button" className="btn-secondary" onClick={() => setOpen(true)} disabled={catalog.length === 0} title={catalog.length === 0 ? "Add products and services first" : undefined}>

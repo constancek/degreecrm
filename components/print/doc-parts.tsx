@@ -93,7 +93,7 @@ export const DOC_CSS = `
 .doc .sig-img { max-height: 70px; }
 `;
 
-export type DocCompany = { name: string; legalName: string; phone: string; address: string; color: string; logo: string | null };
+export type DocCompany = { name: string; legalName: string; phone: string; address: string; /** Contractor license, printed under the phone; blank = none. */ license: string; color: string; logo: string | null };
 
 /** Plain text keeps its line breaks; markdown lists and bold still work. */
 export function Md({ children, className = "md" }: { children: string; className?: string }) {
@@ -130,6 +130,7 @@ export function DocHead({ company, title, meta, stamp }: { company: DocCompany; 
           <div className="muted small">
             <Lines text={company.address} />
             {company.phone && <div>{company.phone}</div>}
+            {company.license && <div>License {company.license}</div>}
           </div>
         </div>
       </div>

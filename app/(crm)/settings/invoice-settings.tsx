@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { ActionButton } from "@/components/ui/action-button";
 import { ErrorText, useKeepForm } from "@/lib/client/use-keep-form";
 import { removeCompanyLogoAction, saveInvoiceSettingsAction, uploadCompanyLogoAction } from "../invoice-actions";
 
-export function InvoiceSettings({ companyId, name, payInstructions, dueDays, address, logo }: { companyId: string; name: string; payInstructions: string; dueDays: number; address: string; logo: string | null }) {
+export function InvoiceSettings({ companyId, name, payInstructions, dueDays, logo }: { companyId: string; name: string; payInstructions: string; dueDays: number; logo: string | null }) {
   const { state, pending, onSubmit } = useKeepForm(saveInvoiceSettingsAction.bind(null, companyId));
   const [logoState, logoAction, logoPending] = useActionState(uploadCompanyLogoAction.bind(null, companyId), undefined);
   return (
@@ -41,10 +42,13 @@ export function InvoiceSettings({ companyId, name, payInstructions, dueDays, add
           )}
         </div>
         <form onSubmit={onSubmit} className="mt-4 space-y-3">
-          <label className="block">
-            <span className="label">Company address, printed on invoices and proposals</span>
-            <textarea name="address" rows={3} maxLength={300} className="input" defaultValue={address} placeholder={"Street\nSuite\nCity, State ZIP"} />
-          </label>
+          <p className="text-sm text-gray-600">
+            The address, license number and tax registration number are in{" "}
+            <Link href="/settings?section=company" className="text-brand underline">
+              Company
+            </Link>
+            .
+          </p>
           <label className="block">
             <span className="label">How to pay, printed on every invoice</span>
             <textarea name="payInstructions" rows={3} maxLength={2000} className="input" defaultValue={payInstructions} placeholder="Who to make checks out to, where to mail them, Zelle details" />

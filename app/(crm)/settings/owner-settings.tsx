@@ -44,7 +44,7 @@ export function CompanySettings({
 
   return (
     <section className="card p-4">
-      <h2 className="font-semibold">Company</h2>
+      <h2 className="font-semibold">{company.name}: company details</h2>
       <p className="mt-1 text-sm text-gray-600">Shown on proposals, the PDF and client pages.</p>
 
       <div className="mt-4 flex flex-wrap items-center gap-4">

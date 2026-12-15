@@ -63,7 +63,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
   const address = p ? [p.street, p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
   const ro = !q.editable;
   const pkgs = q.packages.map((x) => ({ id: x.id, name: x.name }));
-  const cat = catalog.map((x) => ({ id: x.id, name: x.name, description: x.description, unit: x.unit, unitCents: x.unitCents, taxable: x.taxable, kind: x.kind }));
+  const cat = catalog.map((x) => ({ id: x.id, name: x.name, description: x.description, unit: x.unit, unitCents: x.unitCents, taxable: x.taxable, kind: x.kind, category: x.category, sku: x.sku }));
   const addrText = (a: { street: string; unit: string | null; city: string; state: string; zip: string | null }) => [[a.street, a.unit].filter(Boolean).join(" "), a.city, [a.state, a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const status = q.expired ? "Expired" : QUOTE_STATUS_LABEL[q.status];
   const optional = optionalItems(q.items, null).concat(q.items.filter((i) => i.optional && i.packageId));

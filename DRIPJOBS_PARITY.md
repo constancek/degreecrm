@@ -182,12 +182,12 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 
 | # | Feature | DripJobs | We have | Status |
 |---|---|---|---|---|
-| K1 | Company info | Name, short name, business type, time zone, license #, phone, tax rate, tax registration # on invoices, addresses, billing address | Name, phone, address, logo (Bulldog) | partial |
+| K1 | Company info | Name, short name, business type, time zone, license #, phone, tax rate, tax registration # on invoices, addresses, billing address | Phase 9: Settings -> Company: all of these; license number prints on proposal / change order / invoice PDFs, tax registration number on invoices (switch), billing address as "Remit to". Time zone is fixed to Eastern. `tests/catalog-company.test.ts`, `e2e/products-company.spec.ts`. Compared with DripJobs (screenshots, private) | have |
 | K2 | Brand | Logo icon + full logo, website, review URL, social profiles, accent colour, hero image | Logo + colour; rest built in code | partial |
 | K3 | Email settings | Reply email, BCC on receipt, custom email domain (verify) | Settings -> Email and texting: sender, reply email, BCC on receipt, test mode (2026-12-14). Verifying Bulldog's domain needs the email account | partial **[account]** |
 | K4 | Calendar settings | Event types, holiday region, banner shows crew / job total | Calendars, holidays | partial |
 | K5 | App settings | Contact tags, payment methods, lead sources, internal lead sources, default job start time, send times, default salesperson / PM / signatory, drips defaults, estimate settings | Lead sources, tags | partial |
-| K6 | Products / services | Type, category, SKU, status, taxable, units of measure, bulk set type/category/tax/status, duplicate, export | Catalog with import/export | partial |
+| K6 | Products / services | Type, category, SKU, status, taxable, units of measure, bulk set type/category/tax/status, duplicate, export | Phase 9: /quotes/products: filters (type, category, taxable, status, search), sortable columns, category (rename / join), SKU (one item each), manufacturer, unit suggestions, bulk change, duplicate, export all or ticked. Not copied: coverage rates, EPA / chemical fields, QuickBooks accounts; product photo and attachments not built. Same tests as K1 | have |
 | K7 | Users | Roles, status (active / pending / invite expired), invite | Team: owner / office / tech | partial |
 | K8 | My profile | Google Calendar sync (appointments, jobs), notifications by email/text, 2-step sign-in, email signature | Google sign-in + calendar | partial |
 | K9 | Card labels | Name, pipeline, colour | Same | have |

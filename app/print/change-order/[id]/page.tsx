@@ -50,6 +50,7 @@ export default async function PrintChangeOrder({ params, searchParams }: PagePro
                   <u>Phone:</u> {company.phone}
                 </div>
               )}
+              {company.license && <div>License {company.license}</div>}
             </div>
           </div>
         </div>

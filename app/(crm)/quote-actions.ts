@@ -8,6 +8,7 @@ import { dollars, signedDollars, message, type FormResult } from "@/lib/server/f
 import { requireOffice } from "@/lib/session";
 import { ValidationError } from "@/lib/services/actor";
 import * as Q from "@/lib/services/quotes";
+import { bulkCatalog, duplicateCatalogItem, renameCategory } from "@/lib/services/catalog";
 import { MEASUREMENTS } from "@/lib/quote-math";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
@@ -362,12 +363,48 @@ export async function deleteSectionTemplateAction(templateId: string) {
 export async function catalogAction(companyId: string, itemId: string | null, _prev: FormResult, fd: FormData) {
   const user = await requireOffice();
   try {
-    await Q.saveCatalogItem(user, companyId, itemId, { name: s(fd, "name"), description: s(fd, "description"), unit: s(fd, "unit"), unitCents: dollars(fd, "price", "Price"), taxable: on(fd, "taxable"), active: itemId ? on(fd, "active") : true, kind: s(fd, "kind") === "product" ? "product" : "service" });
+    await Q.saveCatalogItem(user, companyId, itemId, { name: s(fd, "name"), description: s(fd, "description"), unit: s(fd, "unit"), unitCents: dollars(fd, "price", "Price"), taxable: on(fd, "taxable"), active: itemId ? on(fd, "active") : true, kind: s(fd, "kind") === "product" ? "product" : "service", category: s(fd, "category"), sku: s(fd, "sku"), manufacturer: s(fd, "manufacturer") });
   } catch (err) {
     return { error: message(err) };
   }
   revalidatePath("/quotes/products");
   return { ok: "Saved" };
+}
+export async function duplicateCatalogAction(companyId: string, itemId: string) {
+  const user = await requireOffice();
+  try {
+    await duplicateCatalogItem(user, companyId, itemId);
+  } catch (err) {
+    return { error: message(err) };
+  }
+  revalidatePath("/quotes/products");
+}
+export async function renameCategoryAction(companyId: string, from: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  try {
+    await renameCategory(user, companyId, from, s(fd, "name"));
+  } catch (err) {
+    return { error: message(err) };
+  }
+  revalidatePath("/quotes/products");
+  return { ok: "Saved" };
+}
+/** The ticked rows (`id`); a field left on "Don't change" stays as it is. */
+export async function bulkCatalogAction(companyId: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  try {
+    const pick = <T extends string>(k: string, all: readonly T[]) => (all.includes(s(fd, k) as T) ? (s(fd, k) as T) : "");
+    const n = await bulkCatalog(user, companyId, fd.getAll("id").map(String), {
+      kind: pick("setKind", ["product", "service"] as const),
+      category: on(fd, "changeCategory") ? s(fd, "setCategory") : null,
+      taxable: pick("setTaxable", ["yes", "no"] as const),
+      status: pick("setStatus", ["active", "inactive"] as const),
+    });
+    revalidatePath("/quotes/products");
+    return { ok: `${n} changed` };
+  } catch (err) {
+    return { error: message(err) };
+  }
 }
 export async function deleteCatalogAction(companyId: string, itemId: string) {
   const user = await requireOffice();

@@ -4,12 +4,13 @@ import type { DocCompany, DocLook } from "@/components/print/doc-parts";
 import { DOC_FONTS, FOOTER_SIZES, LOGO_SIZES, SOCIALS, type DocStyle, type Socials } from "@/lib/company-look";
 
 /** A company row as printed on its invoices and proposals. */
-export function docCompany(c: { id: string; name: string; legalName: string; phone: string; address: string; color: string; logoPath: string | null; logoVersion: number }): DocCompany {
+export function docCompany(c: { id: string; name: string; legalName: string; phone: string; address: string; licenseNumber: string; color: string; logoPath: string | null; logoVersion: number }): DocCompany {
   return {
     name: c.name,
     legalName: c.legalName,
     phone: c.phone ? formatPhone(c.phone) : "",
     address: c.address,
+    license: c.licenseNumber,
     color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#c62a2a",
     logo: c.logoPath ? `/brand/logo?company=${c.id}&v=${c.logoVersion}` : null,
   };

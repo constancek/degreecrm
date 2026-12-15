@@ -13,6 +13,7 @@ import { getDiscordStages, setDiscordStages } from "@/lib/services/settings";
 import { STAGES } from "@/lib/stages";
 import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
 import { formatPhone } from "@/lib/phone";
+import { companyScope } from "@/lib/company-scope";
 import { getCompany } from "@/lib/services/company";
 import { PLACEHOLDER_KEY_TERMS, PLACEHOLDER_TERMS, currentTerms } from "@/lib/services/terms";
 import { listTaxRates } from "@/lib/services/tax";
@@ -67,6 +68,8 @@ import { AutomationSettings } from "./automations";
 import { CompanyNotifySettings, EmailSettings, MyNotifySettings, TemplateSettings } from "./message-settings";
 import { emailSettings, listTemplates } from "@/lib/services/messaging";
 import { notifySettings } from "@/lib/services/notify";
+import { BUSINESS_TYPES } from "@/lib/services/company-info";
+import { CompanyInfoSettings } from "./company-info";
 import { listCrews } from "@/lib/services/crews";
 import { CrewListSettings } from "./crew-list";
 
@@ -96,8 +99,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   }
 
   if (section === "company") {
-    const company = await getCompany();
-    return <CompanySettings company={company} phoneDisplay={formatPhone(company.phone)} alertPhoneDisplay={formatPhone(company.ownerAlertPhone)} />;
+    const [company, { current }] = await Promise.all([getCompany(), companyScope()]);
+    const remodel = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    return (
+      <div className="flex flex-col gap-4">
+        <div className={current.kind === "remodel" ? "order-last" : ""}>
+          <CompanySettings company={company} phoneDisplay={formatPhone(company.phone)} alertPhoneDisplay={formatPhone(company.ownerAlertPhone)} />
+        </div>
+        {remodel.map((c) => (
+          <CompanyInfoSettings key={c.id} company={{ ...c, phone: formatPhone(c.phone), tax: (c.quoteTaxBps / 100).toFixed(2) }} types={BUSINESS_TYPES} />
+        ))}
+      </div>
+    );
   }
 
   if (section === "terms") {
@@ -127,7 +140,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       <div className="space-y-4">
         <p className="text-sm text-gray-600">Degree of Comfort invoices come from QuickBooks; these settings are for Bulldog&apos;s own invoices.</p>
         {companies.map((c) => (
-          <InvoiceSettings key={c.id} companyId={c.id} name={c.name} payInstructions={c.payInstructions} dueDays={c.invoiceDueDays} address={c.address} logo={c.logoPath ? `/brand/logo?company=${c.id}&v=${c.logoVersion}` : null} />
+          <InvoiceSettings key={c.id} companyId={c.id} name={c.name} payInstructions={c.payInstructions} dueDays={c.invoiceDueDays} logo={c.logoPath ? `/brand/logo?company=${c.id}&v=${c.logoVersion}` : null} />
         ))}
       </div>
     );
@@ -150,7 +163,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     const looks = await Promise.all(companies.map((c) => companyLook(c.id)));
     return (
       <div className="space-y-4">
-        <p className="text-sm text-gray-600">How Bulldog&apos;s proposal, change order and invoice PDFs look. The logo and address are under Invoices.</p>
+        <p className="text-sm text-gray-600">How Bulldog&apos;s proposal, change order and invoice PDFs look. The logo is under Invoices; the address and license number are under Company.</p>
         {companies.map((c, i) => (
           <DocStyleSettings key={c.id} companyId={c.id} name={c.name} style={looks[i]!.docStyle} />
         ))}

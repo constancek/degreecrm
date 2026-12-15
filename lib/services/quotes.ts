@@ -17,6 +17,7 @@ import { formatPct, itemCents, measurementsOf, quoteTotals, type ClientQuote } f
 import type { Prisma } from "@/generated/prisma/client";
 import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
 import { recordActivity } from "./activity";
+import { catalogCategoryValue } from "./catalog";
 import { nextNumber, requireCompany } from "./companies";
 import { checkServiceable, getCustomer } from "./customers";
 import { easternYmd } from "./dispatch";
@@ -939,7 +940,7 @@ export async function deleteQuoteTemplate(actor: Actor, id: string) {
 
 // ---------- products & services ----------
 
-const catalogInput = z.object({ name: z.string().trim().min(1, "Give it a name").max(200), description: z.string().trim().max(20_000), unit: z.string().trim().max(20), unitCents: cents, taxable: z.boolean(), active: z.boolean(), kind: z.enum(["service", "product"]).default("service") });
+const catalogInput = z.object({ name: z.string().trim().min(1, "Give it a name").max(200), description: z.string().trim().max(20_000), unit: z.string().trim().max(20), unitCents: cents, taxable: z.boolean(), active: z.boolean(), kind: z.enum(["service", "product"]).default("service"), category: z.string().optional(), sku: z.string().trim().max(60, "Keep the SKU under 60 characters").optional(), manufacturer: z.string().trim().max(100).optional() });
 export type CatalogInput = z.input<typeof catalogInput>;
 
 export async function listCatalog(actor: Actor, companyId: string, opts: { all?: boolean; q?: string } = {}) {
@@ -951,7 +952,12 @@ export async function listCatalog(actor: Actor, companyId: string, opts: { all?:
 export async function saveCatalogItem(actor: Actor, companyId: string, id: string | null, raw: CatalogInput) {
   if (!isOwner(actor) && !canWorkIn(actor, companyId)) throw new ForbiddenError("Not allowed");
   await remodelCompany(actor, companyId);
-  const input = { ...catalogInput.parse(raw), unit: raw.unit.trim() || "ea" };
+  const parsed = catalogInput.parse(raw);
+  const input = { ...parsed, unit: parsed.unit || "ea", ...(parsed.category === undefined ? {} : { category: await catalogCategoryValue(companyId, parsed.category) }) };
+  if (input.sku) {
+    const same = await db.catalogItem.findFirst({ where: { companyId, sku: { equals: input.sku, mode: "insensitive" }, ...(id ? { id: { not: id } } : {}) }, select: { name: true } });
+    if (same) throw new ValidationError(`"${same.name}" already has that SKU`);
+  }
   if (id) {
     const { count } = await db.catalogItem.updateMany({ where: { id, companyId }, data: input });
     if (!count) throw new NotFoundError("Item not found");

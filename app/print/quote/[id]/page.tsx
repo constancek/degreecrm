@@ -171,6 +171,7 @@ export default async function PrintQuote({ params, searchParams }: PageProps<"/p
                   <u>Phone:</u> {company.phone}
                 </div>
               )}
+              {company.license && <div>License {company.license}</div>}
             </div>
           </div>
         </div>

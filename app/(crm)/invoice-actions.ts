@@ -106,7 +106,7 @@ export async function deleteInvoicePaymentAction(id: string, paymentId: string) 
 export async function saveInvoiceSettingsAction(companyId: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
   const user = await requireOffice();
   try {
-    await saveInvoiceSettings(user, companyId, { payInstructions: String(fd.get("payInstructions") ?? ""), invoiceDueDays: Number(String(fd.get("invoiceDueDays") ?? "").trim() || "NaN"), address: String(fd.get("address") ?? "") });
+    await saveInvoiceSettings(user, companyId, { payInstructions: String(fd.get("payInstructions") ?? ""), invoiceDueDays: Number(String(fd.get("invoiceDueDays") ?? "").trim() || "NaN") });
   } catch (e) {
     return { error: message(e) };
   }

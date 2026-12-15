@@ -17,7 +17,7 @@ test("Bulldog proposal: build it, customer picks a package and an add-on, signs;
   await d.getByLabel("Price ($)").fill("6400");
   await d.getByLabel("Description (scope of work)").fill("Scope of Work:\n1. Demo old tub\n2. Tile walls to ceiling");
   await d.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("cell", { name: new RegExp(`Tile shower ${stamp}`) })).toBeVisible();
+  await expect(page.getByRole("cell", { name: new RegExp(`^Tile shower ${stamp}`) })).toBeVisible();
 
   // New proposal for a new customer, from the Documents menu.
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Proposals" }).click();

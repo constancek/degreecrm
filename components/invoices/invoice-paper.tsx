@@ -35,6 +35,12 @@ export function InvoicePaper({ inv }: { inv: InvoiceView }) {
               <dd>{inv.salesperson.name}</dd>
             </>
           )}
+          {inv.company.showTaxReg && inv.company.taxRegNumber && (
+            <>
+              <dt className="text-gray-600">Tax registration</dt>
+              <dd>{inv.company.taxRegNumber}</dd>
+            </>
+          )}
         </dl>
       </div>
       <div className="mt-6">

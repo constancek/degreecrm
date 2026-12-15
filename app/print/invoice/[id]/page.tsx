@@ -9,6 +9,7 @@ import { formatPhone } from "@/lib/phone";
 import { docStyleOf, socialsOf } from "@/lib/company-look";
 import { docCompany, docLinks, docLook } from "@/lib/server/doc-company";
 import { SYSTEM } from "@/lib/services/actor";
+import { remitTo } from "@/lib/services/company-info";
 import { getInvoice } from "@/lib/services/invoices";
 
 export const metadata: Metadata = { title: { absolute: "Invoice" }, robots: { index: false } };
@@ -26,6 +27,7 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
   if (!inv || (inv.status === "draft" && !check.preview)) notFound();
   const company = docCompany(inv.company);
   const style = docStyleOf(inv.company.docStyle);
+  const remit = remitTo(inv.company);
   const cols = style.invoice.columns;
   const links = style.invoice.links ? docLinks({ website: inv.company.website, socials: socialsOf(inv.company.socials) }) : [];
   const c = inv.job.customer;
@@ -44,6 +46,7 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
           ["Invoice date", day(inv.issuedOn)],
           ["Due date", day(inv.dueOn)],
           ...(inv.salesperson ? [["Salesperson", inv.salesperson.name] as [string, string]] : []),
+          ...(inv.company.showTaxReg && inv.company.taxRegNumber ? [["Tax registration #", inv.company.taxRegNumber] as [string, string]] : []),
           ["Balance due", usd(inv.balanceCents), true],
         ]}
         stamp={stamp}
@@ -173,9 +176,9 @@ export default async function PrintInvoice({ params, searchParams }: PageProps<"
         <section className="section note">
           <h2>How to pay</h2>
           <Md className="">{inv.company.payInstructions}</Md>
-          {company.address && (
+          {remit && (
             <div className="small" style={{ marginTop: 6 }}>
-              <strong>Remit to:</strong> {company.legalName || company.name}, {company.address.split("\n").join(", ")}
+              <strong>Remit to:</strong> {remit.name}, {remit.address.split("\n").join(", ")}
             </div>
           )}
         </section>
