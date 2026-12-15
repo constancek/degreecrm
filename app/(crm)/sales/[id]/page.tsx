@@ -1,4 +1,6 @@
 import { DealSourceInput } from "../deal-fields";
+import { APPOINTMENT_TYPES, DEFAULT_COLOR, isAppointmentType, isEventColor } from "@/lib/appointment-types";
+import { ColorPicker } from "../../appointments/color-picker";
 import { RecordPhotos } from "@/app/(crm)/photos/record-photos";
 import { CustomFieldsCard } from "@/components/records/custom-fields-card";
 import { recordFields } from "@/lib/services/custom-fields";
@@ -40,7 +42,6 @@ import { TaskFields, TaskList } from "../../tasks/task-list";
 
 export const metadata: Metadata = { title: "Deal" };
 
-const APPOINTMENT_TYPES = ["On-Site Estimate", "Site Visit", "Project Walkthrough", "Scope Clarification", "Punch-Out", "Quality Control", "Payment Collection"];
 const fmt = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).format(d);
 const hhmm = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
 
@@ -180,6 +181,13 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
                       </select>
                     </label>
                   )}
+                  <div className="sm:col-span-2">
+                    <ColorPicker value={isEventColor(d.appointmentColor) ? d.appointmentColor : isAppointmentType(d.appointmentType) ? DEFAULT_COLOR[d.appointmentType] : "purple"} />
+                  </div>
+                  <label className="sm:col-span-2">
+                    <span className="label">Appointment Details</span>
+                    <textarea name="details" className="input" rows={2} maxLength={5000} defaultValue={d.appointmentDetails} />
+                  </label>
                   <p className="text-xs text-gray-500 sm:col-span-2">
                     Nothing is texted or emailed to the customer. The salesperson gets it in their Google Calendar if they&apos;ve connected it. Saving checks
                     for double booking first.
@@ -241,6 +249,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
                 {d.appointmentAt && (d.appointmentType || d.appointmentWith) && (
                   <div className="text-xs font-normal text-gray-500">{[d.appointmentType, d.appointmentWith && `with ${d.appointmentWith}`].filter(Boolean).join(" ")}</div>
                 )}
+                {d.appointmentAt && d.appointmentDetails && <div className="text-xs font-normal whitespace-pre-wrap text-gray-600">{d.appointmentDetails}</div>}
                 {d.appointmentAt && d.syncState === "synced" && <div className="text-xs font-normal text-gray-500">In their Google Calendar</div>}
                 {d.appointmentAt && d.syncState === "error" && <div className="text-xs font-normal text-amber-700">Google Calendar copy failed; retrying</div>}
               </dd>

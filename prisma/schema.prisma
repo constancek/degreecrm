@@ -123,6 +123,7 @@ model Company {
   statements       Statement[]
   businesses       Business[]
   savedViews       SavedView[]
+  appointments     Appointment[]
 }
 
 /// Last number handed out per sequence ("job_bulldog", "po").
@@ -217,6 +218,7 @@ model User {
   customersOwned Customer[]     @relation("CustomerOwner")
   dealsOwned     Deal[]         @relation("DealOwner")
   savedViews     SavedView[]
+  appointments   Appointment[]  @relation("AppointmentUser")
 }
 
 model Customer {
@@ -260,17 +262,18 @@ model Customer {
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 
-  properties Property[]
-  leads      Lead[]
-  activities Activity[]
-  messages   Message[]
-  jobs       Job[]
-  deals      Deal[]
-  contacts   CustomerContact[]
-  channels   CustomerChannel[]
-  primaryOf  Business[]        @relation("BusinessPrimary")
-  plans      CustomerPlan[]
-  recurring  RecurringWork[]
+  properties   Property[]
+  leads        Lead[]
+  activities   Activity[]
+  messages     Message[]
+  jobs         Job[]
+  deals        Deal[]
+  contacts     CustomerContact[]
+  channels     CustomerChannel[]
+  appointments Appointment[]
+  primaryOf    Business[]        @relation("BusinessPrimary")
+  plans        CustomerPlan[]
+  recurring    RecurringWork[]
 
   /// Where this record came from when copied in from another system, e.g. dj-contact:<id>. Stops double imports.
   importRef String? @unique
@@ -1852,6 +1855,10 @@ model Deal {
   syncError             String?
   appointmentType       String           @default("")
   appointmentWith       String           @default("")
+  /// Event colour on the Appointments calendar (lib/appointment-types.ts; "" = the type's usual colour).
+  appointmentColor      String           @default("")
+  /// "Appointment Details" from the New Appointment form.
+  appointmentDetails    String           @default("")
   /// The estimate (a Bulldog job) made for this deal; it becomes the job when the deal is won.
   jobId                 String?          @unique
   notes                 String           @default("")
@@ -2710,4 +2717,41 @@ model SavedView {
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, companyId, kind, name])
+}
+
+/// Bulldog appointments other than a deal's On-Site Estimate (DripJobs "New Appointment": Site Visit, Project
+/// Walkthrough, Scope Clarification, Punch-Out, Quality Control, Payment Collection). services/appointments.ts.
+model Appointment {
+  id                 String   @id @default(cuid())
+  companyId          String
+  company            Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customerId         String
+  customer           Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// One of APPOINTMENT_TYPES (lib/appointment-types.ts).
+  type               String
+  /// EVENT_COLORS key.
+  color              String   @default("")
+  /// Assigned to (owner or office staff); their Google Calendar gets a copy.
+  userId             String?
+  user               User?    @relation("AppointmentUser", fields: [userId], references: [id], onDelete: SetNull)
+  start              DateTime
+  end                DateTime
+  street             String   @default("")
+  unit               String   @default("")
+  city               String   @default("")
+  state              String   @default("")
+  zip                String   @default("")
+  details            String   @default("")
+  googleEventId      String?
+  googleEventOwnerId String?
+  /// none | pending | synced | skipped | error (bulldog-gcal.ts)
+  syncState          String   @default("none")
+  syncError          String?
+  createdByName      String   @default("")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([companyId, start])
+  @@index([customerId])
+  @@index([userId, start])
 }

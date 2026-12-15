@@ -10,11 +10,11 @@ import { easternYmd } from "@/lib/services/dispatch";
 import { bulkArchiveCustomersAction } from "../business-actions";
 
 type Row = Awaited<ReturnType<typeof listCustomers>>[number];
-export type ContactFilters = { q: string; tag: string; kind: string; source: string; owner: string; archived: boolean };
+export type ContactFilters = { q: string; tag: string; kind: string; source: string; owner: string; archived: boolean; business: boolean };
 
 /** Bulldog's contact list (DripJobs layout): filters over one table, bulk export / archive of the ticked rows. */
 export function ContactTable({ rows, f, sources, owners, balances, canExport }: { rows: Row[]; f: ContactFilters; sources: string[]; owners: { id: string; name: string }[]; balances: Map<string, number>; canExport: boolean }) {
-  const filtered = Boolean(f.q || f.tag || f.kind || f.source || f.owner || f.archived);
+  const filtered = Boolean(f.q || f.tag || f.kind || f.source || f.owner || f.archived || f.business);
   return (
     <>
       <form key={JSON.stringify(f)} action="/customers" aria-label="Filter contacts" className="mt-5 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-4">
@@ -45,6 +45,9 @@ export function ContactTable({ rows, f, sources, owners, balances, canExport }: 
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="archived" value="1" defaultChecked={f.archived} /> Show archived
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="business" value="1" defaultChecked={f.business} /> Show Business
+        </label>
         <button className="btn-primary ml-auto px-6">Filter</button>
         {filtered && (
           <Link href="/customers" className="btn-secondary">
@@ -56,7 +59,7 @@ export function ContactTable({ rows, f, sources, owners, balances, canExport }: 
         <p className="mt-4 rounded-lg border border-gray-200 p-6 text-sm text-gray-600">{filtered ? "No contacts match." : "No contacts yet. Add one, or import a list."}</p>
       ) : (
         <form action={bulkArchiveCustomersAction} aria-label="Contacts" className="mt-4">
-          <input type="hidden" name="back" value={new URLSearchParams(Object.entries({ q: f.q, tag: f.tag, kind: f.kind, source: f.source, owner: f.owner, archived: f.archived ? "1" : "" }).filter(([, v]) => v)).toString()} />
+          <input type="hidden" name="back" value={new URLSearchParams(Object.entries({ q: f.q, tag: f.tag, kind: f.kind, source: f.source, owner: f.owner, archived: f.archived ? "1" : "", business: f.business ? "1" : "" }).filter(([, v]) => v)).toString()} />
           <details className="relative mb-2 inline-block">
             <summary className="btn-secondary cursor-pointer list-none">Bulk actions</summary>
             <div className="absolute z-10 mt-1 grid min-w-48 gap-1 border bg-white p-2 shadow">
@@ -84,6 +87,7 @@ export function ContactTable({ rows, f, sources, owners, balances, canExport }: 
                   <th className="px-4 py-3">Salesperson</th>
                   <th className="px-4 py-3 text-right">Balance</th>
                   <th className="px-4 py-3">Created</th>
+                  {f.business && <th className="px-4 py-3">Business</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
@@ -124,6 +128,15 @@ export function ContactTable({ rows, f, sources, owners, balances, canExport }: 
                     <td className="px-4 py-3">{c.owner?.name ?? ""}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{formatCents(balances.get(c.id) ?? 0, { cents: true })}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{formatYmd(easternYmd(c.createdAt))}</td>
+                    {f.business && (
+                      <td className="px-4 py-3">
+                        {c.business && (
+                          <Link href={`/businesses/${c.business.id}`} className="text-brand hover:underline">
+                            {c.business.dba || c.business.legalName}
+                          </Link>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

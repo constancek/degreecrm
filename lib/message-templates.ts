@@ -120,6 +120,20 @@ export const TEMPLATES = {
     body: "Hi, please view the work order for {job-name}: {view-secret-work-order-button}",
     keywords: [...COMMON, "view-secret-work-order-button"],
   },
+  appointment_email: {
+    label: "Appointment Confirmation Email",
+    channel: "email",
+    subject: "Your {appointment-type} with {company-name}",
+    body: "Hi, {first-name}!\n\nThis confirms your {appointment-type} on {appointment-date} at {appointment-time}, at {appointment-location}, with {salesperson-name}.\n\nIf you have any questions or need to change the time, just reply to this email or call {company-phone}.\n\nThank you!\n{company-name}",
+    keywords: [...COMMON, "appointment-type", "appointment-date", "appointment-time", "appointment-location", "salesperson-name"],
+  },
+  appointment_sms: {
+    label: "Appointment Confirmation SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi, {first-name}! Your {appointment-type} with {company-name} is set for {appointment-date} at {appointment-time}, at {appointment-location}, with {salesperson-name}. Reply here if you have questions or need to change it.",
+    keywords: [...COMMON, "appointment-type", "appointment-date", "appointment-time", "appointment-location", "salesperson-name"],
+  },
 } as const satisfies Record<string, { label: string; channel: Channel; subject: string; body: string; keywords: string[] }>;
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATES) as TemplateKey[];

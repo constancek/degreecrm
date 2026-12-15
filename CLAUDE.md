@@ -258,6 +258,13 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   for both; `dealBoard` hides archived deals. services/sales-list.ts: rows, sort, paging, CSV, `setDealsArchived` (archive /
   Re-open), `SavedView` (per person + company: kind sales_columns | sales_filters; `filtersFrom` applies ?preset=). `Deal.ownerId`
   = salesperson (new deals: the contact's salesperson, else the maker). Keep dialogs out of the bulk `<form>` (buttons use `form=`).
+- Appointments (Phase 5 part 3, Bulldog): services/appointments.ts + lib/appointment-types.ts (7 DripJobs event types, 22 colours,
+  `DEFAULT_COLOR`). An On-Site Estimate is the deal's estimate visit (createAppointment makes the deal, then `scheduleDeal`; colour and
+  details on `Deal.appointmentColor/Details`); the other types are `Appointment` rows on a contact. `appointmentCalendar` merges both
+  for /appointments (Month / 3 Days) and the contact's Appointments tab. Confirmations only when ticked, via messaging.ts (templates
+  appointment_email / appointment_sms), logged as OutboundMessage kind "appointment". Google copy: bulldog-gcal `syncAppointment`
+  (crmItem "appointment:<id>"); conflicts.ts counts Appointment rows. Contact tabs: services/contact-tabs.ts +
+  app/(crm)/customers/[id]/contact-tabs.tsx (Bulldog only). Seed and test reset clear the table.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

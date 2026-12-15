@@ -2,7 +2,7 @@
 // Pure module: Settings shows it, services/notify.ts sends by it.
 
 export const NOTIFY_EVENTS = {
-  new_appointment: { label: "New appointment", help: "When an appointment is booked or set.", types: ["deal_appointment", "booking_request"] },
+  new_appointment: { label: "New appointment", help: "When an appointment is booked or set.", types: ["deal_appointment", "appointment_set", "booking_request"] },
   proposal_accepted: { label: "Proposal accepted", help: "When a customer accepts a proposal or signs an estimate.", types: ["quote_accepted", "proposal_signed"] },
   proposal_rejected: { label: "Proposal rejected", help: "When a customer declines a proposal or estimate.", types: ["quote_rejected", "estimate_declined"] },
   proposal_viewed: { label: "Proposal viewed", help: "When a customer opens a proposal or estimate.", types: ["quote_viewed", "proposal_viewed"] },

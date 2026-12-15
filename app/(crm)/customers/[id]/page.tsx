@@ -58,10 +58,19 @@ import {
 import { CustomerFields } from "../customer-fields";
 import { addChannelAction, archiveCustomerAction, labelAddressAction, removeChannelAction } from "../../business-actions";
 import { CONTACT_KIND_LABEL, contactKindOf, customerSource } from "@/lib/customer-source";
+import { contactTabs } from "@/lib/services/contact-tabs";
+import { appointmentSmsTemplate } from "@/lib/services/appointments";
+import { dealOwners } from "@/lib/services/deals";
+import { scheduleUsers } from "@/lib/services/job-schedule";
+import { dealSources } from "@/lib/services/sales-list";
+import { listLeadSources } from "@/lib/services/lead-sources";
+import { createAppointmentAction } from "../../appointment-actions";
+import { ContactTabPanel, contactTabLabels } from "./contact-tabs";
 
 export const metadata: Metadata = { title: "Customer" };
 
-const TABS = ["profile", "work", "plans", "activity"] as const;
+const TABS = ["profile", "work", "plans", "activity", "deals", "appointments", "invoices", "payments", "tasks", "files", "emails", "texts"] as const;
+const BULLDOG_ONLY: readonly string[] = ["deals", "appointments", "invoices", "payments", "tasks", "files", "emails", "texts"];
 type Tab = (typeof TABS)[number];
 
 export default async function CustomerPage({
@@ -71,7 +80,7 @@ export default async function CustomerPage({
   const user = await requireOffice();
   const { id } = await params;
   const asked = String((await searchParams).tab ?? "");
-  const tab: Tab = (TABS as readonly string[]).includes(asked)
+  let tab: Tab = (TABS as readonly string[]).includes(asked)
     ? (asked as Tab)
     : "profile";
   const c = await getCustomer(user, id).catch((e) => {
@@ -99,11 +108,37 @@ export default async function CustomerPage({
   const portal = bulldogLook && remodel ? await currentPortal(user, id, remodel.id) : null;
   const statements = bulldogLook && remodel ? await listStatements(user, remodel.id, id) : [];
   const extras = bulldogLook && remodel ? { sources: await contactSources(user, remodel.id), owners: await contactOwners(user) } : undefined;
+  if (!bulldogLook && BULLDOG_ONLY.includes(tab)) tab = "profile";
+  // Bulldog's contact tabs (DripJobs): deals, proposals/jobs, appointments, invoices, payments, tasks, files, messages.
+  const tabsData = bulldogLook && remodel ? await contactTabs(user, remodel.id, id, today) : null;
+  const apptProps =
+    tabsData && remodel && tab === "appointments"
+      ? await Promise.all([scheduleUsers(user, remodel.id), dealOwners(user, remodel.id), dealSources(user, remodel.id), appointmentSmsTemplate(remodel.id)]).then(([users, owners, sources, smsTemplate]) => ({
+          action: createAppointmentAction.bind(null, remodel.id),
+          contacts: [],
+          businesses: [],
+          users,
+          owners,
+          sources,
+          me: user.id,
+          day: today,
+          smsTemplate,
+        }))
+      : null;
+  const dealSourceNames = tabsData && remodel && tab === "deals" ? (await listLeadSources(user, remodel.id)).map((x) => x.name) : [];
   const PILL: Record<Tab, string> = {
     profile: "bg-violet-50",
     work: "bg-emerald-50",
     plans: "bg-sky-50",
     activity: "bg-amber-50",
+    deals: "bg-rose-50",
+    appointments: "bg-sky-50",
+    invoices: "bg-lime-50",
+    payments: "bg-teal-50",
+    tasks: "bg-orange-50",
+    files: "bg-stone-100",
+    emails: "bg-indigo-50",
+    texts: "bg-cyan-50",
   };
 
   const editDialog = (
@@ -138,6 +173,14 @@ export default async function CustomerPage({
     </FormDialog>
   );
   const [first, ...rest] = c.name.trim().split(/\s+/);
+  const navTabs: (readonly [Tab, string, number])[] = tabsData
+    ? contactTabLabels(tabsData, activity.length).map(([k, l]) => [k, l, 0] as const)
+    : [
+        ["profile", "Profile", 0],
+        ["work", "Jobs and leads", jobs.length + leads.length],
+        ...(service ? ([["plans", "Service plans", plans.length]] as const) : []),
+        ["activity", "Activity", 0],
+      ];
 
   return (
     <div
@@ -287,20 +330,7 @@ export default async function CustomerPage({
               : "flex gap-1 overflow-x-auto border-b border-gray-200"
           }
         >
-          {(
-            [
-              ["profile", bulldogLook ? "Information" : "Profile", 0],
-              [
-                "work",
-                bulldogLook ? "Jobs" : "Jobs and leads",
-                bulldogLook ? jobs.length : jobs.length + leads.length,
-              ],
-              ...(service && !bulldogLook
-                ? ([["plans", "Service plans", plans.length]] as const)
-                : []),
-              ["activity", bulldogLook ? "Notes" : "Activity", bulldogLook ? activity.length : 0],
-            ] as const
-          ).map(([key, label, count]) => (
+          {navTabs.map(([key, label, count]) => (
             <Link
               key={key}
               href={
@@ -316,7 +346,6 @@ export default async function CustomerPage({
               }
             >
               {label}
-              {bulldogLook && key !== "profile" && ` (${count})`}
               {!bulldogLook && count > 0 && (
                 <span className="ml-1.5 rounded-full bg-gray-100 px-1.5 text-xs text-gray-600">
                   {count}
@@ -325,7 +354,18 @@ export default async function CustomerPage({
             </Link>
           ))}
         </nav>
-        {tab === "work" && (
+        {tabsData && remodel && tab !== "profile" && tab !== "activity" && (
+          <ContactTabPanel
+            tab={tab}
+            d={tabsData}
+            customer={{ id, name: c.name }}
+            companyId={remodel.id}
+            companyShort={remodel.shortName}
+            sources={dealSourceNames}
+            appointment={apptProps ?? { action: createAppointmentAction.bind(null, remodel.id), contacts: [], businesses: [], users: [], owners: [], sources: [], me: user.id, day: today, smsTemplate: "" }}
+          />
+        )}
+        {!tabsData && tab === "work" && (
           <section className="card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold">Work</h2>

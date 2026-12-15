@@ -20,6 +20,7 @@ export async function GET(req: Request) {
     source: sp.get("source") ?? "",
     ownerId: sp.get("owner") ?? "",
     archived: sp.get("archived") === "1" || ids.length > 0,
+    withBusiness: sp.get("business") === "1" && !ids.length,
     ...(ids.length ? { ids } : {}),
   });
   const today = easternYmd(new Date());

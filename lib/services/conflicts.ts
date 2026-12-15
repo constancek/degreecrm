@@ -49,7 +49,7 @@ export type ConflictCheck = {
   intervals: Interval[];
   userIds: string[];
   crewIds: string[];
-  ignore?: { jobEventIds?: string[]; dealId?: string };
+  ignore?: { jobEventIds?: string[]; dealId?: string; appointmentId?: string };
 };
 
 /** Plain sentences, one per clash, e.g. "Sam Lee: Deck estimate (Pat Doe), Tue, Jan 12, 2:00 PM–3:00 PM". */
@@ -72,7 +72,7 @@ export async function findConflicts(check: ConflictCheck): Promise<string[]> {
   const out: string[] = [];
   const add = (who: string, what: string, i: Interval) => out.push(`${who}: ${what}, ${when(i)}`);
 
-  const [appointments, events, visits, meetings] = await Promise.all([
+  const [appointments, events, visits, meetings, appts] = await Promise.all([
     userIds.length
       ? db.deal.findMany({
           where: { appointmentUserId: { in: userIds }, appointmentAt: { lt: to, gt: new Date(from.getTime() - 24 * HOUR) }, ...(check.ignore?.dealId ? { NOT: { id: check.ignore.dealId } } : {}) },
@@ -95,11 +95,21 @@ export async function findConflicts(check: ConflictCheck): Promise<string[]> {
         })
       : [],
     userIds.length ? calendarEventsBetween(from, to, userIds) : [],
+    userIds.length
+      ? db.appointment.findMany({
+          where: { userId: { in: userIds }, start: { lt: to }, end: { gt: from }, ...(check.ignore?.appointmentId ? { NOT: { id: check.ignore.appointmentId } } : {}) },
+          select: { start: true, end: true, userId: true, type: true, customer: { select: { name: true } } },
+        })
+      : [],
   ]);
 
   for (const a of appointments) {
     const i = appointmentInterval({ appointmentAt: a.appointmentAt!, appointmentEnd: a.appointmentEnd });
     if (anyOverlap(intervals, i)) add(userName.get(a.appointmentUserId!) ?? "Salesperson", `${a.appointmentType || "Appointment"}, ${a.title} (${a.customer.name})`, i);
+  }
+  for (const a of appts) {
+    const i = { start: a.start, end: a.end };
+    if (anyOverlap(intervals, i)) add(userName.get(a.userId!) ?? "Someone", `${a.type} (${a.customer.name})`, i);
   }
   for (const e of events) {
     const hit = jobEventIntervals(e).find((i) => anyOverlap(intervals, i));

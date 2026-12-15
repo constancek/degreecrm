@@ -63,6 +63,7 @@ async function main() {
     db.recurringWork.deleteMany(),
     db.customerPlan.deleteMany(),
     db.planTemplate.deleteMany(),
+    db.appointment.deleteMany(),
     db.business.deleteMany(),
     db.customer.deleteMany(),
     db.user.deleteMany(),

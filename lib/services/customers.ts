@@ -35,6 +35,8 @@ export type CustomerListOptions = {
   ownerId?: string;
   /** Archived contacts too. */
   archived?: boolean;
+  /** "Show Business": only contacts that belong to a business. */
+  withBusiness?: boolean;
   /** Only these (bulk export). */
   ids?: string[];
 };
@@ -58,6 +60,7 @@ export async function listCustomers(actor: Actor, opts: CustomerListOptions) {
         await visible(actor),
         mine,
         opts.archived ? {} : { archivedAt: null },
+        opts.withBusiness ? { businessId: { not: null } } : {},
         opts.ids ? { id: { in: opts.ids } } : {},
         opts.tag ? { tags: { has: opts.tag } } : {},
         opts.kind ? kindWhere(opts.kind) : {},

@@ -87,7 +87,7 @@ export async function scheduleDealAction(id: string, _prev: FormResult, fd: Form
   const user = await requireOffice();
   try {
     const minutes = Number(s(fd, "minutes")) || 60;
-    const raw = { date: s(fd, "date"), time: s(fd, "time"), minutes, type: s(fd, "type"), with: s(fd, "with"), userId: s(fd, "userId") || null, calendarId: s(fd, "calendarId") || null };
+    const raw = { date: s(fd, "date"), time: s(fd, "time"), minutes, type: s(fd, "type"), with: s(fd, "with"), userId: s(fd, "userId") || null, calendarId: s(fd, "calendarId") || null, ...(fd.has("color") ? { color: s(fd, "color") } : {}), ...(fd.has("details") ? { details: s(fd, "details") } : {}) };
     if (fd.get("force") !== "1") {
       const conflicts = await appointmentConflicts(id, raw);
       if (conflicts.length) return { conflicts };

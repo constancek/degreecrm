@@ -95,6 +95,35 @@ export async function syncDealAppointment(id: string) {
   }
 }
 
+/** A Bulldog appointment (Site Visit, Punch-Out…) in the assigned person's main Google Calendar. */
+export async function syncAppointment(id: string) {
+  const a = await db.appointment.findUnique({ where: { id }, include: { customer: { select: { name: true, phone: true } } } });
+  if (!a) return;
+  try {
+    if (a.googleEventId && a.googleEventOwnerId && a.googleEventOwnerId !== a.userId) {
+      await removeFrom(a.googleEventOwnerId, a.googleEventId);
+      await db.appointment.update({ where: { id }, data: { googleEventId: null, googleEventOwnerId: null } });
+      a.googleEventId = null;
+    }
+    if (!a.userId) return void (await db.appointment.update({ where: { id }, data: { syncState: "skipped", syncError: "Nobody assigned" } }));
+    const rt = await tokenOf(a.userId);
+    if (!rt) return void (await db.appointment.update({ where: { id }, data: { syncState: "skipped", syncError: "They haven't connected Google Calendar" } }));
+    const eventId = await getCalendarClient().upsertEvent(rt, {
+      eventId: a.googleEventId,
+      summary: `${a.type}: ${a.customer.name}`,
+      location: [[a.street, a.unit].filter(Boolean).join(" "), a.city, [a.state, a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", "),
+      description: [a.customer.phone ? `Phone: ${a.customer.phone}` : "", a.details, `${appUrl()}/appointments/${a.id}`].filter(Boolean).join("\n"),
+      start: a.start,
+      end: a.end,
+      crmItem: `appointment:${a.id}`,
+    });
+    await db.appointment.update({ where: { id }, data: { googleEventId: eventId, googleEventOwnerId: a.userId, syncState: "synced", syncError: null } });
+  } catch (err) {
+    console.error("[bulldog gcal appointment row]", id, err);
+    await db.appointment.update({ where: { id }, data: { syncState: "error", syncError: err instanceof Error ? err.message.slice(0, 300) : "Google Calendar error" } });
+  }
+}
+
 /** Removes Google copies of items that are being deleted (best effort; logged on failure). */
 export async function removeGoogleCopies(rows: { googleEventId: string | null; googleEventOwnerId: string | null }[]) {
   for (const r of rows) {
@@ -109,13 +138,15 @@ export async function removeGoogleCopies(rows: { googleEventId: string | null; g
 /** Tick: retry pending and failed copies. */
 export async function syncPendingBulldog(limit = 25) {
   const cutoff = new Date(Date.now() - 30_000);
-  const [events, deals] = await Promise.all([
+  const [events, deals, appts] = await Promise.all([
     db.jobEvent.findMany({ where: { syncState: { in: ["pending", "error"] }, updatedAt: { lt: cutoff } }, select: { id: true }, take: limit }),
     db.deal.findMany({ where: { syncState: { in: ["pending", "error"] }, updatedAt: { lt: cutoff } }, select: { id: true }, take: limit }),
+    db.appointment.findMany({ where: { syncState: { in: ["pending", "error"] }, updatedAt: { lt: cutoff } }, select: { id: true }, take: limit }),
   ]);
   for (const e of events) await syncJobEvent(e.id);
   for (const d of deals) await syncDealAppointment(d.id);
-  return events.length + deals.length;
+  for (const a of appts) await syncAppointment(a.id);
+  return events.length + deals.length + appts.length;
 }
 
 /** After someone connects Google: queue their upcoming Bulldog items. */
@@ -123,6 +154,7 @@ export async function queueUpcomingFor(userId: string) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
   await db.jobEvent.updateMany({ where: { userId, endDate: { gte: today } }, data: { syncState: "pending" } });
   await db.deal.updateMany({ where: { appointmentUserId: userId, appointmentAt: { gt: new Date() } }, data: { syncState: "pending" } });
+  await db.appointment.updateMany({ where: { userId, start: { gt: new Date() } }, data: { syncState: "pending" } });
 }
 
 function toMinutes(hhmm: string) {

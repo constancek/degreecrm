@@ -46,12 +46,8 @@ test("Bulldog appointments and work orders lists", async ({ page }) => {
 
   await page.getByRole("link", { name: "Appointments", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Appointments" })).toBeVisible();
-  const day = page.getByRole("region", { name: "Tuesday, March 4" });
-  await expect(day.getByRole("link", { name: `Patio ${stamp}` })).toBeVisible();
-  await expect(day.getByText("10:15 AM")).toBeVisible();
-  await page.getByRole("link", { name: "Past 60 days" }).click();
-  await expect(page).toHaveURL(/show=past/);
-  await expect(page.getByRole("link", { name: `Patio ${stamp}` })).toHaveCount(0);
+  await page.goto("/appointments?date=2031-03-04");
+  await expect(page.getByLabel("Tue, Mar 4", { exact: true }).getByRole("link").filter({ hasText: `Reese ${stamp} - On-Site Estimate` })).toContainText("10:15 AM - 11:15 AM");
 
   // Owner: job costing lists the sold job with its price.
   await page.getByRole("link", { name: "Job costing", exact: true }).click();

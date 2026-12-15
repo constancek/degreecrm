@@ -19,6 +19,7 @@ import { scheduleUsers } from "./job-schedule";
 import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
 import { noteCardMoved } from "./automations";
 import { flushOutboxSoon } from "./outbox";
+import { isEventColor } from "@/lib/appointment-types";
 
 const DEAL_STAGES = Object.values(DEAL_STAGE_ENUM);
 const addDays = (ymd: string, n: number) => {
@@ -61,6 +62,9 @@ const appointmentInput = z.object({
   /** The salesperson (a staff member in this company). Their name fills "with". */
   userId: z.string().nullable().optional(),
   calendarId: z.string().nullable().optional(),
+  /** Event colour (lib/appointment-types.ts) and "Appointment Details"; left out = unchanged. */
+  color: z.string().refine((c) => c === "" || isEventColor(c), "Pick an event colour").optional(),
+  details: z.string().trim().max(5000).optional(),
 });
 
 /** Start and end of an appointment from the form, in Eastern time. */
@@ -280,7 +284,17 @@ export async function scheduleDeal(actor: Actor, id: string, raw: AppointmentInp
   await db.$transaction(async (tx) => {
     await tx.deal.update({
       where: { id },
-      data: { appointmentAt: at, appointmentEnd: end, appointmentType: input.type, appointmentWith: withName, appointmentUserId: input.userId ?? null, appointmentCalendarId: calendarId, syncState: "pending" },
+      data: {
+        appointmentAt: at,
+        appointmentEnd: end,
+        appointmentType: input.type,
+        appointmentWith: withName,
+        appointmentUserId: input.userId ?? null,
+        appointmentCalendarId: calendarId,
+        syncState: "pending",
+        ...(input.color !== undefined ? { appointmentColor: input.color } : {}),
+        ...(input.details !== undefined ? { appointmentDetails: input.details } : {}),
+      },
     });
     await recordActivity(tx, actor, { type: "deal_appointment", dealId: id, customerId: deal.customerId, body: `${input.type || "Appointment"} set for ${new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }).format(at)}${withName ? ` with ${withName}` : ""}` });
     if (dealStageIndex(deal.stage) < dealStageIndex("estimate_scheduled")) await setStage(tx, actor, deal, "estimate_scheduled");

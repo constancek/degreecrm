@@ -74,6 +74,13 @@ test("businesses and the fuller contact record: create, link a contact, contact 
   await expect(crow).toContainText(`Biz ${stamp} Rentals`);
   await page.goto(`/customers?q=${stamp}&kind=homeowner`);
   await expect(page.getByText("No contacts match.")).toBeVisible();
+  // Show Business: only contacts that belong to a business, with a Business column.
+  await page.goto(`/customers?q=${stamp}`);
+  await page.getByRole("checkbox", { name: "Show Business" }).check();
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page).toHaveURL(/business=1/);
+  await expect(page.getByRole("columnheader", { name: "Business" })).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(contact) })).toBeVisible();
   await page.goto(`/customers?q=${stamp}`);
   if (shots) await page.screenshot({ path: `${shots}/contact-list.png`, fullPage: true });
   await page.getByRole("checkbox", { name: `Select ${contact}` }).check();
