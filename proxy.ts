@@ -35,16 +35,17 @@ export function proxy(request: NextRequest) {
     if (!isClientPath(pathname)) return new NextResponse("Not found", { status: 404, headers: NOINDEX });
   } else if (site === "app") {
     // Client pages live on go. only.
-    if (/^\/(p|i|q|co|portal|onboard|api\/onboard)\//.test(pathname)) return new NextResponse("Not found", { status: 404, headers: NOINDEX });
+    if (/^\/(p|i|q|co|portal|onboard|book|api\/onboard)\//.test(pathname)) return new NextResponse("Not found", { status: 404, headers: NOINDEX });
   } else {
     return new NextResponse("Not found", { status: 404, headers: NOINDEX });
   }
 
   const res = NextResponse.next();
   for (const [k, v] of Object.entries(NOINDEX)) res.headers.set(k, v);
-  // Only the booking form may be embedded, and only on our own website(s). Everything else: no framing.
+  // Only booking forms may be embedded: Degree's on our own website(s), Bulldog's (/book/<slug>, no sign-in behind it) on
+  // whichever site the owner pastes the code into. Everything else: no framing.
   const allowed = (process.env.INTAKE_ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean).join(" ");
-  res.headers.set("Content-Security-Policy", pathname === "/book" ? `frame-ancestors 'self' ${allowed}` : "frame-ancestors 'none'");
+  res.headers.set("Content-Security-Policy", pathname === "/book" ? `frame-ancestors 'self' ${allowed}` : /^\/book\/[a-z0-9-]+$/.test(pathname) ? "frame-ancestors *" : "frame-ancestors 'none'");
   return res;
 }
 

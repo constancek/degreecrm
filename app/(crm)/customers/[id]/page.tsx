@@ -65,6 +65,7 @@ import { scheduleUsers } from "@/lib/services/job-schedule";
 import { dealSources } from "@/lib/services/sales-list";
 import { listLeadSources } from "@/lib/services/lead-sources";
 import { createAppointmentAction } from "../../appointment-actions";
+import { bookingLinkDraft } from "@/lib/services/booking-forms";
 import { ContactTabPanel, contactTabLabels } from "./contact-tabs";
 import { OPT_OUTS } from "@/lib/auto-messages";
 import { optOutsAction } from "../../drip-actions";
@@ -127,6 +128,7 @@ export default async function CustomerPage({
           smsTemplate,
         }))
       : null;
+  const bookingLink = tabsData && remodel && tab === "appointments" ? await bookingLinkDraft(user, remodel.id) : null;
   const dealSourceNames = tabsData && remodel && tab === "deals" ? (await listLeadSources(user, remodel.id)).map((x) => x.name) : [];
   const PILL: Record<Tab, string> = {
     profile: "bg-violet-50",
@@ -386,7 +388,8 @@ export default async function CustomerPage({
           <ContactTabPanel
             tab={tab}
             d={tabsData}
-            customer={{ id, name: c.name }}
+            customer={{ id, name: c.name, email: c.email, phone: c.phone }}
+            bookingLink={bookingLink}
             companyId={remodel.id}
             companyShort={remodel.shortName}
             sources={dealSourceNames}

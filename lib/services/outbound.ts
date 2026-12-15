@@ -24,6 +24,7 @@ const KIND_NOUN: Record<MessageKind, string> = {
   receipt: "Receipt",
   statement: "Statement",
   work_order: "Work order",
+  booking_link: "Booking link",
 };
 const PDF_KIND: Partial<Record<MessageKind, PrintDoc>> = { quote: "quote", change_order: "change-order", change_order_accepted: "change-order", invoice: "invoice", payment_request: "invoice", statement: "statement" };
 const money = (c: number) => formatCents(c, { cents: true });
@@ -108,6 +109,12 @@ async function subject(actor: Actor, kind: MessageKind, id: string, sender: stri
     const values = { ...base(st.company, st.customer, noJob), "job-name": undefined, "statement-balance": money(st.totals.balanceCents), "statement-period": period };
     return { companyId: st.company.id, company: st.company, jobId: null, customerId: st.customer.id, number: `for ${st.customer.name}`, link: st.link, customer: st.customer as Customer, values };
   }
+  if (kind === "booking_link") {
+    const form = await db.bookingForm.findUnique({ where: { id }, include: { company: true } });
+    if (!form || !canWorkIn(actor, form.companyId)) throw new NotFoundError("Booking form not found");
+    const noJob = { id: "", title: "", number: null };
+    return { companyId: form.companyId, company: form.company, jobId: null, number: `(${form.name})`, link: `${clientUrl()}/book/${form.slug}`, customer: null as Customer, values: { ...base(form.company, null, noJob), "job-name": undefined } };
+  }
   // Crew work order: goes to a crew member, by the job's secret link.
   const job = await db.job.findUnique({ where: { id }, include: { company: true } });
   if (!job || !canWorkIn(actor, job.companyId) || job.company.kind !== "remodel") throw new NotFoundError("Job not found");
@@ -186,6 +193,9 @@ export async function sendMessage(actor: Actor, kind: MessageKind, id: string, r
     if (input.body.length > 1600) throw new ValidationError("Texts can be up to 1,600 characters");
     if (!textClientFor(s.company)) throw new ValidationError(`${s.company.shortName} has no texting number in Settings yet`);
   }
+  // A booking link goes to whoever the office typed; when that's a contact, their choice about texts counts.
+  const contact = kind === "booking_link" ? await db.customer.findFirst({ where: input.channel === "sms" ? { phone: to } : { email: to.toLowerCase() }, orderBy: { createdAt: "asc" }, select: { id: true, smsOptOut: true } }) : null;
+  if (input.channel === "sms" && contact?.smsOptOut) throw new ValidationError("This contact asked not to get texts");
   for (const r of [to, ...cc]) {
     const blocked = blockedReason(s.company, input.channel, r);
     if (blocked) throw new ValidationError(blocked);
@@ -199,6 +209,7 @@ export async function sendMessage(actor: Actor, kind: MessageKind, id: string, r
       kind,
       recordId: id,
       jobId: s.jobId,
+      customerId: contact?.id ?? null,
       channel: input.channel,
       to,
       cc: cc.join(", "),
@@ -211,7 +222,7 @@ export async function sendMessage(actor: Actor, kind: MessageKind, id: string, r
     },
   });
   if (later) {
-    await recordActivity(db, actor, { ...on(kind, id, s.jobId, "customerId" in s ? s.customerId : undefined), type: "message_scheduled", body: `${KIND_NOUN[kind]} ${s.number}: ${input.channel === "email" ? "email" : "text"} to ${to} scheduled for ${easternWhen(input.sendAt!)}` });
+    await recordActivity(db, actor, { ...on(kind, id, s.jobId, contact?.id ?? ("customerId" in s ? s.customerId : undefined)), type: "message_scheduled", body: `${KIND_NOUN[kind]} ${s.number}: ${input.channel === "email" ? "email" : "text"} to ${to} scheduled for ${easternWhen(input.sendAt!)}` });
     return { id: msg.id, scheduled: true };
   }
   const err = await deliverOutbound(msg.id, actor);
@@ -248,7 +259,7 @@ export async function deliverOutbound(id: string, actor: Actor = SYSTEM("Schedul
       await sendEmailAs(s.company, { to: m.to, cc: m.cc ? m.cc.split(", ") : undefined, bcc: bccTo, subject: subjectLine, text: emailText(body, s.link), html: emailHtml(body, s.link), attachments });
     }
     await db.outboundMessage.update({ where: { id }, data: { status: "sent", sentAt: new Date(), error: null } });
-    await recordActivity(db, by, { ...on(kind, m.recordId, s.jobId, "customerId" in s ? s.customerId : undefined), type: m.channel === "email" ? "message_emailed" : "message_texted", body: `${KIND_NOUN[kind]} ${s.number} ${m.channel === "email" ? "emailed" : "texted"} to ${m.to}` });
+    await recordActivity(db, by, { ...on(kind, m.recordId, s.jobId, m.customerId ?? ("customerId" in s ? s.customerId : undefined)), type: m.channel === "email" ? "message_emailed" : "message_texted", body: `${KIND_NOUN[kind]} ${s.number} ${m.channel === "email" ? "emailed" : "texted"} to ${m.to}` });
     return null;
   } catch (e) {
     const reason = e instanceof ValidationError || e instanceof NotFoundError ? e.message : "It didn't go through. Try again, or copy the link and send it yourself.";
@@ -278,7 +289,7 @@ async function subjectAccess(actor: Actor, kind: MessageKind, id: string) {
     if (!p || !canWorkIn(actor, p.invoice.companyId)) throw new NotFoundError("Not found");
     return p.invoice;
   }
-  const table = { quote: db.quote, change_order: db.changeOrder, change_order_accepted: db.changeOrder, invoice: db.invoice, payment_request: db.invoice, statement: db.statement, work_order: db.job }[kind] as unknown as { findUnique(a: { where: { id: string }; select: { companyId: true } }): Promise<{ companyId: string } | null> };
+  const table = { quote: db.quote, change_order: db.changeOrder, change_order_accepted: db.changeOrder, invoice: db.invoice, payment_request: db.invoice, statement: db.statement, work_order: db.job, booking_link: db.bookingForm }[kind] as unknown as { findUnique(a: { where: { id: string }; select: { companyId: true } }): Promise<{ companyId: string } | null> };
   const row = await table.findUnique({ where: { id }, select: { companyId: true } });
   if (!row || !canWorkIn(actor, row.companyId)) throw new NotFoundError("Not found");
   return row;

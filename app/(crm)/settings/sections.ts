@@ -12,6 +12,7 @@ export const SETTINGS_SECTIONS = [
   { key: "pipeline", label: "Pipeline columns", owner: true },
   { key: "pipelines", label: "Pipelines (Bulldog)", owner: true },
   { key: "automations", label: "Automations", owner: true },
+  { key: "booking", label: "Booking forms (Bulldog)", owner: true },
   { key: "calendars", label: "Calendars (Bulldog)", owner: true },
   { key: "labels", label: "Card labels", owner: true },
   { key: "crews", label: "Crews (Bulldog)", owner: true },

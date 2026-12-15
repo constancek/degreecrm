@@ -7,6 +7,7 @@ import { holidaysBetween } from "@/lib/holidays";
 import { formatPhone } from "@/lib/phone";
 import { APPOINTMENT_TYPES, eventChipStyle } from "@/lib/appointment-types";
 import { appointmentCalendar, appointmentSmsTemplate, type CalendarItem } from "@/lib/services/appointments";
+import { bookingLinkDraft } from "@/lib/services/booking-forms";
 import { listBusinesses } from "@/lib/services/businesses";
 import { listCustomers } from "@/lib/services/customers";
 import { dealOwners } from "@/lib/services/deals";
@@ -17,6 +18,7 @@ import { dealSources } from "@/lib/services/sales-list";
 import { createAppointmentAction } from "../appointment-actions";
 import { FilterSelect } from "../schedule/filters";
 import { NewAppointment } from "./new-appointment";
+import { SendBookingLink } from "./send-booking-link";
 
 export const metadata: Metadata = { title: "Appointments" };
 
@@ -52,7 +54,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
   const from = easternMidnight(dates[0]!);
   const to = easternMidnight(addDaysYmd(dates.at(-1)!, 1));
 
-  const [users, items, contacts, businesses, owners, sources, smsTemplate, me] = await Promise.all([
+  const [users, items, contacts, businesses, owners, sources, smsTemplate, me, bookingLink] = await Promise.all([
     scheduleUsers(user, current.id),
     appointmentCalendar(user, current.id, from, to, { type, userId: one("user") || undefined }),
     listCustomers(user, { companyKind: "remodel", companyId: current.id }),
@@ -61,6 +63,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
     dealSources(user, current.id),
     appointmentSmsTemplate(current.id),
     db.user.findUniqueOrThrow({ where: { id: user.id }, select: { id: true, name: true, email: true, googleRefreshToken: true, googleCalendarIds: true } }),
+    bookingLinkDraft(user, current.id),
   ]);
 
   // Your own Google Calendar (titles: it's yours). Not when looking at one event type or someone else.
@@ -107,6 +110,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           <Link href="/settings?section=connections" className="text-sm text-brand hover:underline">
             {me.googleRefreshToken ? "Google Calendar connected" : "Connect Google Calendar"}
           </Link>
+          {bookingLink && <SendBookingLink draft={bookingLink} />}
           <NewAppointment
             action={createAppointmentAction.bind(null, current.id)}
             contacts={contacts.map((c) => ({

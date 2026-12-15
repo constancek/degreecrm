@@ -49,6 +49,8 @@ import { PipelineColumnSettings } from "./pipeline-columns";
 import { CustomColumnSettings } from "./custom-columns";
 import { afterChoices, customColumns } from "@/lib/services/pipeline-stages";
 import { CostingSettings } from "./costing-settings";
+import { BookingFormList } from "./booking-form-list";
+import { listBookingForms } from "@/lib/services/booking-forms";
 import { costingSettings } from "@/lib/services/costing-settings";
 import { hiddenStages } from "@/lib/services/pipeline-columns";
 import { listLeadSources } from "@/lib/services/lead-sources";
@@ -342,6 +344,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <p className="text-sm text-gray-600">The wording of each email and text the office sends from a proposal, change order, invoice or work order. The office can still change a message before it goes.</p>
         {companies.map((c, i) => (
           <TemplateSettings key={c.id} companyId={c.id} name={c.name} templates={lists[i]!} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "booking") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const all = await Promise.all(companies.map((c) => listBookingForms(user, c.id)));
+    return (
+      <div className="space-y-4">
+        {companies.map((c, i) => (
+          <BookingFormList key={c.id} companyId={c.id} name={c.name} forms={all[i]!} />
         ))}
       </div>
     );

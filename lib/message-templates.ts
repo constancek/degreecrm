@@ -120,6 +120,20 @@ export const TEMPLATES = {
     body: "Hi, please view the work order for {job-name}: {view-secret-work-order-button}",
     keywords: [...COMMON, "view-secret-work-order-button"],
   },
+  booking_link_email: {
+    label: "Booking Link Email",
+    channel: "email",
+    subject: "Request your appointment with {company-name}",
+    body: "Thank you for requesting an appointment with {company-name}.\n\nPlease click the button below to fill out your information:\n\n{booking-form-link}\n\nThank you,\n{company-name}\n{company-phone}",
+    keywords: ["company-name", "company-phone", "company-website", "current-user-name", "current-user-email", "booking-form-link"],
+  },
+  booking_link_sms: {
+    label: "Booking Link SMS",
+    channel: "sms",
+    subject: "",
+    body: "Thank you for requesting an appointment! Please schedule your appointment with {company-name} here: {booking-form-link}",
+    keywords: ["company-name", "company-phone", "company-website", "current-user-name", "current-user-email", "booking-form-link"],
+  },
   appointment_email: {
     label: "Appointment Confirmation Email",
     channel: "email",
@@ -204,8 +218,9 @@ export const TEMPLATE_FOR: Record<string, Partial<Record<Channel, TemplateKey>>>
   receipt: { email: "receipt_email", sms: "receipt_sms" },
   statement: { email: "statement_email", sms: "statement_sms" },
   work_order: { email: "secret_work_order_email", sms: "secret_work_order_sms" },
+  booking_link: { email: "booking_link_email", sms: "booking_link_sms" },
 } satisfies Record<MessageKind, Partial<Record<Channel, TemplateKey>>>;
-export const MESSAGE_KINDS = ["quote", "change_order", "change_order_accepted", "invoice", "payment_request", "receipt", "statement", "work_order"] as const;
+export const MESSAGE_KINDS = ["quote", "change_order", "change_order_accepted", "invoice", "payment_request", "receipt", "statement", "work_order", "booking_link"] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
 /** Keywords that stand for a link; in an email they become a button, in a text the bare link. */
@@ -216,6 +231,7 @@ export const BUTTONS: Record<string, string> = {
   "view-secret-work-order-button": "View work order",
   "view-statement-button": "View statement",
   "review-button": "Leave a review",
+  "booking-form-link": "Request an appointment",
 };
 
 /** Replaces {keyword}s that have a value; anything else stays as written. */

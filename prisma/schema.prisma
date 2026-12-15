@@ -25,87 +25,89 @@ enum CompanyKind {
 
 /// The businesses run from this CRM. Each has its own jobs, crew and screens; customers are shared.
 model Company {
-  calendars          CompanyCalendar[]
-  pipelineStages     PipelineStage[]
-  pipelines          Pipeline[]
-  automations        Automation[]
+  calendars           CompanyCalendar[]
+  pipelineStages      PipelineStage[]
+  pipelines           Pipeline[]
+  automations         Automation[]
   /// Short stable id: "degree", "bulldog".
-  id                 String            @id
-  name               String
-  shortName          String
-  kind               CompanyKind
+  id                  String               @id
+  name                String
+  shortName           String
+  kind                CompanyKind
   /// Job numbers look like BRG-1001.
-  jobPrefix          String
+  jobPrefix           String
   /// Header color.
-  color              String            @default("#1e3a5f")
+  color               String               @default("#1e3a5f")
   /// Name on contractor agreements, e.g. "Bulldog Remodel Group LLC". Blank = name.
-  legalName          String            @default("")
-  phone              String            @default("")
+  legalName           String               @default("")
+  phone               String               @default("")
   /// Quo number (E.164) crew texts come from. Blank: Degree uses QUO_INBOX_ID, others don't text.
-  textFrom           String            @default("")
+  textFrom            String               @default("")
   /// Contractor agreement wording; blank = DEFAULT_AGREEMENT. Each change is a new version to sign.
-  agreementText      String            @default("")
-  agreementVersion   Int               @default(1)
+  agreementText       String               @default("")
+  agreementVersion    Int                  @default(1)
   /// How customers can pay, shown on every invoice, e.g. "Checks to Bulldog Remodel Group".
-  payInstructions    String            @default("")
+  payInstructions     String               @default("")
   /// Mailing address printed on invoices and proposals (lines as typed).
-  address            String            @default("")
+  address             String               @default("")
   /// Logo on invoices and proposals (private blob, served by /brand/logo?company=<id>). Degree's customer pages use its profile logo.
-  logoPath           String?
-  logoVersion        Int               @default(0)
+  logoPath            String?
+  logoVersion         Int                  @default(0)
   /// Website, review link and social profiles (printed on PDFs, shown on proposals). socials = { facebook, instagram, linkedin, x }.
-  website            String            @default("")
-  reviewUrl          String            @default("")
-  socials            Json              @default("{}")
+  website             String               @default("")
+  reviewUrl           String               @default("")
+  socials             Json                 @default("{}")
   /// PDF options (lib/company-look.ts docStyleOf): font, logo size, footer size, columns, signature line, links.
-  docStyle           Json              @default("{}")
+  docStyle            Json                 @default("{}")
   /// Customer proposal page (lib/company-look.ts proposalPageOf): section order, About Us, trust builders, social proof,
   /// display defaults for new proposals. Hero image + About photo are private blobs.
-  proposalPage       Json              @default("{}")
-  heroPath           String?
-  aboutPhotoPath     String?
-  brandVersion       Int               @default(0)
+  proposalPage        Json                 @default("{}")
+  heroPath            String?
+  aboutPhotoPath      String?
+  brandVersion        Int                  @default(0)
   /// "test" = emails and texts go only to testEmails / testPhones; "live" = to customers. New companies start in test.
-  sendMode           String            @default("test")
-  testEmails         String[]          @default([])
-  testPhones         String[]          @default([])
+  sendMode            String               @default("test")
+  testEmails          String[]             @default([])
+  testPhones          String[]             @default([])
   /// Sender for customer emails ("Name <address>"); the domain must be verified with the email provider. Empty = no customer email yet.
-  emailFrom          String            @default("")
+  emailFrom           String               @default("")
   /// Reply-to for customer emails; BCC copy of payment receipts.
-  replyEmail         String            @default("")
-  bccOnReceipt       String            @default("")
+  replyEmail          String               @default("")
+  bccOnReceipt        String               @default("")
   /// Settings -> Payments (lib/payment-options.ts PaymentSettings): card / ACH fees, alternative payment, defaults.
-  payments           Json              @default("{}")
+  payments            Json                 @default("{}")
   /// Staff notification events switched off for the whole company (DripJobs Settings -> Notifications).
-  notifyOff          String[]          @default([])
+  notifyOff           String[]             @default([])
   /// Automatic customer messages switched off for the whole company (lib/auto-messages.ts keys: drips, ...).
-  autoOff            String[]          @default([])
+  autoOff             String[]             @default([])
   /// Timing and switches of the other automatic messages (lib/auto-messages.ts AutoConfig).
-  autoConfig         Json              @default("{}")
-  dripSequences      DripSequence[]
-  blasts             Blast[]
-  crews              Crew[]
-  recurringJobs RecurringJob[]
-  messageTemplates   MessageTemplate[]
-  outboundMessages   OutboundMessage[]
+  autoConfig          Json                 @default("{}")
+  dripSequences       DripSequence[]
+  blasts              Blast[]
+  crews               Crew[]
+  recurringJobs       RecurringJob[]
+  bookingForms        BookingForm[]
+  appointmentRequests AppointmentRequest[]
+  messageTemplates    MessageTemplate[]
+  outboundMessages    OutboundMessage[]
   /// Days until a new invoice is due.
-  invoiceDueDays     Int               @default(7)
+  invoiceDueDays      Int                  @default(7)
   /// Bulldog proposals: terms printed on every proposal (markdown), default sales tax and deposit, days until a proposal expires (0 = never).
-  quoteTerms         String            @default("")
-  quoteTaxBps        Int               @default(0)
-  quoteDepositBps    Int               @default(5000)
-  quoteExpiresDays   Int               @default(30)
+  quoteTerms          String               @default("")
+  quoteTaxBps         Int                  @default(0)
+  quoteDepositBps     Int                  @default(5000)
+  quoteExpiresDays    Int                  @default(30)
   /// Job costing (cost cards, reports): true = a job's price includes the sales tax the customer pays; false = measured before tax.
-  costingIncludesTax Boolean           @default(false)
+  costingIncludesTax  Boolean              @default(false)
   /// Job costing: added to employees' wages (payroll taxes, insurance), basis points.
-  laborBurdenBps Int @default(0)
+  laborBurdenBps      Int                  @default(0)
   /// Monthly goals the owner sets (Home): money collected and work sold. Null = no goal.
-  goalCollectedCents Int?
-  goalSoldCents      Int?
+  goalCollectedCents  Int?
+  goalSoldCents       Int?
   /// Pipeline columns the owner hid on the board (Degree lead stages). Leads in them still exist; the board can show them.
-  hiddenStages       String[]          @default([])
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
+  hiddenStages        String[]             @default([])
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   jobs             Job[]
   leadSourceNames  LeadSourceName[]
@@ -279,20 +281,21 @@ model Customer {
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 
-  properties   Property[]
-  leads        Lead[]
-  activities   Activity[]
-  messages     Message[]
-  jobs         Job[]
-  deals        Deal[]
-  contacts     CustomerContact[]
-  channels     CustomerChannel[]
-  appointments Appointment[]
-  dripEnrollments DripEnrollment[]
-  blastRecipients BlastRecipient[]
-  primaryOf    Business[]        @relation("BusinessPrimary")
-  plans        CustomerPlan[]
-  recurring    RecurringWork[]
+  properties          Property[]
+  leads               Lead[]
+  activities          Activity[]
+  messages            Message[]
+  jobs                Job[]
+  deals               Deal[]
+  contacts            CustomerContact[]
+  channels            CustomerChannel[]
+  appointments        Appointment[]
+  appointmentRequests AppointmentRequest[]
+  dripEnrollments     DripEnrollment[]
+  blastRecipients     BlastRecipient[]
+  primaryOf           Business[]           @relation("BusinessPrimary")
+  plans               CustomerPlan[]
+  recurring           RecurringWork[]
 
   /// Where this record came from when copied in from another system, e.g. dj-contact:<id>. Stops double imports.
   importRef String? @unique
@@ -805,26 +808,26 @@ enum JobStatus {
 /// QuickBooks invoice can ever fire for them (all of those start from the lead).
 model Job {
   /// Custom field values by CustomField id (text; see services/custom-fields.ts).
-  customFields         Json      @default("{}")
+  customFields         Json             @default("{}")
   dripEnrollments      DripEnrollment[]
   /// Bulldog crew link to the secret work order (go.<host>/wo/<token>): no prices, no customer contact. Null = off.
-  workOrderToken       String?   @unique
-  id                   String    @id @default(cuid())
-  companyId            String    @default("degree")
+  workOrderToken       String?          @unique
+  id                   String           @id @default(cuid())
+  companyId            String           @default("degree")
   leadId               String?
-  proposalId           String?   @unique
+  proposalId           String?          @unique
   /// Remodel jobs: BRG-1001…
-  number               String?   @unique
+  number               String?          @unique
   /// Remodel jobs: the customer directly (service jobs go through the lead).
   customerId           String?
-  materialsBudgetCents Int       @default(0)
+  materialsBudgetCents Int              @default(0)
   /// Planned start / finish, YYYY-MM-DD.
   startDate            String?
   endDate              String?
-  notes                String    @default("")
+  notes                String           @default("")
   propertyId           String?
   title                String
-  status               JobStatus @default(unscheduled)
+  status               JobStatus        @default(unscheduled)
   /// Bulldog Jobs Pipeline column while status is scheduled: accepted | scheduled | materials (lib/job-stages.ts).
   /// null = worked out from the start date. Cleared by every status change.
   jobStage             String?
@@ -843,15 +846,15 @@ model Job {
   totalCents           Int
   depositCents         Int
   /// Estimated hours on site, for the dispatch board.
-  durationHours        Float     @default(4)
+  durationHours        Float            @default(4)
   quickbooksEstimateId String?
   quickbooksInvoiceId  String?
   invoiceSentAt        DateTime?
   invoiceLink          String?
   completedAt          DateTime?
   paidAt               DateTime?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
 
   company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
   lead           Lead?           @relation(fields: [leadId], references: [id], onDelete: Cascade)
@@ -1968,17 +1971,18 @@ model Deal {
   /// e.g. dj-deal:<id> when copied in from DripJobs.
   importRef String? @unique
 
-  tasks      Task[]
-  labels     JobLabel[]
-  pipeline   Pipeline?  @relation(fields: [pipelineId], references: [id])
-  pipelineId String?
-  photos     Photo[]
+  tasks              Task[]
+  labels             JobLabel[]
+  pipeline           Pipeline?           @relation(fields: [pipelineId], references: [id])
+  pipelineId         String?
+  appointmentRequest AppointmentRequest?
+  photos             Photo[]
 
   /// The salesperson (deal owner). New deals take the contact's salesperson, else whoever made it.
-  ownerId    String?
-  owner      User?     @relation("DealOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerId         String?
+  owner           User?            @relation("DealOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   /// Hidden from the board and the Sales List until "Show archived"; "Re-open" clears it.
-  archivedAt DateTime?
+  archivedAt      DateTime?
   dripEnrollments DripEnrollment[]
 
   @@index([companyId, stage])
@@ -3017,4 +3021,72 @@ model AutoMessageLog {
 
   @@unique([kind, recordId, key])
   @@index([companyId, kind])
+}
+
+/// Bulldog's public booking forms (DripJobs "Booking Form"), at go.<host>/book/<slug>. services/booking-forms.ts
+model BookingForm {
+  id             String   @id @default(cuid())
+  companyId      String
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name           String
+  slug           String   @unique
+  /// The company's main form: used by the customer portal, can't be deleted.
+  isDefault      Boolean  @default(false)
+  title          String   @default("")
+  description    String   @default("")
+  hideDetails    Boolean  @default(false)
+  hideDates      Boolean  @default(false)
+  allowPhotos    Boolean  @default(true)
+  requirePhotos  Boolean  @default(false)
+  photosLabel    String   @default("")
+  showSocials    Boolean  @default(false)
+  showCompany    Boolean  @default(false)
+  /// Set = every deal from this form gets it and the customer isn't asked.
+  leadSource     String   @default("")
+  /// https page to go to after submitting; "" = our own thank-you message.
+  thankYouUrl    String   @default("")
+  /// Drip sequence for its deals; null = the stage's default.
+  dripSequenceId String?
+  /// Weekdays a customer can ask for (0 = Sunday).
+  days           Int[]    @default([1, 2, 3, 4, 5])
+  /// BookingQuestion[] (lib/booking-form.ts)
+  questions      Json     @default("[]")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  requests AppointmentRequest[]
+
+  @@index([companyId])
+}
+
+/// One submitted booking form: what the customer wrote, kept as sent. Its deal is in Estimate Requested.
+model AppointmentRequest {
+  id            String       @id @default(cuid())
+  companyId     String
+  company       Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  formId        String?
+  form          BookingForm? @relation(fields: [formId], references: [id], onDelete: SetNull)
+  formName      String
+  dealId        String?      @unique
+  deal          Deal?        @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  customerId    String
+  customer      Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// Made in the browser, so a retried submit is one request.
+  clientId      String       @unique
+  name          String
+  email         String
+  phone         String
+  address       String
+  details       String       @default("")
+  preferredDate String       @default("")
+  alternateDate String       @default("")
+  times         String[]
+  /// { prompt, answer }[]
+  answers       Json         @default("[]")
+  smsConsent    Boolean      @default(false)
+  ip            String?
+  createdAt     DateTime     @default(now())
+
+  @@index([formId])
+  @@index([ip, createdAt])
 }

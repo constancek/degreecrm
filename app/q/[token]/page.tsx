@@ -7,6 +7,8 @@ import { customerChangeOrders } from "@/lib/services/change-orders";
 import { clientQuote, markQuoteViewed, quoteByToken } from "@/lib/services/quotes";
 import { proposalBrand } from "@/lib/company-look";
 import { companyLook, listCompanyDocuments } from "@/lib/services/company-look";
+import { PortalMenu } from "@/components/portal/portal-menu";
+import { portalMenuFor } from "@/lib/services/portal";
 import { CustomerQuote } from "./quote-client";
 import { PayBox } from "@/components/payments/pay-box";
 import { CheckoutNote } from "@/components/payments/checkout-note";
@@ -40,11 +42,13 @@ export default async function CustomerQuotePage({ params, searchParams }: PagePr
   const accepted = changes.filter((c) => c.status === "accepted");
   const base = q.acceptedTotalCents ?? 0;
   const [look, docs] = await Promise.all([companyLook(q.companyId), listCompanyDocuments(q.companyId)]);
+  const menu = q.job.customerId ? await portalMenuFor(q.companyId, q.job.customerId) : null;
   const logo = q.company.logoPath ? `/brand/logo?company=${q.companyId}&v=${q.company.logoVersion}` : null;
   const brand = proposalBrand(look, logo, docs, (id) => `/q/${token}/documents/${id}`);
   return (
     <div className="min-h-screen bg-gray-100">
       <main className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:py-8">
+        {menu && <PortalMenu links={menu} />}
         {outcome && <CheckoutNote outcome={outcome} />}
         {deposit?.choices && deposit.choices.methods.length > 0 && <PayBox title="Pay your deposit" choices={deposit.choices} action={payDepositAction.bind(null, token)} fixedAmount />}
         <CustomerQuote q={clientQuote(q)} token={token} brand={brand} />

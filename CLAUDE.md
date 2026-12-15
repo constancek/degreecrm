@@ -299,6 +299,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Employees: `Worker.kind` "employee" = on payroll: approved at once, no invite/paperwork, never in unpaid work or crew payments. `logWork` adds
   `Company.laborBurdenBps` to their entries and freezes it on `WorkEntry.burdenBps`. Wide tables: give the `overflow-x-auto` box `relative`
   (hidden `sr-only` text inside otherwise widens the page on phones).
+- Booking forms (Phase 8, Bulldog): lib/booking-form.ts (pure) + services/booking-forms.ts; `BookingForm` (owner; first = default, questions JSON),
+  public go.<host>/book/<slug> (+ /privacy, /terms; framable anywhere) -> `submitAppointmentRequest`: contact (a known one is never changed), deal in
+  estimate_requested, `AppointmentRequest` (`clientId` = idempotent), photos on the deal, the form's drip (`switchDealDrip`). /book alone is Degree's
+  (booking.ts). Message kind "booking_link" (recordId = form id). Portal menu: `portalMenuFor` / components/portal/portal-menu.tsx.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

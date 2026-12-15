@@ -14,6 +14,8 @@ async function main() {
   await db.$transaction([
     db.company.updateMany({ data: { goalCollectedCents: null, goalSoldCents: null, laborBurdenBps: 0, hiddenStages: [], docStyle: {}, proposalPage: {}, socials: {}, website: "", reviewUrl: "", heroPath: null, aboutPhotoPath: null, testEmails: [], testPhones: [], emailFrom: "", replyEmail: "", bccOnReceipt: "", notifyOff: [], autoOff: [], autoConfig: {}, payments: {} } }),
     db.companyDocument.deleteMany(),
+    db.appointmentRequest.deleteMany(),
+    db.bookingForm.deleteMany(),
     db.messageTemplate.deleteMany(),
     db.outboundMessage.deleteMany(),
     db.paymentCheckout.deleteMany(),

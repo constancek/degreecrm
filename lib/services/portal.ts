@@ -5,12 +5,16 @@
 import { db } from "@/lib/db";
 import { randomToken } from "@/lib/crypto";
 import { clientUrl } from "@/lib/env";
+import type { PortalLinks } from "@/components/portal/portal-menu";
+import { SOCIALS, socialsOf, type Socials } from "@/lib/company-look";
 import { invoiceSums } from "@/lib/invoice-labels";
 import { NotFoundError, ValidationError, type Actor } from "./actor";
 import { recordActivity } from "./activity";
+import { defaultBookingUrl } from "./booking-forms";
 import { portalChangeOrders } from "./change-orders";
 import { requireCompany } from "./companies";
 import { easternYmd } from "./dispatch";
+import { unsubscribeLink } from "./drips";
 import { portalQuotes } from "./quotes";
 
 export const portalLink = (token: string) => `${clientUrl()}/portal/${token}`;
@@ -48,6 +52,27 @@ export async function revokePortal(actor: Actor, customerId: string, companyId: 
   if (count) await recordActivity(db, actor, { type: "portal_closed", customerId, body: "Customer portal link turned off" });
 }
 
+type MenuCompany = { id: string; name: string; phone: string; website: string; reviewUrl: string; socials: unknown };
+async function menuLinks(c: MenuCompany, customerId: string, token: string): Promise<PortalLinks> {
+  const socials = socialsOf(c.socials);
+  return {
+    company: c.name,
+    phone: c.phone,
+    portal: portalLink(token),
+    booking: await defaultBookingUrl(c.id),
+    preferences: unsubscribeLink(customerId, c.id),
+    website: c.website,
+    reviewUrl: c.reviewUrl,
+    socials: (Object.entries(SOCIALS) as [keyof Socials, string][]).flatMap(([k, label]) => (socials[k] ? [{ label, href: socials[k] }] : [])),
+  };
+}
+
+/** The same menu for a proposal page: only while the office has this customer's portal open. */
+export async function portalMenuFor(companyId: string, customerId: string) {
+  const p = await db.customerPortal.findFirst({ where: { customerId, companyId, revokedAt: null }, orderBy: { createdAt: "desc" }, include: { company: true } });
+  return p && menuLinks(p.company, customerId, p.token);
+}
+
 /** What the customer sees. Null for unknown or turned-off links. */
 export async function portalByToken(token: string) {
   if (!/^[\w-]{20,64}$/.test(token)) return null;
@@ -61,6 +86,7 @@ export async function portalByToken(token: string) {
   ]);
   await db.customerPortal.update({ where: { id: p.id }, data: { lastViewedAt: new Date() } });
   return {
+    links: await menuLinks(p.company, p.customerId, p.token),
     company: { name: p.company.name, phone: p.company.phone, color: p.company.color },
     customer: p.customer,
     quotes,

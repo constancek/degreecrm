@@ -12,6 +12,8 @@ import { dealValue } from "@/lib/services/deals";
 import type { ContactTabsData } from "@/lib/services/contact-tabs";
 import { createDealAction } from "../../deal-actions";
 import { NewDealFields } from "../../sales/deal-fields";
+import type { BookingLinkDraft } from "@/lib/services/booking-forms";
+import { SendBookingLink } from "../../appointments/send-booking-link";
 import { NewAppointment, type NewAppointmentProps } from "../../appointments/new-appointment";
 
 const WHEN = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
@@ -58,14 +60,16 @@ export function ContactTabPanel({
   companyShort,
   sources,
   appointment,
+  bookingLink,
 }: {
   tab: string;
   d: ContactTabsData;
-  customer: { id: string; name: string };
+  customer: { id: string; name: string; email: string | null; phone: string | null };
   companyId: string;
   companyShort: string;
   sources: string[];
   appointment: Omit<NewAppointmentProps, "fixed" | "label">;
+  bookingLink: BookingLinkDraft | null;
 }) {
   if (tab === "deals")
     return (
@@ -171,7 +175,12 @@ export function ContactTabPanel({
 
   if (tab === "appointments")
     return (
-      <Panel title="Appointments" action={<NewAppointment {...appointment} fixed={customer} label="New Appointment" />}>
+      <Panel title="Appointments" action={
+          <span className="flex flex-wrap gap-2">
+            {bookingLink && <SendBookingLink draft={bookingLink} to={customer} />}
+            <NewAppointment {...appointment} fixed={customer} label="New Appointment" />
+          </span>
+        }>
         {d.appointments.length === 0 ? (
           <Empty text="No appointments yet." />
         ) : (

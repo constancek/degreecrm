@@ -2,6 +2,7 @@ import { DealSourceInput } from "../deal-fields";
 import { APPOINTMENT_TYPES, DEFAULT_COLOR, isAppointmentType, isEventColor } from "@/lib/appointment-types";
 import { ColorPicker } from "../../appointments/color-picker";
 import { RecordPhotos } from "@/app/(crm)/photos/record-photos";
+import { RequestCard } from "../request-card";
 import { DripPanel } from "@/app/(crm)/drips/drip-panel";
 import { CustomFieldsCard } from "@/components/records/custom-fields-card";
 import { recordFields } from "@/lib/services/custom-fields";
@@ -269,6 +270,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
             Delete deal
           </ActionButton>
         )}
+        <RequestCard dealId={d.id} />
         <CustomFieldsCard record="deal" id={d.id} fields={moreFields} canEdit={true} />
         <DripPanel user={user} card={{ dealId: d.id }} />
         <RecordPhotos user={user} deal={d.id} />

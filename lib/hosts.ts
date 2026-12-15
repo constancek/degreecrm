@@ -50,6 +50,8 @@ export function isClientPath(pathname: string): boolean {
     pathname.startsWith("/u/") ||
     pathname.startsWith("/o/") ||
     pathname === "/book" ||
+    // Bulldog booking forms: /book/<slug>, with their own privacy and terms pages.
+    pathname.startsWith("/book/") ||
     pathname === "/privacy" ||
     pathname === "/terms-of-service" ||
     pathname.startsWith("/brand/") ||

@@ -139,6 +139,22 @@ export async function addPhoto(actor: Actor, input: PhotoTarget & { clientId: st
   }
 }
 
+/** Photos a customer added to a Bulldog booking form: filed on its deal, from the customer (no staff user). */
+export async function storeRequestPhotos(companyId: string, dealId: string, from: string, photos: { photo: Image; thumb: Image }[], idBase: string) {
+  const store = getBlobStore();
+  const now = new Date();
+  for (const [n, p] of photos.entries()) {
+    if (!IMAGE_TYPES.test(p.photo.type) || !IMAGE_TYPES.test(p.thumb.type) || !p.photo.bytes.length || p.thumb.bytes.length > MAX_THUMB) continue;
+    const base = `photos/${companyId}/${now.toISOString().slice(0, 7)}/${randomToken(12)}`;
+    const ext = (t: string) => t.split("/")[1]!.replace("jpeg", "jpg");
+    const blobPath = `${base}.${ext(p.photo.type)}`;
+    const thumbPath = `${base}-thumb.${ext(p.thumb.type)}`;
+    await store.put(blobPath, p.photo.bytes, p.photo.type);
+    await store.put(thumbPath, p.thumb.bytes, p.thumb.type);
+    await db.photo.create({ data: { companyId, category: "estimate", dealId, blobPath, thumbPath, contentType: p.photo.type, size: p.photo.bytes.length, takenAt: now, uploadedByName: `${from} (customer)`, clientId: `${idBase}-${n}` } });
+  }
+}
+
 const listInclude = {
   lead: { select: { id: true, title: true, customer: { select: { name: true } } } },
   deal: { select: { id: true, title: true, customer: { select: { name: true } } } },

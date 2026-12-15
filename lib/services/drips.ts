@@ -339,6 +339,18 @@ export async function startDrip(actor: Actor, card: { dealId?: string; jobId?: s
   });
 }
 
+/** A booking form's own sequence instead of the stage's default, in the transaction that made the deal. Does nothing when
+ * that sequence is off or isn't for the deal's stage any more (the default then stays). */
+export async function switchDealDrip(tx: Client, dealId: string, sequenceId: string, now = new Date()) {
+  const place = await cardPlace(tx, { dealId, jobId: null });
+  const seq = await tx.dripSequence.findUnique({ where: { id: sequenceId } });
+  if (!place || !seq?.active || seq.companyId !== place.companyId || !samePlace(seq, place)) return;
+  if (await tx.dripEnrollment.count({ where: { dealId, status: "active", sequenceId } })) return;
+  const deal = await tx.deal.findUniqueOrThrow({ where: { id: dealId }, select: { customerId: true } });
+  await stopActive(tx, { dealId }, `Switched to ${seq.name}`);
+  await enroll(tx, seq.id, place, { dealId, customerId: deal.customerId }, now, "Booking form");
+}
+
 export async function stopDrip(actor: Actor, card: { dealId?: string; jobId?: string }) {
   const { target } = await loadCard(actor, card);
   const by = actor.kind === "user" ? actor.name : actor.label;

@@ -11,7 +11,7 @@ export function SettingsNav({ isOwner }: { isOwner: boolean }) {
   const items = sectionsFor(isOwner);
   const fromLinks = sp.get("calendar") || sp.get("quickbooks") ? "connections" : null;
   const active =
-    pathname === "/settings/texts" ? "texts" : (items.find((s) => s.key === sp.get("section"))?.key ?? fromLinks ?? items[0]!.key);
+    pathname === "/settings/texts" ? "texts" : pathname.startsWith("/settings/booking/") ? "booking" : (items.find((s) => s.key === sp.get("section"))?.key ?? fromLinks ?? items[0]!.key);
   return (
     <nav aria-label="Settings sections" className="md:w-56 md:shrink-0">
       <ul className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
