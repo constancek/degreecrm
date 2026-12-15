@@ -57,12 +57,13 @@ import {
 } from "../../customer-actions";
 import { CustomerFields } from "../customer-fields";
 import { addChannelAction, archiveCustomerAction, labelAddressAction, removeChannelAction } from "../../business-actions";
-import { CONTACT_KIND_LABEL, contactKindOf, customerSource } from "@/lib/customer-source";
+import { contactKindLabel, contactKindOf, customerSource } from "@/lib/customer-source";
 import { contactTabs } from "@/lib/services/contact-tabs";
 import { appointmentSmsTemplate } from "@/lib/services/appointments";
 import { dealOwners } from "@/lib/services/deals";
 import { scheduleUsers } from "@/lib/services/job-schedule";
 import { dealSources } from "@/lib/services/sales-list";
+import { appSettingsOf } from "@/lib/services/app-settings";
 import { listLeadSources } from "@/lib/services/lead-sources";
 import { createAppointmentAction } from "../../appointment-actions";
 import { bookingLinkDraft } from "@/lib/services/booking-forms";
@@ -110,7 +111,8 @@ export default async function CustomerPage({
   const bulldogLook = (await companyScope()).current.kind === "remodel";
   const portal = bulldogLook && remodel ? await currentPortal(user, id, remodel.id) : null;
   const statements = bulldogLook && remodel ? await listStatements(user, remodel.id, id) : [];
-  const extras = bulldogLook && remodel ? { sources: await contactSources(user, remodel.id), owners: await contactOwners(user) } : undefined;
+  const settings = await appSettingsOf(remodel?.id ?? "");
+  const extras = bulldogLook && remodel ? { sources: await contactSources(user, remodel.id), owners: await contactOwners(user), kinds: settings.contactTypes } : undefined;
   if (!bulldogLook && BULLDOG_ONLY.includes(tab)) tab = "profile";
   // Bulldog's contact tabs (DripJobs): deals, proposals/jobs, appointments, invoices, payments, tasks, files, messages.
   const tabsData = bulldogLook && remodel ? await contactTabs(user, remodel.id, id, today) : null;
@@ -126,6 +128,8 @@ export default async function CustomerPage({
           me: user.id,
           day: today,
           smsTemplate,
+          types: settings.eventTypes,
+          confirmEstimates: settings.estimateConfirm,
         }))
       : null;
   const bookingLink = tabsData && remodel && tab === "appointments" ? await bookingLinkDraft(user, remodel.id) : null;
@@ -393,7 +397,7 @@ export default async function CustomerPage({
             companyId={remodel.id}
             companyShort={remodel.shortName}
             sources={dealSourceNames}
-            appointment={apptProps ?? { action: createAppointmentAction.bind(null, remodel.id), contacts: [], businesses: [], users: [], owners: [], sources: [], me: user.id, day: today, smsTemplate: "" }}
+            appointment={apptProps ?? { action: createAppointmentAction.bind(null, remodel.id), contacts: [], businesses: [], users: [], owners: [], sources: [], me: user.id, day: today, smsTemplate: "", types: [] }}
           />
         )}
         {!tabsData && tab === "work" && (
@@ -606,7 +610,7 @@ export default async function CustomerPage({
               <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
                 <div>
                   <dt className="text-xs font-medium text-gray-500">Contact type</dt>
-                  <dd className="mt-1">{CONTACT_KIND_LABEL[contactKindOf(c)]}</dd>
+                  <dd className="mt-1">{contactKindLabel(contactKindOf(c))}</dd>
                 </div>
                 <div>
                   <dt className="text-xs font-medium text-gray-500">Lead source</dt>

@@ -6,6 +6,7 @@ import { db, type Tx } from "@/lib/db";
 import { DEAL_STAGE_LABEL, OPEN_DEAL_STAGES, dealStageIndex } from "@/lib/deal-stages";
 import { DealStage as DEAL_STAGE_ENUM, type DealStage } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
+import { incomingDefaults } from "./app-settings";
 import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { nextNumber, requireCompany } from "./companies";
@@ -306,9 +307,12 @@ export async function scheduleDeal(actor: Actor, id: string, raw: AppointmentInp
 
 async function newJob(tx: Tx, actor: Actor, deal: Awaited<ReturnType<typeof load>>, status: "estimating" | "scheduled") {
   const number = `${deal.company.jobPrefix}-${await nextNumber(tx, `job_${deal.companyId}`)}`;
+  // A lead that came in from a booking form gets the default project manager (Settings -> App defaults).
+  const incoming = await tx.appointmentRequest.findUnique({ where: { dealId: deal.id }, select: { id: true } });
   const job = await tx.job.create({
     data: {
       companyId: deal.companyId,
+      assignedToId: incoming ? (await incomingDefaults(deal.companyId, tx)).projectManagerId : null,
       number,
       customerId: deal.customerId,
       propertyId: deal.propertyId ?? deal.customer.properties[0]?.id ?? null,

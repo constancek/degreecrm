@@ -9,6 +9,7 @@ type Info = {
   name: string;
   shortName: string;
   legalName: string;
+  color: string;
   businessType: string;
   licenseNumber: string;
   phone: string;
@@ -37,6 +38,7 @@ export function CompanyInfoSettings({ company: c, types }: { company: Info; type
         {field("name", "Company name", { required: true, maxLength: 100 })}
         {field("shortName", "Short name", { required: true, maxLength: 20 })}
         {field("legalName", "Legal name, printed on PDFs and agreements", { maxLength: 150, placeholder: c.name })}
+        {field("color", "Accent colour (proposals, PDFs, this menu)", { type: "color", className: "input h-10 p-1" })}
         {field("businessType", "Business type", { maxLength: 60, list: "business-types" })}
         {field("licenseNumber", "License number, printed on PDFs", { maxLength: 60 })}
         {field("phone", "Phone", { type: "tel" })}

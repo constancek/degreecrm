@@ -4,7 +4,7 @@ import type { PaymentKind, PaymentMethod } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { PAY_METHOD_LABEL, invoiceSums } from "@/lib/invoice-labels";
 import { SOURCES } from "@/lib/stages";
-import { ForbiddenError, isOwner, type Actor } from "./actor";
+import { ForbiddenError, canWorkIn, isOwner, type Actor } from "./actor";
 import { addDaysYmd, easternMidnight, easternYmd } from "./dispatch";
 import { balanceCents } from "./jobs";
 import { jobLabel, poTotalCents } from "./purchase-orders";
@@ -172,12 +172,19 @@ export async function contractReport(actor: Actor, companyId: string, d: Dates) 
   return { jobs: jobs.length, contractCents: sum(jobs, (j) => j.totalCents), invoices: invoices.length, billedCents: sum(invoices, (i) => invoiceSums(i, d.to).totalCents) };
 }
 
+/** The owner, or office staff given "Job costing" in Settings -> Team (read fresh, so taking it away works at once). */
+export async function seesJobCosting(actor: Actor, companyId: string) {
+  if (isOwner(actor)) return true;
+  if (actor.kind !== "user" || !canWorkIn(actor, companyId)) return false;
+  return Boolean(await db.user.findFirst({ where: { id: actor.id, active: true, duties: { has: "job_costing" } }, select: { id: true } }));
+}
+
 /**
  * DripJobs-style job costing: every live job (scheduled, in progress, on hold) plus jobs finished in the last 90 days,
  * with what it has cost so far against its price, worst margin first. Same numbers as each job's cost card (`costSums`).
  */
 export async function jobCosting(actor: Actor, companyId: string, today: string) {
-  ownerOnly(actor);
+  if (!(await seesJobCosting(actor, companyId))) throw new ForbiddenError("Job costing is for the owner and office staff the owner gave it to");
   const since = new Date(Date.parse(`${today}T12:00:00Z`) - 90 * 86_400_000);
   const jobs = await db.job.findMany({
     where: { companyId, OR: [{ status: { in: ["scheduled", "in_progress", "on_hold"] } }, { status: "completed", completedAt: { gte: since } }] },

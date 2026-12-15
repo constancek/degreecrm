@@ -17,6 +17,7 @@ export async function saveCompanyInfoAction(companyId: string, _prev: FormResult
       name: s("name"),
       shortName: s("shortName"),
       legalName: s("legalName"),
+      color: s("color") || undefined,
       businessType: s("businessType"),
       licenseNumber: s("licenseNumber"),
       phone: s("phone"),

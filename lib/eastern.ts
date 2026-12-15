@@ -26,8 +26,11 @@ export function dateToEasternLocal(d: Date): string {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
-/** Tomorrow at 8:00 in Eastern (DripJobs' "Tomorrow at" default). */
-export function tomorrowAt8(now = new Date()): string {
+/** Tomorrow at "HH:MM" in Eastern, as a datetime-local value. */
+export function tomorrowAt(time: string, now = new Date()): string {
   const day = dateToEasternLocal(new Date(now.getTime() + 86_400_000)).slice(0, 10);
-  return `${day}T08:00`;
+  return `${day}T${time}`;
 }
+
+/** Tomorrow at 8:00 in Eastern (DripJobs' "Tomorrow at" default). */
+export const tomorrowAt8 = (now = new Date()) => tomorrowAt("08:00", now);

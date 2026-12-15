@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ComponentProps } from "react";
 import { ErrorText, useKeepForm } from "@/lib/client/use-keep-form";
 import { PaymentFields } from "@/components/invoices/payment-fields";
 import { createInvoiceAction, deleteInvoiceAction, deleteInvoicePaymentAction, invoicePaymentAction, markSentAction, textInvoiceAction, voidInvoiceAction } from "../../invoice-actions";
@@ -76,11 +76,11 @@ export function SendPanel({ id, sent, link, customer, canText, ready }: { id: st
   );
 }
 
-export function PaymentForm({ id, balanceCents, today, customerEmail, customerPhone }: { id: string; balanceCents: number; today: string; customerEmail: string | null; customerPhone: string | null }) {
+export function PaymentForm({ id, balanceCents, today, customerEmail, customerPhone, methods }: { methods: ComponentProps<typeof PaymentFields>["methods"]; id: string; balanceCents: number; today: string; customerEmail: string | null; customerPhone: string | null }) {
   const { state, pending, onSubmit } = useKeepForm(invoicePaymentAction.bind(null, id));
   return (
     <form onSubmit={onSubmit} aria-label="Record a payment" className="mt-3 space-y-3 border-t pt-3">
-      <PaymentFields today={today} invoice={{ balanceCents, email: customerEmail, phone: customerPhone }} />
+      <PaymentFields today={today} invoice={{ balanceCents, email: customerEmail, phone: customerPhone }} methods={methods} />
       <div className="space-y-2">
         <button className="btn-primary" disabled={pending}>
           {pending ? "Saving…" : "Record payment"}

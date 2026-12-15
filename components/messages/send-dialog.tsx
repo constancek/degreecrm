@@ -5,7 +5,7 @@ import { FormDialog } from "@/components/ui/form-dialog";
 import { tomorrowAt8 } from "@/lib/eastern";
 
 type Result = { error?: string; ok?: string } | undefined;
-export type Composed = { to: string; subject: string; body: string; pdf: boolean; testMode: boolean; problems: string[]; amountCents?: number | null };
+export type Composed = { to: string; subject: string; body: string; pdf: boolean; testMode: boolean; problems: string[]; amountCents?: number | null; laterAt?: string };
 
 /** "Email" / "Text" buttons: the template filled in, editable, sent now or at a set time (Eastern). */
 export function SendDialog({ channel, noun, composed, action, primary }: { channel: "email" | "sms"; noun: string; composed: Composed; action: (prev: Result, fd: FormData) => Promise<Result>; primary?: boolean }) {
@@ -78,7 +78,7 @@ function Fields({ channel, composed }: { channel: "email" | "sms"; composed: Com
         <label className="flex items-center gap-2">
           <input type="radio" name="when" value="later" checked={when === "later"} onChange={() => setWhen("later")} /> Send later
         </label>
-        {when === "later" && <input type="datetime-local" name="sendAt" aria-label="Send at (Eastern time)" className="input w-auto" defaultValue={tomorrowAt8()} required />}
+        {when === "later" && <input type="datetime-local" name="sendAt" aria-label="Send at (Eastern time)" className="input w-auto" defaultValue={composed.laterAt ?? tomorrowAt8()} required />}
       </fieldset>
     </>
   );

@@ -9,6 +9,7 @@ import { sampleValues } from "@/lib/services/drips";
 import { Badge } from "@/components/ui/badge";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { startBlastAction } from "../blast-actions";
+import { appSettingsOf } from "@/lib/services/app-settings";
 import { BlastFields } from "./blast-fields";
 
 export const metadata: Metadata = { title: "Blasts" };
@@ -18,11 +19,12 @@ export default async function BlastsPage() {
   const { user, current } = await companyScope();
   if (current.kind !== "remodel" || user.role !== "owner") redirect("/home");
   const [data, sources, owners] = await Promise.all([listBlasts(user, current.id), contactSources(user, current.id), contactOwners(user)]);
+  const kinds = (await appSettingsOf(current.id)).contactTypes;
   const sample = sampleValues(current, user);
   const ownerName = new Map(owners.map((o) => [o.id, o.name]));
   const start = (
     <FormDialog button="+ Start Blast" title="Start Blast" submit="Save draft" className="btn-primary" wide action={startBlastAction.bind(null, current.id)}>
-      <BlastFields sample={sample} sources={sources} owners={owners} />
+      <BlastFields sample={sample} sources={sources} owners={owners} kinds={kinds} />
     </FormDialog>
   );
 

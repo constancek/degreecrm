@@ -40,7 +40,7 @@ export async function listLeadSources(actor: Actor, companyId: string, opts: { i
   requireCompany(actor, companyId);
   const rows = await db.leadSourceName.findMany({ where: { companyId, ...(opts.includeInactive ? {} : { active: true }) }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
   const used = opts.withUsage ? await usage(companyId, rows.map((r) => r.name)) : null;
-  return rows.map((r) => ({ id: r.id, name: r.name, active: r.active, used: used?.get(r.name) ?? 0 }));
+  return rows.map((r) => ({ id: r.id, name: r.name, active: r.active, internal: r.internal, used: used?.get(r.name) ?? 0 }));
 }
 
 /** Adds (no id) or renames a source. A rename also renames it on the company's leads or deals. */
@@ -64,6 +64,13 @@ export async function saveLeadSource(actor: Actor, companyId: string, id: string
     }
     return tx.leadSourceName.update({ where: { id }, data: { name } });
   });
+}
+
+/** Internal = only the office sees it; booking forms don't offer it. */
+export async function setLeadSourceInternal(actor: Actor, companyId: string, id: string, internal: boolean) {
+  ownerOf(actor, companyId);
+  const { count } = await db.leadSourceName.updateMany({ where: { id, companyId }, data: { internal } });
+  if (!count) throw new NotFoundError("Source not found");
 }
 
 /** Off = no longer offered on new records; records that have it keep it. */

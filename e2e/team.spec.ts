@@ -31,7 +31,7 @@ test("the owner adds Bulldog office staff, who see only Bulldog, then turns them
   }
   await o.goto("/settings?section=team");
   await expect(o.getByRole("heading", { name: "Team" })).toHaveCount(0);
-  await expect(o.getByRole("navigation", { name: "Settings sections" }).getByRole("link")).toHaveText(["Notifications", "Connections"]);
+  await expect(o.getByRole("navigation", { name: "Settings sections" }).getByRole("link")).toHaveText(["My profile", "Notifications", "Connections"]);
   expect((await o.request.get("/pay/totals?year=2026")).status()).toBe(403);
 
   const row = page.getByRole("listitem").filter({ hasText: email });

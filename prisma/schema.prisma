@@ -90,6 +90,8 @@ model Company {
   autoOff             String[]             @default([])
   /// Timing and switches of the other automatic messages (lib/auto-messages.ts AutoConfig).
   autoConfig          Json                 @default("{}")
+  /// Settings -> Calendars and App defaults (lib/app-settings.ts AppSettings): event types, holidays, banners, default times and people.
+  appSettings         Json                 @default("{}")
   dripSequences       DripSequence[]
   blasts              Blast[]
   crews               Crew[]
@@ -211,6 +213,15 @@ model User {
   googleCalendarEmail       String?
   /// Google calendars (ids) this person picked to show and check for busy time; empty = their main calendar only.
   googleCalendarIds         String[]
+  /// Copy my Bulldog appointments / job schedule days into my Google Calendar (My profile).
+  googleAppointments        Boolean      @default(true)
+  googleJobs                Boolean      @default(true)
+  /// What they do (lib/staff-duties.ts): salesperson | project_manager | job_costing. job_costing lets office staff open Job costing.
+  duties                    String[]     @default([])
+  /// My profile: mailing address, signature added to emails they send from a Send dialog, "month" | "3day" calendars.
+  address                   String       @default("")
+  emailSignature            String       @default("")
+  calendarView              String       @default("month")
   dealAppointments          Deal[]       @relation("DealAppointmentUser")
   googleCalendarConnectedAt DateTime?
   /// Last time the inbound calendar poll ran for this user.
@@ -2491,6 +2502,8 @@ model LeadSourceName {
   name      String
   sortOrder Int      @default(0)
   active    Boolean  @default(true)
+  /// Only the office sees it: left out of "How did you hear about us?" on booking forms.
+  internal  Boolean  @default(false)
   createdAt DateTime @default(now())
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)

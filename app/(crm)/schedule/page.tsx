@@ -10,6 +10,10 @@ import type { JobEventType } from "@/generated/prisma/client";
 import { saveJobEventAction } from "../schedule-actions";
 import { EventFields } from "./event-fields";
 import { FilterSelect } from "./filters";
+import { appSettingsOf } from "@/lib/services/app-settings";
+import { calendarViewOf } from "@/lib/services/profile";
+import { formatCents } from "@/lib/money";
+import type { AppSettings } from "@/lib/app-settings";
 import { listCompanyCalendars } from "@/lib/services/company-calendars";
 import { appointmentsBetween } from "@/lib/services/deals";
 import { labelClass } from "@/lib/job-label-colors";
@@ -47,10 +51,11 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
   if (current.kind !== "remodel") redirect("/calendar");
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
+  const [settings, myView] = await Promise.all([appSettingsOf(current.id), calendarViewOf(user)]);
   const today = easternYmd(new Date());
-  const view = one("view") === "3day" ? "3day" : "month";
+  const view = (one("view") || myView) === "3day" ? "3day" : "month";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(one("date")) ? one("date") : today;
-  const showHolidays = one("holidays") !== "0";
+  const showHolidays = one("holidays") ? one("holidays") !== "0" : settings.showHolidays;
   const type = JOB_EVENT_TYPES.includes(one("type") as JobEventType) ? (one("type") as JobEventType) : undefined;
   const dates = view === "month" ? monthDates(date) : [date, addDaysYmd(date, 1), addDaysYmd(date, 2)];
   const calendars = await listCompanyCalendars(user, current.id);
@@ -87,13 +92,13 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">Job Schedule</h1>
         <FormDialog button="+ Add to schedule" className="btn-primary" title="Add to the schedule" wide action={saveJobEventAction.bind(null, null, null)}>
-          <EventFields jobs={jobOptions} crew={crew} users={users} calendars={calendars} day={view === "3day" ? date : today} />
+          <EventFields jobs={jobOptions} crew={crew} users={users} calendars={calendars} day={view === "3day" ? date : today} startTime={settings.jobStartTime} />
         </FormDialog>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
         <nav aria-label="View" className="inline-flex overflow-hidden rounded-lg border border-gray-200 bg-white text-sm">
-          <Link href={href({ view: "" })} aria-current={view === "month" ? "page" : undefined} className={`px-4 py-2 ${view === "month" ? "bg-gray-100 font-semibold" : "hover:bg-gray-50"}`}>
+          <Link href={href({ view: "month" })} aria-current={view === "month" ? "page" : undefined} className={`px-4 py-2 ${view === "month" ? "bg-gray-100 font-semibold" : "hover:bg-gray-50"}`}>
             Month
           </Link>
           <Link href={href({ view: "3day", date: view === "month" && date.slice(0, 7) !== today.slice(0, 7) ? date : today })} aria-current={view === "3day" ? "page" : undefined} className={`border-l border-gray-200 px-4 py-2 ${view === "3day" ? "bg-gray-100 font-semibold" : "hover:bg-gray-50"}`}>
@@ -117,7 +122,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
         <FilterSelect name="crew" label="Crew" options={[{ value: "", label: "All Crews" }, ...crew.map((c) => ({ value: c.id, label: c.name }))]} />
         <FilterSelect name="user" label="User" options={[{ value: "", label: "All Users" }, ...users.map((u) => ({ value: u.id, label: u.name }))]} />
         <FilterSelect name="type" label="Event type" options={[{ value: "", label: "All Event Types" }, ...JOB_EVENT_TYPES.map((t) => ({ value: t, label: JOB_EVENT_LABEL[t] }))]} />
-        <Link href={href({ holidays: showHolidays ? "0" : "" })} role="switch" aria-checked={showHolidays} className="flex items-center gap-2 text-sm text-gray-700">
+        <Link href={href({ holidays: showHolidays ? "0" : "1" })} role="switch" aria-checked={showHolidays} className="flex items-center gap-2 text-sm text-gray-700">
           <span className={`relative inline-block h-5 w-9 rounded-full ${showHolidays ? "bg-brand" : "bg-gray-300"}`}>
             <span className={`absolute top-0.5 size-4 rounded-full bg-white transition-all ${showHolidays ? "left-4.5" : "left-0.5"}`} />
           </span>
@@ -173,7 +178,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
                         <ApptChip key={a.id} a={a} />
                       ))}
                       {on(d).map((e) => (
-                        <Chip key={e.id} e={e} d={d} />
+                        <Chip key={e.id} e={e} d={d} extra={banner(e, settings)} />
                       ))}
                     </div>
                   </div>
@@ -204,7 +209,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
                         {JOB_EVENT_LABEL[e.type]}
                         {e.startTime && d === e.startDate ? `, ${time12(e.startTime)}${e.endTime ? `–${time12(e.endTime)}` : ""}` : ""}
                       </span>
-                      <span className="block font-semibold">{e.title || e.job.title}</span>
+                      <span className="block font-semibold">{e.title || e.job.title}{settings.totalOnBanner ? `, ${formatCents(e.job.totalCents)}` : ""}</span>
                       <span className="block text-xs">
                         {e.job.number}, {e.job.customer?.name}
                         {e.job.property ? `, ${e.job.property.street}, ${e.job.property.city}` : ""}
@@ -247,7 +252,12 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
   );
 }
 
-function Chip({ e, d }: { e: ScheduleEvent; d: string }) {
+/** What Settings -> Calendars adds after the title: crew names, the job's total. */
+function banner(e: ScheduleEvent, s: AppSettings) {
+  return [s.crewOnBanner && e.crew.length ? e.crew.join(", ") : "", s.totalOnBanner ? formatCents(e.job.totalCents) : ""].filter(Boolean).join(", ");
+}
+
+function Chip({ e, d, extra }: { e: ScheduleEvent; d: string; extra: string }) {
   const starts = d === e.startDate;
   const label = `${e.title || e.job.title}, ${e.job.customer?.name ?? e.job.number}`;
   return (
@@ -258,6 +268,7 @@ function Chip({ e, d }: { e: ScheduleEvent; d: string }) {
     >
       {starts && e.startTime ? `${time12(e.startTime)} ` : ""}
       {starts ? label : `↳ ${label}`}
+      {extra && <span className="block truncate font-normal">{extra}</span>}
     </Link>
   );
 }

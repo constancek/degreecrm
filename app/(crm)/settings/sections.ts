@@ -1,7 +1,9 @@
 // Settings sections, in menu order. Plain module so server and client code can share it.
 export const SETTINGS_SECTIONS = [
   { key: "company", label: "Company", owner: true },
+  { key: "profile", label: "My profile", owner: false },
   { key: "team", label: "Team and logins", owner: true },
+  { key: "app", label: "App defaults (Bulldog)", owner: true },
   { key: "crew", label: "Crew paperwork", owner: true },
   { key: "invoices", label: "Invoices", owner: true },
   { key: "proposals", label: "Proposals (Bulldog)", owner: true },

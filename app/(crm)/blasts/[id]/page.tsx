@@ -11,6 +11,7 @@ import { ActionButton } from "@/components/ui/action-button";
 import { Badge } from "@/components/ui/badge";
 import { FormDialog } from "@/components/ui/form-dialog";
 import * as A from "../../blast-actions";
+import { appSettingsOf } from "@/lib/services/app-settings";
 import { BlastFields } from "../blast-fields";
 
 export const metadata: Metadata = { title: "Blast" };
@@ -28,6 +29,7 @@ export default async function BlastPage({ params }: PageProps<"/blasts/[id]">) {
   const draft = b.status === "draft";
   const companyId = current.id;
   const [reach, sources, owners] = draft ? await Promise.all([previewAudience(user, companyId, b.method, b.audience), contactSources(user, companyId), contactOwners(user)]) : [null, [], []];
+  const kinds = (await appSettingsOf(companyId)).contactTypes;
   const sample = sampleValues(current, user);
   const n = reach?.contacts ?? 0;
 
@@ -50,7 +52,7 @@ export default async function BlastPage({ params }: PageProps<"/blasts/[id]">) {
           {draft && (
             <>
               <FormDialog button="Edit" title="Edit blast" wide action={A.saveBlastAction.bind(null, companyId, b.id)}>
-                <BlastFields blast={b} sample={sample} sources={sources} owners={owners} />
+                <BlastFields blast={b} sample={sample} sources={sources} owners={owners} kinds={kinds} />
               </FormDialog>
               <FormDialog button="Send test" title="Send a test" submit="Send test" action={A.testBlastAction.bind(null, companyId, b.id)}>
                 <p className="text-sm text-gray-600">Sends this blast once, with sample values, to you. Test mode still applies.</p>

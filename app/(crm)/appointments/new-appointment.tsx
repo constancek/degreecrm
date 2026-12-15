@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { Modal } from "@/lib/client/modal";
 import { ErrorText, useKeepForm } from "@/lib/client/use-keep-form";
-import { APPOINTMENT_TYPES, DEFAULT_COLOR, ESTIMATE_TYPE, type AppointmentType } from "@/lib/appointment-types";
+import { typeColor, type EventType } from "@/lib/app-settings";
+import { ESTIMATE_TYPE } from "@/lib/appointment-types";
 import { ColorPicker } from "./color-picker";
 
 type Result = { error?: string; ok?: string; conflicts?: string[] } | undefined;
@@ -19,16 +20,20 @@ export type NewAppointmentProps = {
   me: string;
   day: string;
   smsTemplate: string;
+  /** The owner's event types (Settings -> Calendars). */
+  types: EventType[];
+  /** On-Site Estimate: the confirmation boxes start ticked (Settings -> App defaults). */
+  confirmEstimates?: boolean;
   /** Started from a contact's page: the contact is set. */
   fixed?: { id: string; name: string };
   /** Button text (the contact page says "+ New Appointment"). */
   label?: string;
 };
 
-/** DripJobs "New Appointment ▾": pick one of the 7 event types, then fill in its form. */
+/** DripJobs "New Appointment ▾": pick an event type, then fill in its form. */
 export function NewAppointment(props: NewAppointmentProps) {
   const [menu, setMenu] = useState(false);
-  const [type, setType] = useState<AppointmentType | null>(null);
+  const [type, setType] = useState<string | null>(null);
   return (
     <div className="relative">
       <button type="button" className="btn-primary" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu((m) => !m)}>
@@ -36,7 +41,7 @@ export function NewAppointment(props: NewAppointmentProps) {
       </button>
       {menu && (
         <div role="menu" aria-label="Event types" className="absolute right-0 z-30 mt-1 w-56 border border-gray-200 bg-white py-1 shadow-lg">
-          {APPOINTMENT_TYPES.map((t) => (
+          {props.types.map(({ name: t }) => (
             <button
               key={t}
               type="button"
@@ -86,9 +91,11 @@ function AppointmentForm({
   me,
   day,
   smsTemplate,
+  types,
+  confirmEstimates = false,
   fixed,
   onClose,
-}: NewAppointmentProps & { type: AppointmentType; onClose: () => void }) {
+}: NewAppointmentProps & { type: string; onClose: () => void }) {
   const { state, pending, onSubmit } = useKeepForm<NonNullable<Result>>(action);
   const [edited, setEdited] = useState<unknown>(null);
   const conflicts = state?.conflicts?.length && edited !== state ? state.conflicts : null;
@@ -100,7 +107,7 @@ function AppointmentForm({
   const [picked, setPicked] = useState(fixed?.id ?? "");
   const [start, setStart] = useState("07:00");
   const [end, setEnd] = useState("08:00");
-  const [sms, setSms] = useState(false);
+  const [sms, setSms] = useState(estimate && confirmEstimates);
   const pool = useMemo(() => (kind === "business" ? contacts.filter((c) => c.businessId === businessId) : contacts), [kind, businessId, contacts]);
   const matches = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -251,7 +258,7 @@ function AppointmentForm({
       </Section>
 
       <Section title="Event details">
-        <ColorPicker value={DEFAULT_COLOR[type]} />
+        <ColorPicker value={typeColor(types, type)} />
         <label className="block">
           <span className="label">Assign To</span>
           <select name="userId" className="input" defaultValue={users.some((u) => u.id === me) ? me : ""}>

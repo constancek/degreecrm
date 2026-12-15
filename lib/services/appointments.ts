@@ -1,14 +1,16 @@
-// Bulldog appointments (DripJobs "Appointments" / "New Appointment"). Seven event types. An On-Site Estimate is a deal's
+// Bulldog appointments (DripJobs "Appointments" / "New Appointment"). The event types are the owner's list (app-settings.ts). An On-Site Estimate is a deal's
 // estimate visit: making one creates the deal (Estimate Scheduled) and the appointment lives on the deal, as before. The
-// other six are `Appointment` rows on a contact. Both show on the Appointments calendar and on the contact's page.
+// others are `Appointment` rows on a contact. Both show on the Appointments calendar and on the contact's page.
 // Confirmation email / text go only when the form asks, through messaging.ts (test mode reaches test addresses only).
 
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { APPOINTMENT_TYPES, DEFAULT_COLOR, ESTIMATE_TYPE, isAppointmentType, isEventColor } from "@/lib/appointment-types";
+import { typeColor, type EventType } from "@/lib/app-settings";
+import { ESTIMATE_TYPE, isEventColor } from "@/lib/appointment-types";
 import { emailHtml, fillTemplate } from "@/lib/message-templates";
 import { normalizePhone } from "@/lib/phone";
 import { NotFoundError, ValidationError, canWorkIn, type Actor } from "./actor";
+import { appSettingsOf } from "./app-settings";
 import { recordActivity } from "./activity";
 import { requireCompany } from "./companies";
 import { findConflicts } from "./conflicts";
@@ -39,7 +41,7 @@ const whenWhere = {
 };
 
 const appointmentInput = z.object({
-  type: z.enum(APPOINTMENT_TYPES),
+  type: text(60),
   /** "" = an individual; else the business the contact belongs to. */
   businessId: text(60),
   /** "" = a new contact from the name fields. */
@@ -59,7 +61,7 @@ const appointmentInput = z.object({
 });
 export type AppointmentFormInput = z.input<typeof appointmentInput>;
 
-const editInput = z.object({ type: z.enum(APPOINTMENT_TYPES), ...whenWhere });
+const editInput = z.object({ type: text(60), ...whenWhere });
 export type AppointmentEditInput = z.input<typeof editInput>;
 
 const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
@@ -76,6 +78,10 @@ async function remodel(actor: Actor, companyId: string) {
   const company = await db.company.findUniqueOrThrow({ where: { id: companyId } });
   if (company.kind !== "remodel") throw new ValidationError("Appointments are for Bulldog");
   return company;
+}
+
+async function checkType(companyId: string, type: string) {
+  if (!(await appSettingsOf(companyId)).eventTypes.some((t) => t.name === type)) throw new ValidationError("Pick an event type from the list");
 }
 
 async function checkAssignee(actor: Actor, companyId: string, userId: string) {
@@ -133,6 +139,7 @@ async function sendConfirmations(
   o: { customerId: string; type: string; start: Date; location: string; salesperson: string; sendEmail: boolean; sendSms: boolean; smsBody: string },
 ): Promise<Sent[]> {
   if (!o.sendEmail && !o.sendSms) return [];
+  const signature = o.sendEmail && actor.kind === "user" ? ((await db.user.findUnique({ where: { id: actor.id }, select: { emailSignature: true } }))?.emailSignature ?? "") : "";
   const [company, customer] = await Promise.all([db.company.findUniqueOrThrow({ where: { id: companyId } }), db.customer.findUniqueOrThrow({ where: { id: o.customerId } })]);
   const sender = actor.kind === "user" ? actor.name : actor.label;
   const values = keywordValues({ company, customer, type: o.type, start: o.start, location: o.location, salesperson: o.salesperson, sender });
@@ -171,7 +178,7 @@ async function sendConfirmations(
   if (o.sendEmail) {
     const t = await templateFor(companyId, "appointment_email");
     const subject = fillTemplate(t.subject, values);
-    const body = fillTemplate(t.body, values);
+    const body = [fillTemplate(t.body, values), signature].filter(Boolean).join("\n\n");
     await attempt("email", customer.email ?? "", subject, body, () => sendEmailAs(company, { to: customer.email!, subject, text: body, html: emailHtml(body, "") }));
   }
   if (o.sendSms) {
@@ -198,6 +205,7 @@ export type CreateResult = { conflicts: string[] } | { kind: "deal" | "appointme
 export async function createAppointment(actor: Actor, companyId: string, raw: AppointmentFormInput, opts: { force?: boolean } = {}): Promise<CreateResult> {
   const i = appointmentInput.parse(raw);
   await remodel(actor, companyId);
+  await checkType(companyId, i.type);
   const { start, end } = times(i);
   const person = await checkAssignee(actor, companyId, i.userId);
   if (i.type === ESTIMATE_TYPE && i.ownerId && !(await dealOwners(actor, companyId)).some((u) => u.id === i.ownerId))
@@ -334,6 +342,11 @@ export type AppointmentView = Awaited<ReturnType<typeof getAppointment>>;
 export async function updateAppointment(actor: Actor, id: string, raw: AppointmentEditInput, opts: { force?: boolean } = {}): Promise<{ conflicts?: string[] }> {
   const before = await load(actor, id);
   const i = editInput.parse(raw);
+  // A type deleted in Settings stays on the appointments that have it. An estimate is made from New Appointment: it needs its deal.
+  if (i.type !== before.type) {
+    if (i.type === ESTIMATE_TYPE) throw new ValidationError("Make an On-Site Estimate from New Appointment: it creates the deal");
+    await checkType(before.companyId, i.type);
+  }
   const { start, end } = times(i);
   const person = await checkAssignee(actor, before.companyId, i.userId);
   if (!opts.force && person) {
@@ -396,7 +409,7 @@ export type CalendarItem = {
   address: string;
 };
 
-const colorFor = (type: string, color: string) => (isEventColor(color) ? color : isAppointmentType(type) ? DEFAULT_COLOR[type] : "gray");
+const colorFor = (types: EventType[], type: string, color: string) => (isEventColor(color) ? color : typeColor(types, type));
 
 /** Appointments starting in [from, to), optionally of one type, one person's or one contact's. */
 export async function appointmentCalendar(
@@ -408,7 +421,8 @@ export async function appointmentCalendar(
 ): Promise<CalendarItem[]> {
   requireCompany(actor, companyId);
   const who = f.customerId ? { customerId: f.customerId } : {};
-  const [deals, rows] = await Promise.all([
+  const [{ eventTypes }, deals, rows] = await Promise.all([
+    appSettingsOf(companyId),
     db.deal.findMany({
       where: { companyId, ...who, appointmentAt: { gte: from, lt: to }, ...(f.userId ? { appointmentUserId: f.userId } : {}), ...(f.type ? { appointmentType: f.type } : {}) },
       select: {
@@ -438,7 +452,7 @@ export async function appointmentCalendar(
       id: d.id,
       href: `/sales/${d.id}`,
       type: d.appointmentType || "Appointment",
-      color: colorFor(d.appointmentType, d.appointmentColor),
+      color: colorFor(eventTypes, d.appointmentType, d.appointmentColor),
       start: d.appointmentAt!,
       end: d.appointmentEnd ?? new Date(d.appointmentAt!.getTime() + 3_600_000),
       customerName: d.customer.name,
@@ -455,7 +469,7 @@ export async function appointmentCalendar(
       id: a.id,
       href: `/appointments/${a.id}`,
       type: a.type,
-      color: colorFor(a.type, a.color),
+      color: colorFor(eventTypes, a.type, a.color),
       start: a.start,
       end: a.end,
       customerName: a.customer.name,

@@ -1,4 +1,5 @@
 import { signOut } from "@/lib/auth";
+import { seesJobCosting } from "@/lib/services/reports";
 import { companyScope } from "@/lib/company-scope";
 import { unreadTexts } from "@/lib/services/text-inbox";
 import { chatUnread } from "@/lib/services/chat";
@@ -151,12 +152,14 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
   const kind = scope?.current.kind;
   const [unread, alerts] = await Promise.all([kind === "service" ? unreadTexts(user) : kind === "remodel" ? chatUnread(user, scope!.current.id) : 0, isTech ? undefined : alertCount(user)]);
 
+  const costing = kind === "remodel" && (await seesJobCosting(user, scope!.current.id));
+
   const groups: NavGroup[] = kind
     ? NAV[kind]
         .map((g) => ({
           title: g.title,
           items: g.items
-            .filter((n) => !n.owner || user.role === "owner")
+            .filter((n) => !n.owner || user.role === "owner" || (n.href === "/job-costing" && costing))
             .map((n): NavItem => ({
               href: n.href,
               label: n.label,

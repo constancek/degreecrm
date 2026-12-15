@@ -6,7 +6,7 @@ import { companyScope } from "@/lib/company-scope";
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
 import { easternYmd } from "@/lib/services/dispatch";
-import { jobCosting } from "@/lib/services/reports";
+import { jobCosting, seesJobCosting } from "@/lib/services/reports";
 
 export const metadata: Metadata = { title: "Job costing" };
 
@@ -16,7 +16,7 @@ const marginTone = (m: number | null) => (m === null ? "text-gray-500" : m < 0 ?
 /** Owner: what each live job has cost so far against its price, worst margin first. */
 export default async function JobCostingPage() {
   const { user, current } = await companyScope();
-  if (user.role !== "owner") redirect("/home");
+  if (!(await seesJobCosting(user, current.id))) redirect("/home");
   const r = await jobCosting(user, current.id, easternYmd(new Date()));
 
   return (

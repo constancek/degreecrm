@@ -1,9 +1,10 @@
-import { APPOINTMENT_TYPES } from "@/lib/appointment-types";
 import { ColorPicker } from "./color-picker";
 
 /** Change an appointment: type, colour, person, time, address, details. The contact stays. */
 export function EditAppointmentFields(p: {
   type: string;
+  /** Names to pick from; the current one is always offered. */
+  types: string[];
   color: string;
   userId: string;
   users: { id: string; name: string }[];
@@ -18,7 +19,7 @@ export function EditAppointmentFields(p: {
       <label>
         <span className="label">Event type</span>
         <select name="type" className="input" defaultValue={p.type}>
-          {APPOINTMENT_TYPES.map((t) => (
+          {[...new Set([p.type, ...p.types])].map((t) => (
             <option key={t}>{t}</option>
           ))}
         </select>

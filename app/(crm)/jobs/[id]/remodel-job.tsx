@@ -30,6 +30,7 @@ import { saveTaskAction } from "../../task-actions";
 import { TaskFields, TaskList } from "../../tasks/task-list";
 import { deleteJobFileAction, jobFileAction, jobFileWorkOrderAction, setJobLabelAction } from "../../job-extras-actions";
 import { listCompanyCalendars } from "@/lib/services/company-calendars";
+import { appSettingsOf } from "@/lib/services/app-settings";
 import { EventFields } from "../../schedule/event-fields";
 import { deleteJobEventAction, saveJobEventAction } from "../../schedule-actions";
 import { newJobQuoteAction } from "../../quote-actions";
@@ -436,7 +437,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
                   Job schedule
                 </Link>
                 <FormDialog button="+ Add to schedule" className="btn-primary" title="Add to the schedule" wide action={saveJobEventAction.bind(null, job.id, null)}>
-                  <EventFields crew={schedCrew} users={schedUsers} calendars={schedCalendars} day={job.startDate ?? today} />
+                  <EventFields crew={schedCrew} users={schedUsers} calendars={schedCalendars} day={job.startDate ?? today} startTime={(await appSettingsOf(job.companyId)).jobStartTime} />
                 </FormDialog>
               </div>
             </div>

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { DRIP_METHODS, type DripMethod } from "@/lib/auto-messages";
-import { CONTACT_KINDS, CONTACT_KIND_LABEL } from "@/lib/customer-source";
+import { contactKindOptions } from "@/lib/customer-source";
 import { fillTemplate } from "@/lib/message-templates";
 
 export type BlastValues = { name: string; method: string; subject: string; body: string; smsBody: string; audience: { kind?: string; source?: string; ownerId?: string; tag?: string; withBusiness?: boolean } };
@@ -11,7 +11,7 @@ export type BlastValues = { name: string; method: string; subject: string; body:
 const KEYWORDS = ["first-name", "last-name", "contact-name", "company-name", "company-phone", "company-website", "salesperson-name", "salesperson-first-name", "salesperson-email", "salesperson-phone", "view-proposals-button", "view-invoices-button"];
 
 /** The Start Blast / Edit blast form: name, who gets it (contact-list filters), how, the message, keywords, preview. */
-export function BlastFields({ blast, sample, sources, owners }: { blast?: BlastValues; sample: Record<string, string>; sources: string[]; owners: { id: string; name: string }[] }) {
+export function BlastFields({ blast, sample, sources, owners, kinds = [] }: { kinds?: string[]; blast?: BlastValues; sample: Record<string, string>; sources: string[]; owners: { id: string; name: string }[] }) {
   const a = blast?.audience ?? {};
   const [method, setMethod] = useState<DripMethod>((blast?.method as DripMethod) ?? "email");
   const [subject, setSubject] = useState(blast?.subject ?? "");
@@ -49,9 +49,9 @@ export function BlastFields({ blast, sample, sources, owners }: { blast?: BlastV
             <span className="label">Contact type</span>
             <select name="kind" defaultValue={a.kind ?? ""} className="input mt-1 w-full">
               <option value="">Any</option>
-              {CONTACT_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {CONTACT_KIND_LABEL[k]}
+              {contactKindOptions(kinds, a.kind).map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
                 </option>
               ))}
             </select>

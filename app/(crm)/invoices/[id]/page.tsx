@@ -19,6 +19,7 @@ import { DiscountFields, LateFeeFields, RemoveAdjustment } from "./invoice-adjus
 import { requireOffice } from "@/lib/session";
 import { SendPanel as MessagePanel } from "@/components/messages/send-panel";
 import { InvoiceEditor } from "./invoice-editor";
+import { appSettingsOf } from "@/lib/services/app-settings";
 import { PaymentForm, RemoveInvoice, RemovePayment, SendPanel } from "./invoice-parts";
 
 const CHECKOUT_LABEL: Record<string, string> = { open: "Started, not finished", processing: "Bank payment clearing", recording: "Recording", paid: "Paid", failed: "Failed", expired: "Not finished" };
@@ -230,7 +231,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
                   "Paid in full"
                 )}
               </p>
-              {inv.balanceCents > 0 && <PaymentForm key={inv.balanceCents} id={id} balanceCents={inv.balanceCents} today={easternYmd(new Date())} customerEmail={inv.job.customer?.email ?? null} customerPhone={inv.job.customer?.phone ?? null} />}
+              {inv.balanceCents > 0 && <PaymentForm methods={(await appSettingsOf(inv.companyId)).payMethods} key={inv.balanceCents} id={id} balanceCents={inv.balanceCents} today={easternYmd(new Date())} customerEmail={inv.job.customer?.email ?? null} customerPhone={inv.job.customer?.phone ?? null} />}
             </section>
           )}
           <section className="card p-4 text-sm text-gray-600">

@@ -8,6 +8,7 @@ import { formatPhone } from "@/lib/phone";
 import { contactOwners, contactSources, customerBalances, listCustomers } from "@/lib/services/customers";
 import { easternYmd } from "@/lib/services/dispatch";
 import { createCustomerAction } from "../customer-actions";
+import { appSettingsOf } from "@/lib/services/app-settings";
 import { ContactTable, type ContactFilters } from "./contact-table";
 import { CustomerFields } from "./customer-fields";
 
@@ -25,6 +26,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
       contactSources(user, current.id),
       contactOwners(user),
     ]);
+    const kinds = (await appSettingsOf(current.id)).contactTypes;
     const balances = await customerBalances(user, current.id, rows.map((r) => r.id), easternYmd(new Date()));
     const exportQs = new URLSearchParams(Object.entries({ q, tag, kind: f.kind, source: f.source, owner: f.owner, archived: f.archived ? "1" : "", business: f.business ? "1" : "", status: f.status }).filter(([, v]) => v)).toString();
     return (
@@ -45,7 +47,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
               </>
             )}
             <FormDialog button="+ Add Contact" title="Add customer" submit="Add customer" className="btn-primary" wide defaultOpen={sp.new === "1"} action={createCustomerAction}>
-              <CustomerFields extra={{ sources, owners }} />
+              <CustomerFields extra={{ sources, owners, kinds }} />
             </FormDialog>
           </div>
         </div>
@@ -54,7 +56,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
             {String(sp.error)}
           </p>
         )}
-        <ContactTable rows={rows} f={f} sources={sources} owners={owners} balances={balances} canExport={user.role === "owner"} />
+        <ContactTable rows={rows} f={f} sources={sources} owners={owners} balances={balances} canExport={user.role === "owner"} kinds={kinds} />
       </div>
     );
   }

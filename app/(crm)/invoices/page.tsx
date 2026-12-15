@@ -10,6 +10,7 @@ import { formatCents } from "@/lib/money";
 import { invoiceJobChoices, invoiceSalespeople, invoicesToReceive, listInvoices } from "@/lib/services/invoices";
 import { easternYmd } from "@/lib/services/dispatch";
 import { FormDialog } from "@/components/ui/form-dialog";
+import { appSettingsOf } from "@/lib/services/app-settings";
 import { PaymentFields } from "@/components/invoices/payment-fields";
 import { newInvoiceAction, receivePaymentAction } from "../invoice-actions";
 import { INVOICE_FILTERS as FILTERS, invoiceListOptions } from "./list-options";
@@ -61,7 +62,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
             </Link>
             {receivable.length > 0 && (
               <FormDialog button="Receive payment" title="Receive payment" submit="Record payment" action={receivePaymentAction}>
-                <PaymentFields today={easternYmd(new Date())} invoices={receivable} />
+                <PaymentFields today={easternYmd(new Date())} invoices={receivable} methods={(await appSettingsOf(current.id)).payMethods} />
               </FormDialog>
             )}
           </div>

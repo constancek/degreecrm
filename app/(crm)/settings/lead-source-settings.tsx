@@ -1,8 +1,8 @@
 import { ActionButton } from "@/components/ui/action-button";
 import { FormDialog } from "@/components/ui/form-dialog";
-import { addUsualSourcesAction, saveLeadSourceAction, setLeadSourceActiveAction } from "./lead-source-actions";
+import { addUsualSourcesAction, saveLeadSourceAction, setLeadSourceActiveAction, setLeadSourceInternalAction } from "./lead-source-actions";
 
-type Source = { id: string; name: string; active: boolean; used: number };
+type Source = { id: string; name: string; active: boolean; internal: boolean; used: number };
 
 function NameField({ value }: { value?: string }) {
   return (
@@ -25,6 +25,7 @@ export function LeadSourceSettings({ companyId, name, service, sources }: { comp
               ? "Offered as “Heard about us” on new leads and the lead page; the sales report adds them up."
               : "Offered as you type a deal’s Lead source (any other wording is still allowed)."}{" "}
             Renaming one renames it on the {service ? "leads" : "deals"} that have it; turning one off keeps it on them.
+            {service ? "" : " “Office only” sources aren’t offered to customers on booking forms."}
           </p>
         </div>
         <div className="flex gap-2">
@@ -49,6 +50,7 @@ export function LeadSourceSettings({ companyId, name, service, sources }: { comp
                 <span className="text-xs text-gray-500">
                   {unit(s.used)}
                   {s.active ? "" : ", turned off"}
+                  {!service && s.internal ? ", office only" : ""}
                 </span>
               </span>
               <span className="flex gap-2">
@@ -56,6 +58,11 @@ export function LeadSourceSettings({ companyId, name, service, sources }: { comp
                   <NameField value={s.name} />
                   {s.used > 0 && <p className="text-sm text-gray-600">The new name also goes on the {unit(s.used)} that have it.</p>}
                 </FormDialog>
+                {!service && (
+                  <ActionButton className="btn-secondary px-2 py-1 text-xs" label={`${s.internal ? "Show customers" : "Make office only:"} ${s.name}`} action={setLeadSourceInternalAction.bind(null, companyId, s.id, !s.internal)}>
+                    {s.internal ? "Show customers" : "Office only"}
+                  </ActionButton>
+                )}
                 <ActionButton className="btn-secondary px-2 py-1 text-xs" label={`${s.active ? "Turn off" : "Turn on"} ${s.name}`} action={setLeadSourceActiveAction.bind(null, companyId, s.id, !s.active)}>
                   {s.active ? "Turn off" : "Turn on"}
                 </ActionButton>

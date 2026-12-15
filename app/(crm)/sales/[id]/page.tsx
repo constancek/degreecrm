@@ -1,5 +1,7 @@
 import { DealSourceInput } from "../deal-fields";
-import { APPOINTMENT_TYPES, DEFAULT_COLOR, isAppointmentType, isEventColor } from "@/lib/appointment-types";
+import { typeColor } from "@/lib/app-settings";
+import { isEventColor } from "@/lib/appointment-types";
+import { appSettingsOf } from "@/lib/services/app-settings";
 import { ColorPicker } from "../../appointments/color-picker";
 import { RecordPhotos } from "@/app/(crm)/photos/record-photos";
 import { RequestCard } from "../request-card";
@@ -70,6 +72,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
     listCompanyCalendars(user, d.companyId),
     dealOwners(user, d.companyId),
   ]);
+  const { eventTypes } = await appSettingsOf(d.companyId);
   const apptMinutes = d.appointmentAt && d.appointmentEnd ? Math.round((d.appointmentEnd.getTime() - d.appointmentAt.getTime()) / 60_000) : 60;
   const openTasks = tasks.filter((t) => !t.doneAt).length;
   const moreFields = await recordFields(user, "deal", d.id).catch(() => []);
@@ -140,7 +143,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
                   <label>
                     <span className="label">Type</span>
                     <select name="type" className="input" defaultValue={d.appointmentType || "On-Site Estimate"}>
-                      {[...new Set([...APPOINTMENT_TYPES, d.appointmentType].filter(Boolean))].map((t) => (
+                      {[...new Set([...eventTypes.map((t) => t.name), d.appointmentType].filter(Boolean))].map((t) => (
                         <option key={t}>{t}</option>
                       ))}
                     </select>
@@ -184,7 +187,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
                     </label>
                   )}
                   <div className="sm:col-span-2">
-                    <ColorPicker value={isEventColor(d.appointmentColor) ? d.appointmentColor : isAppointmentType(d.appointmentType) ? DEFAULT_COLOR[d.appointmentType] : "purple"} />
+                    <ColorPicker value={isEventColor(d.appointmentColor) ? d.appointmentColor : typeColor(eventTypes, d.appointmentType || "On-Site Estimate")} />
                   </div>
                   <label className="sm:col-span-2">
                     <span className="label">Appointment Details</span>

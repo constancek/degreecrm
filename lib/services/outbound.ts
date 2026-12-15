@@ -11,6 +11,8 @@ import { TEMPLATE_FOR, emailHtml, emailText, fillTemplate, type Channel, type Me
 import { formatCents } from "@/lib/money";
 import { normalizePhone } from "@/lib/phone";
 import { documentPdf, type PrintDoc } from "@/lib/pdf";
+import { tomorrowAt } from "@/lib/eastern";
+import { appSettingsOf } from "./app-settings";
 import { NotFoundError, SYSTEM, ValidationError, canWorkIn, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { blockedReason, emailReady, sendEmailAs, sendTextAs, templateFor, textClientFor } from "./messaging";
@@ -124,12 +126,17 @@ async function subject(actor: Actor, kind: MessageKind, id: string, sender: stri
 
 const senderName = (actor: Actor) => (actor.kind === "user" ? actor.name : actor.label);
 
+const INVOICE_KINDS = new Set<MessageKind>(["invoice", "payment_request", "receipt", "statement"]);
+
 /** What the Send dialog starts with: the template filled in, the customer's address, and anything that blocks sending. */
 export async function composeMessage(actor: Actor, kind: MessageKind, id: string, channel: Channel) {
   const key = TEMPLATE_FOR[kind]?.[channel];
   if (!key) throw new ValidationError(`${KIND_NOUN[kind]}s can't go by ${channel === "email" ? "email" : "text"}`);
   const s = await subject(actor, kind, id, senderName(actor));
   const t = await templateFor(s.companyId, key);
+  const times = await appSettingsOf(s.companyId);
+  // The sender's own signature (My profile) is in the message from the start, so they see it and can change it.
+  const signature = channel === "email" && actor.kind === "user" ? ((await db.user.findUnique({ where: { id: actor.id }, select: { emailSignature: true } }))?.emailSignature ?? "") : "";
   const to = channel === "email" ? (s.customer?.email ?? "") : (s.customer?.phone ?? "");
   const problems: string[] = [];
   if (channel === "email") {
@@ -144,7 +151,9 @@ export async function composeMessage(actor: Actor, kind: MessageKind, id: string
     to,
     subject: fillTemplate(t.subject, s.values),
     // Button keywords stay: they become the button (email) or the link (text) when it goes out.
-    body: fillTemplate(t.body, s.values),
+    body: [fillTemplate(t.body, s.values), channel === "email" ? signature : ""].filter(Boolean).join("\n\n"),
+    /** "Send later" starts here (Eastern): tomorrow at the time in Settings -> App defaults. */
+    laterAt: tomorrowAt(INVOICE_KINDS.has(kind) ? times.invoiceSendTime : times.proposalSendTime),
     pdf: Boolean(PDF_KIND[kind]) && channel === "email",
     testMode: s.company.sendMode !== "live",
     problems,

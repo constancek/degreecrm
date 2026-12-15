@@ -164,7 +164,7 @@ export async function deleteJobEvent(actor: Actor, eventId: string, opts: { andL
   return { jobId: ev.jobId };
 }
 
-const eventInclude = { job: { select: { id: true, number: true, title: true, status: true, customer: { select: { name: true } }, property: { select: { street: true, city: true } } } }, user: { select: { id: true, name: true } }, calendar: { select: { id: true, name: true, color: true } } } as const;
+const eventInclude = { job: { select: { id: true, number: true, title: true, status: true, totalCents: true, customer: { select: { name: true } }, property: { select: { street: true, city: true } } } }, user: { select: { id: true, name: true } }, calendar: { select: { id: true, name: true, color: true } } } as const;
 
 /** Schedule items that touch [from, to] (YYYY-MM-DD, inclusive), with the filters the page offers. */
 export async function scheduleEvents(actor: Actor, companyId: string, opts: { from: string; to: string; crewId?: string; userId?: string; type?: JobEventType; calendarIds?: string[] }) {

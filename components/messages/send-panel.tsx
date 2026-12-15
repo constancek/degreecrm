@@ -1,10 +1,11 @@
 import { ActionButton } from "@/components/ui/action-button";
 import { cancelMessageAction, markRequestPaidAction, sendMessageAction } from "@/app/(crm)/message-actions";
 import { FormDialog } from "@/components/ui/form-dialog";
-import { PAY_METHODS, PAY_METHOD_LABEL } from "@/lib/invoice-labels";
+import { PAY_METHOD_LABEL } from "@/lib/invoice-labels";
 import { formatCents } from "@/lib/money";
 import { easternYmd } from "@/lib/services/dispatch";
 import type { MessageKind } from "@/lib/message-templates";
+import { appSettingsOf } from "@/lib/services/app-settings";
 import type { Actor } from "@/lib/services/actor";
 import { composeMessage, messagesFor } from "@/lib/services/outbound";
 import { SendDialog, type Composed } from "./send-dialog";
@@ -20,6 +21,8 @@ async function compose(actor: Actor, kind: MessageKind, id: string, channel: "em
 export async function SendPanel({ actor, kind, id, noun, path, canSend = true }: { actor: Actor; kind: MessageKind; id: string; noun: string; path: string; canSend?: boolean }) {
   const [email, sms, log] = await Promise.all([canSend ? compose(actor, kind, id, "email") : null, canSend ? compose(actor, kind, id, "sms") : null, messagesFor(actor, kind, id)]);
   const action = sendMessageAction.bind(null, kind, id, path);
+  const asked = log.find((m) => m.kind === "payment_request");
+  const { payMethods } = asked ? await appSettingsOf(asked.companyId) : { payMethods: [] };
   return (
     <div className="space-y-3">
       {(email || sms) && (
@@ -52,7 +55,7 @@ export async function SendPanel({ actor, kind, id, noun, path, canSend = true }:
                   <label className="block">
                     <span className="label">How</span>
                     <select name="method" className="input">
-                      {PAY_METHODS.map((pm) => (
+                      {payMethods.map((pm) => (
                         <option key={pm} value={pm}>
                           {PAY_METHOD_LABEL[pm]}
                         </option>

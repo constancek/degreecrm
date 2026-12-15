@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PAY_METHODS, PAY_METHOD_LABEL } from "@/lib/invoice-labels";
+import type { InvoicePayMethod } from "@/generated/prisma/enums";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 
@@ -11,7 +12,7 @@ export type Receivable = { id: string; number: string; customer: string; balance
  * The fields of a typed-in payment (DripJobs "Receive Payment"): amount, date, method, ref number, note, deposit flag and
  * receipt by email and/or text. With `invoices` it starts with an invoice picker (the list's Receive Payment).
  */
-export function PaymentFields({ today, invoice, invoices }: { today: string; invoice?: Omit<Receivable, "id" | "number" | "customer">; invoices?: Receivable[] }) {
+export function PaymentFields({ today, invoice, invoices, methods = PAY_METHODS }: { /** Offered ways to pay (Settings -> App defaults). */ methods?: InvoicePayMethod[]; today: string; invoice?: Omit<Receivable, "id" | "number" | "customer">; invoices?: Receivable[] }) {
   const [pickedId, setPickedId] = useState("");
   const picked = invoices ? invoices.find((i) => i.id === pickedId) : undefined;
   const current = invoice ?? picked;
@@ -43,7 +44,7 @@ export function PaymentFields({ today, invoice, invoices }: { today: string; inv
       <label>
         <span className="label">How</span>
         <select name="method" className="input">
-          {PAY_METHODS.map((m) => (
+          {methods.map((m) => (
             <option key={m} value={m}>
               {PAY_METHOD_LABEL[m]}
             </option>

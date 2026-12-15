@@ -1,5 +1,5 @@
 import { Field } from "@/components/ui/form-dialog";
-import { CONTACT_KINDS, CONTACT_KIND_LABEL } from "@/lib/customer-source";
+import { contactKindOptions } from "@/lib/customer-source";
 
 export type CustomerValues = {
   name: string;
@@ -22,7 +22,7 @@ export type CustomerValues = {
 };
 
 /** Bulldog's contact settings (DripJobs style): shown when `extra` is given. */
-export type ContactExtras = { sources: string[]; owners: { id: string; name: string }[] };
+export type ContactExtras = { sources: string[]; owners: { id: string; name: string }[]; /** The owner's own contact types. */ kinds?: string[] };
 
 /** Shared by Add customer and Edit customer. */
 export function CustomerFields({ c, extra }: { c?: CustomerValues; extra?: ContactExtras }) {
@@ -46,9 +46,9 @@ export function CustomerFields({ c, extra }: { c?: CustomerValues; extra?: Conta
             <span className="label">Contact type</span>
             <select name="contactKind" className="input" defaultValue={c?.contactKind ?? ""}>
               <option value="">Same as Type</option>
-              {CONTACT_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {CONTACT_KIND_LABEL[k]}
+              {contactKindOptions(extra.kinds, c?.contactKind).map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
                 </option>
               ))}
             </select>

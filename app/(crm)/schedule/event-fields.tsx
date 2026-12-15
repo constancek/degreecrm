@@ -5,7 +5,7 @@ type Option = { id: string; name: string };
 export type EventValue = { type: string; title: string; startDate: string; endDate: string; startTime: string; endTime: string; crewIds: string[]; userId: string | null; notes: string; calendarId?: string | null };
 
 /** The fields for a day on the schedule. Plain inputs, so it works inside a FormDialog. */
-export function EventFields({ v, crew, users, jobs, day, calendars = [] }: { v?: EventValue; crew: Option[]; users: Option[]; jobs?: { id: string; label: string }[]; day?: string; calendars?: Option[] }) {
+export function EventFields({ v, crew, users, jobs, day, calendars = [], startTime = "" }: { v?: EventValue; crew: Option[]; users: Option[]; jobs?: { id: string; label: string }[]; day?: string; calendars?: Option[]; /** What a new item starts with (Settings -> App defaults); "" = all day. */ startTime?: string }) {
   return (
     <div className="space-y-4">
       {jobs && (
@@ -48,7 +48,7 @@ export function EventFields({ v, crew, users, jobs, day, calendars = [] }: { v?:
         </label>
         <label>
           <span className="label">Start time (blank = all day)</span>
-          <input name="startTime" type="time" className="input" defaultValue={v?.startTime} />
+          <input name="startTime" type="time" className="input" defaultValue={v ? v.startTime : startTime} />
         </label>
         <label>
           <span className="label">End time</span>

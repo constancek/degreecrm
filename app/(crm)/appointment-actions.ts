@@ -1,13 +1,12 @@
 "use server";
 
-// Bulldog Appointments page: new appointment (any of the 7 event types), change and delete one.
+// Bulldog Appointments page: new appointment (any event type), change and delete one.
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
 import * as S from "@/lib/services/appointments";
-import type { AppointmentType } from "@/lib/appointment-types";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -35,7 +34,7 @@ export async function createAppointmentAction(companyId: string, _prev: FormResu
       user,
       companyId,
       {
-        type: s(fd, "type") as AppointmentType,
+        type: s(fd, "type"),
         businessId: s(fd, "customerType") === "business" ? s(fd, "businessId") || "-" : "",
         customerId: s(fd, "customerId"),
         firstName: s(fd, "firstName"),
@@ -65,7 +64,7 @@ export async function createAppointmentAction(companyId: string, _prev: FormResu
 export async function updateAppointmentAction(id: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
   const user = await requireOffice();
   try {
-    const r = await S.updateAppointment(user, id, { type: s(fd, "type") as AppointmentType, ...whenWhere(fd) }, { force: fd.get("force") === "1" });
+    const r = await S.updateAppointment(user, id, { type: s(fd, "type"), ...whenWhere(fd) }, { force: fd.get("force") === "1" });
     if ("conflicts" in r && r.conflicts) return { conflicts: r.conflicts };
   } catch (err) {
     return { error: message(err) };

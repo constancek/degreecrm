@@ -4,7 +4,7 @@
 
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { CONTACT_KIND_LABEL, contactKindOf, customerSource } from "@/lib/customer-source";
+import { contactKindLabel, contactKindOf, customerSource } from "@/lib/customer-source";
 import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
 import { invoiceSums } from "@/lib/invoice-labels";
 import { JOB_COLUMN_LABEL, jobColumn } from "@/lib/job-stages";
@@ -167,7 +167,7 @@ async function loadAppointments(companyId: string, span: Span) {
   const at = instants(span) as { gte: Date; lt: Date };
   const customer = { select: { contactKind: true, type: true } } as const;
   const [visits, others] = await Promise.all([db.deal.findMany({ where: { companyId, appointmentAt: at }, select: { customer } }), db.appointment.findMany({ where: { companyId, start: at }, select: { customer } })]);
-  return addUp([...visits, ...others], (a) => CONTACT_KIND_LABEL[contactKindOf(a.customer)], () => 1);
+  return addUp([...visits, ...others], (a) => contactKindLabel(contactKindOf(a.customer)), () => 1);
 }
 
 // ---- Metrics page --------------------------------------------------------------------------------

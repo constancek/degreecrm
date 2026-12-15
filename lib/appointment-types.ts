@@ -1,4 +1,5 @@
-// Bulldog appointment event types and colours (DripJobs "New Appointment"). Pure, so client components can use it.
+// Bulldog's starting appointment event types and colours (DripJobs "New Appointment"); the owner's own list is in
+// lib/app-settings.ts. Pure, so client components can use it.
 
 export const APPOINTMENT_TYPES = ["On-Site Estimate", "Site Visit", "Project Walkthrough", "Scope Clarification", "Punch-Out", "Quality Control", "Payment Collection"] as const;
 export type AppointmentType = (typeof APPOINTMENT_TYPES)[number];
@@ -38,14 +39,14 @@ export const isEventColor = (c: string): c is EventColor => (EVENT_COLOR_KEYS as
 export const eventColorName = (c: string) => EVENT_COLORS.find((x) => x[0] === c)?.[1] ?? "Gray";
 export const eventColorHex = (c: string) => EVENT_COLORS.find((x) => x[0] === c)?.[2] ?? "#6b7280";
 
-/** Colour a new appointment of each type starts with. On-Site Estimate and Site Visit match DripJobs; the rest are ours. */
+/** Colour each type starts with until the owner changes it (Settings -> Calendars). Same names as DripJobs' defaults. */
 export const DEFAULT_COLOR: Record<AppointmentType, EventColor> = {
   "On-Site Estimate": "purple",
   "Site Visit": "mint",
-  "Project Walkthrough": "dark_blue",
-  "Scope Clarification": "orange",
-  "Punch-Out": "red",
-  "Quality Control": "teal",
+  "Project Walkthrough": "salmon",
+  "Scope Clarification": "light_blue",
+  "Punch-Out": "orange",
+  "Quality Control": "yellow",
   "Payment Collection": "green",
 };
 

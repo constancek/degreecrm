@@ -5,7 +5,9 @@ import { companyScope } from "@/lib/company-scope";
 import { db } from "@/lib/db";
 import { holidaysBetween } from "@/lib/holidays";
 import { formatPhone } from "@/lib/phone";
-import { APPOINTMENT_TYPES, eventChipStyle } from "@/lib/appointment-types";
+import { eventChipStyle } from "@/lib/appointment-types";
+import { appSettingsOf } from "@/lib/services/app-settings";
+import { calendarViewOf } from "@/lib/services/profile";
 import { appointmentCalendar, appointmentSmsTemplate, type CalendarItem } from "@/lib/services/appointments";
 import { bookingLinkDraft } from "@/lib/services/booking-forms";
 import { listBusinesses } from "@/lib/services/businesses";
@@ -45,11 +47,12 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
   if (current.kind !== "remodel") redirect("/calendar");
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
+  const [settings, myView] = await Promise.all([appSettingsOf(current.id), calendarViewOf(user)]);
   const today = easternYmd(new Date());
-  const view = one("view") === "3day" ? "3day" : "month";
+  const view = (one("view") || myView) === "3day" ? "3day" : "month";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(one("date")) ? one("date") : today;
-  const showHolidays = one("holidays") !== "0";
-  const type = (APPOINTMENT_TYPES as readonly string[]).includes(one("type")) ? one("type") : undefined;
+  const showHolidays = one("holidays") ? one("holidays") !== "0" : settings.showHolidays;
+  const type = settings.eventTypes.some((t) => t.name === one("type")) ? one("type") : undefined;
   const dates = view === "month" ? monthDates(date) : [date, addDaysYmd(date, 1), addDaysYmd(date, 2)];
   const from = easternMidnight(dates[0]!);
   const to = easternMidnight(addDaysYmd(dates.at(-1)!, 1));
@@ -126,6 +129,8 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
             me={user.id}
             day={view === "3day" || date.slice(0, 7) !== today.slice(0, 7) ? date : today}
             smsTemplate={smsTemplate}
+            types={settings.eventTypes}
+            confirmEstimates={settings.estimateConfirm}
           />
         </div>
       </div>
@@ -138,7 +143,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
       <div className="flex flex-wrap items-center gap-3">
         <nav aria-label="View" className="inline-flex overflow-hidden border border-gray-200 bg-white text-sm">
           <Link
-            href={href({ view: "" })}
+            href={href({ view: "month" })}
             aria-current={view === "month" ? "page" : undefined}
             className={`px-4 py-2 ${view === "month" ? "bg-gray-100 font-semibold" : "hover:bg-gray-50"}`}
           >
@@ -166,9 +171,9 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
         <Link href={href({ date: "" })} className="btn-secondary">
           Today
         </Link>
-        <FilterSelect name="type" label="Event type" options={[{ value: "", label: "All Event Types" }, ...APPOINTMENT_TYPES.map((t) => ({ value: t, label: t }))]} />
+        <FilterSelect name="type" label="Event type" options={[{ value: "", label: "All Event Types" }, ...settings.eventTypes.map((t) => ({ value: t.name, label: t.name }))]} />
         <FilterSelect name="user" label="User" options={[{ value: "", label: "All Users" }, ...users.map((u) => ({ value: u.id, label: u.name }))]} />
-        <Link href={href({ holidays: showHolidays ? "0" : "" })} role="switch" aria-checked={showHolidays} className="flex items-center gap-2 text-sm text-gray-700">
+        <Link href={href({ holidays: showHolidays ? "0" : "1" })} role="switch" aria-checked={showHolidays} className="flex items-center gap-2 text-sm text-gray-700">
           <span className={`relative inline-block h-5 w-9 rounded-full ${showHolidays ? "bg-brand" : "bg-gray-300"}`}>
             <span className={`absolute top-0.5 size-4 rounded-full bg-white transition-all ${showHolidays ? "left-4.5" : "left-0.5"}`} />
           </span>
@@ -212,7 +217,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
                       <Chip key={a.key} a={a} />
                     ))}
                     {googleOn(d).map((g) => (
-                      <GoogleChip key={g.id} g={g} />
+                      <GoogleChip key={g.id} g={g} color={settings.googleColor} />
                     ))}
                   </div>
                 </div>
@@ -238,7 +243,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
                   <Chip key={a.key} a={a} full />
                 ))}
                 {googleOn(d).map((g) => (
-                  <GoogleChip key={g.id} g={g} full />
+                  <GoogleChip key={g.id} g={g} color={settings.googleColor} full />
                 ))}
               </div>
             </div>
@@ -277,7 +282,7 @@ function Chip({ a, full }: { a: CalendarItem; full?: boolean }) {
   );
 }
 
-function GoogleChip({ g, full }: { g: GoogleItem; full?: boolean }) {
+function GoogleChip({ g, color, full }: { g: GoogleItem; color: string; full?: boolean }) {
   const when = g.start && g.end ? span({ start: g.start, end: g.end }) : "All day";
   const body = (
     <>
@@ -287,12 +292,12 @@ function GoogleChip({ g, full }: { g: GoogleItem; full?: boolean }) {
       <span className={`block font-semibold ${full ? "" : "truncate"}`}>{g.title}</span>
     </>
   );
-  const cls = `block border-l-4 border-l-gray-400 bg-gray-100 px-1.5 py-0.5 text-gray-800 ${full ? "p-2 text-sm" : ""}`;
+  const cls = `block border-l-4 px-1.5 py-0.5 text-gray-800 ${full ? "p-2 text-sm" : ""}`;
   return g.link ? (
-    <a href={g.link} target="_blank" rel="noreferrer" className={`${cls} hover:brightness-95`}>
+    <a href={g.link} target="_blank" rel="noreferrer" style={eventChipStyle(color)} className={`${cls} hover:brightness-95`}>
       {body}
     </a>
   ) : (
-    <div className={cls}>{body}</div>
+    <div style={eventChipStyle(color)} className={cls}>{body}</div>
   );
 }

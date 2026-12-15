@@ -68,6 +68,11 @@ import { AutomationSettings } from "./automations";
 import { CompanyNotifySettings, EmailSettings, MyNotifySettings, TemplateSettings } from "./message-settings";
 import { emailSettings, listTemplates } from "@/lib/services/messaging";
 import { notifySettings } from "@/lib/services/notify";
+import { appSettings } from "@/lib/app-settings";
+import { dealOwners } from "@/lib/services/deals";
+import { myProfile } from "@/lib/services/profile";
+import { AppDefaultSettings, CalendarSettings } from "./app-settings";
+import { ProfileSettings } from "./profile-settings";
 import { BUSINESS_TYPES } from "@/lib/services/company-info";
 import { CompanyInfoSettings } from "./company-info";
 import { listCrews } from "@/lib/services/crews";
@@ -273,10 +278,31 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     return (
       <div className="space-y-4">
         {companies.map((c, i) => (
-          <CompanyCalendarSettings key={c.id} companyId={c.id} name={c.name} calendars={lists[i]!} />
+          <div key={c.id} className="space-y-4">
+            <CalendarSettings company={{ id: c.id, name: c.name, settings: appSettings(c.appSettings) }} />
+            <CompanyCalendarSettings companyId={c.id} name={c.name} calendars={lists[i]!} />
+          </div>
         ))}
       </div>
     );
+  }
+
+  if (section === "app") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const people = await Promise.all(companies.map((c) => dealOwners(user, c.id)));
+    return (
+      <div className="space-y-4">
+        {companies.map((c, i) => (
+          <AppDefaultSettings key={c.id} company={{ id: c.id, name: c.name, settings: appSettings(c.appSettings) }} people={people[i]!} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "profile") {
+    const me = await myProfile(user);
+    const bulldog = (await listCompanies(user)).some((c) => c.kind === "remodel");
+    return <ProfileSettings me={{ name: me.name, email: me.email, phone: formatPhone(me.phone), address: me.address, emailSignature: me.emailSignature, calendarView: me.calendarView, googleAppointments: me.googleAppointments, googleJobs: me.googleJobs, google: me.googleRefreshToken ? (me.googleCalendarEmail ?? me.email) : null }} bulldog={bulldog} />;
   }
 
   if (section === "discounts") {
@@ -315,6 +341,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           role: s.role,
           companyIds: s.companyIds,
           active: s.active,
+          phone: formatPhone(s.phone),
+          duties: s.duties,
+          signedIn: Boolean(s.lastLoginAt),
           detail: [s.googleRefreshToken && "calendar connected", s.lastLoginAt ? `last signed in ${formatDateTime(s.lastLoginAt)}` : "never signed in"].filter(Boolean).join(", "),
         }))}
       />

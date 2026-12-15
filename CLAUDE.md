@@ -309,6 +309,11 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Company information + products (Phase 9): services/company-info.ts (Settings -> Company, Bulldog card; license on PDFs via `docCompany`,
   `showTaxReg`, `remitTo` = billing address else the company's). services/catalog.ts = the Products page (filters, bulk, categories are just the
   text on `CatalogItem.category`; `catalogCategoryValue` keeps one spelling). `saveCatalogItem` stays in quotes.ts.
+- App settings (Phase 9, Bulldog): `Company.appSettings` JSON, read only through `appSettings()` (lib/app-settings.ts, pure) or `appSettingsOf`
+  (services/app-settings.ts; writes lock the company row). Event types are text on `Appointment.type` / `Deal.appointmentType`: use the owner's
+  list, never `APPOINTMENT_TYPES` (that's only the starting list). `contactKind` may be an owner's own type (`contactKindLabel`). `incomingDefaults` =
+  people for booking-form leads. `LeadSourceName.internal` = never shown to customers. services/profile.ts = My profile (signature goes into
+  `composeMessage`; `googleAppointments` / `googleJobs` checked in bulldog-gcal). `User.duties` (lib/staff-duties.ts): only job_costing grants access (`seesJobCosting`).
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

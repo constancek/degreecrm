@@ -7,7 +7,6 @@ import { normalizeEmail, normalizePhone } from "@/lib/phone";
 import { isYmd } from "@/lib/ymd";
 import { invoiceSums } from "@/lib/invoice-labels";
 import type { Prisma } from "@/generated/prisma/client";
-import { CONTACT_KINDS } from "@/lib/customer-source";
 import { ForbiddenError, NotFoundError, ValidationError, canWorkIn, isOwner, runsService, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { listCompanies } from "./companies";
@@ -76,7 +75,7 @@ async function statusWhere(status: string | undefined): Promise<Prisma.CustomerW
 }
 
 function kindWhere(kind: string): Prisma.CustomerWhereInput {
-  if (!(CONTACT_KINDS as readonly string[]).includes(kind)) return {};
+  if (!kind) return {};
   if (kind === "homeowner") return { OR: [{ contactKind: "homeowner" }, { contactKind: "", type: "residential" }] };
   if (kind === "company") return { OR: [{ contactKind: "company" }, { contactKind: "", type: "commercial" }] };
   return { contactKind: kind };
@@ -261,7 +260,7 @@ const customerInput = z
     doNotService: z.boolean(),
     doNotServiceReason: z.string().trim().max(500),
     // Left out = unchanged (callers that don't show these fields).
-    contactKind: z.enum(["", ...CONTACT_KINDS]).optional(),
+    contactKind: z.string().trim().max(40).optional(),
     leadSource: z.string().trim().max(200).optional(),
     ownerId: z.string().trim().max(60).optional(),
     website: z.string().trim().max(300).optional(),

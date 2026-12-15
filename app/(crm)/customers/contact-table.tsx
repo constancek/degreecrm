@@ -1,7 +1,7 @@
 import { CONTACT_STATUSES } from "@/lib/auto-messages";
 import Link from "next/link";
 import { SelectAll } from "@/components/ui/select-all";
-import { CONTACT_KINDS, CONTACT_KIND_LABEL, contactKindOf, customerSource } from "@/lib/customer-source";
+import { contactKindOptions, contactKindLabel, contactKindOf, customerSource } from "@/lib/customer-source";
 import { formatYmd } from "@/lib/format";
 import { formatCents } from "@/lib/money";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
@@ -14,7 +14,7 @@ type Row = Awaited<ReturnType<typeof listCustomers>>[number];
 export type ContactFilters = { q: string; tag: string; kind: string; source: string; owner: string; archived: boolean; business: boolean; status: string };
 
 /** Bulldog's contact list (DripJobs layout): filters over one table, bulk export / archive of the ticked rows. */
-export function ContactTable({ rows, f, sources, owners, balances, canExport }: { rows: Row[]; f: ContactFilters; sources: string[]; owners: { id: string; name: string }[]; balances: Map<string, number>; canExport: boolean }) {
+export function ContactTable({ rows, f, sources, owners, balances, canExport, kinds }: { kinds: string[]; rows: Row[]; f: ContactFilters; sources: string[]; owners: { id: string; name: string }[]; balances: Map<string, number>; canExport: boolean }) {
   const filtered = Boolean(f.q || f.tag || f.kind || f.source || f.owner || f.archived || f.business || f.status);
   return (
     <>
@@ -23,11 +23,11 @@ export function ContactTable({ rows, f, sources, owners, balances, canExport }: 
         <input name="q" type="search" defaultValue={f.q} className="input max-w-56" aria-label="Search name, phone, email or address" placeholder="Search…" />
         <select name="kind" defaultValue={f.kind} aria-label="Type" className="input max-w-40">
           <option value="">Type</option>
-          {CONTACT_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {CONTACT_KIND_LABEL[k]}
-            </option>
-          ))}
+          {contactKindOptions(kinds, f.kind).map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
         </select>
         <select name="source" defaultValue={f.source} aria-label="Source" className="input max-w-64">
           <option value="">Source</option>
@@ -128,7 +128,7 @@ export function ContactTable({ rows, f, sources, owners, balances, canExport }: 
                     </td>
                     <td className="px-4 py-3 break-all">{c.email && <a href={`mailto:${c.email}`}>{c.email}</a>}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{c.phone && <a href={`tel:${c.phone}`}>{formatPhone(c.phone)}</a>}</td>
-                    <td className="px-4 py-3">{CONTACT_KIND_LABEL[contactKindOf(c)]}</td>
+                    <td className="px-4 py-3">{contactKindLabel(contactKindOf(c))}</td>
                     <td className="px-4 py-3">{customerSource(c)}</td>
                     <td className="px-4 py-3">
                       {formatAddress(c.properties[0] ?? null)}

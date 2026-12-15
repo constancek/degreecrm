@@ -17,6 +17,14 @@ async function tokenOf(userId: string | null) {
   return u?.active && u.googleRefreshToken ? decrypt(u.googleRefreshToken) : null;
 }
 
+/** They switched this kind of copy off on My profile. */
+async function switchedOff(userId: string | null, kind: "googleAppointments" | "googleJobs") {
+  if (!userId) return false;
+  const u = await db.user.findUnique({ where: { id: userId }, select: { googleAppointments: true, googleJobs: true } });
+  return u ? !u[kind] : false;
+}
+const OFF = { syncState: "skipped", syncError: "They turned this off on My profile" };
+
 async function removeFrom(ownerId: string | null, eventId: string | null) {
   if (!ownerId || !eventId) return;
   const rt = await tokenOf(ownerId);
@@ -30,12 +38,14 @@ export async function syncJobEvent(id: string) {
   });
   if (!e) return;
   try {
-    if (e.googleEventId && e.googleEventOwnerId && e.googleEventOwnerId !== e.userId) {
+    const off = await switchedOff(e.userId, "googleJobs");
+    if (e.googleEventId && e.googleEventOwnerId && (off || e.googleEventOwnerId !== e.userId)) {
       await removeFrom(e.googleEventOwnerId, e.googleEventId);
       await db.jobEvent.update({ where: { id }, data: { googleEventId: null, googleEventOwnerId: null } });
       e.googleEventId = null;
     }
     if (!e.userId) return void (await db.jobEvent.update({ where: { id }, data: { syncState: "skipped", syncError: "Nobody in charge" } }));
+    if (off) return void (await db.jobEvent.update({ where: { id }, data: OFF }));
     const rt = await tokenOf(e.userId);
     if (!rt) return void (await db.jobEvent.update({ where: { id }, data: { syncState: "skipped", syncError: "They haven't connected Google Calendar" } }));
     const crew = e.crewIds.length ? await db.worker.findMany({ where: { id: { in: e.crewIds } }, select: { firstName: true, lastName: true } }) : [];
@@ -70,13 +80,15 @@ export async function syncDealAppointment(id: string) {
   if (!d) return;
   try {
     const owner = d.appointmentAt ? d.appointmentUserId : null;
-    if (d.googleEventId && d.googleEventOwnerId && d.googleEventOwnerId !== owner) {
+    const off = await switchedOff(owner, "googleAppointments");
+    if (d.googleEventId && d.googleEventOwnerId && (off || d.googleEventOwnerId !== owner)) {
       await removeFrom(d.googleEventOwnerId, d.googleEventId);
       await db.deal.update({ where: { id }, data: { googleEventId: null, googleEventOwnerId: null } });
       d.googleEventId = null;
     }
     if (!d.appointmentAt) return void (await db.deal.update({ where: { id }, data: { syncState: "none", syncError: null } }));
     if (!owner) return void (await db.deal.update({ where: { id }, data: { syncState: "skipped", syncError: "No salesperson picked" } }));
+    if (off) return void (await db.deal.update({ where: { id }, data: OFF }));
     const rt = await tokenOf(owner);
     if (!rt) return void (await db.deal.update({ where: { id }, data: { syncState: "skipped", syncError: "They haven't connected Google Calendar" } }));
     const eventId = await getCalendarClient().upsertEvent(rt, {
@@ -100,12 +112,14 @@ export async function syncAppointment(id: string) {
   const a = await db.appointment.findUnique({ where: { id }, include: { customer: { select: { name: true, phone: true } } } });
   if (!a) return;
   try {
-    if (a.googleEventId && a.googleEventOwnerId && a.googleEventOwnerId !== a.userId) {
+    const off = await switchedOff(a.userId, "googleAppointments");
+    if (a.googleEventId && a.googleEventOwnerId && (off || a.googleEventOwnerId !== a.userId)) {
       await removeFrom(a.googleEventOwnerId, a.googleEventId);
       await db.appointment.update({ where: { id }, data: { googleEventId: null, googleEventOwnerId: null } });
       a.googleEventId = null;
     }
     if (!a.userId) return void (await db.appointment.update({ where: { id }, data: { syncState: "skipped", syncError: "Nobody assigned" } }));
+    if (off) return void (await db.appointment.update({ where: { id }, data: OFF }));
     const rt = await tokenOf(a.userId);
     if (!rt) return void (await db.appointment.update({ where: { id }, data: { syncState: "skipped", syncError: "They haven't connected Google Calendar" } }));
     const eventId = await getCalendarClient().upsertEvent(rt, {

@@ -528,6 +528,9 @@ function UserMenu({ user, color, logout }: { user: { name: string; role: string 
       {open && (
         <div role="menu" aria-label="Account" className="absolute top-11 right-0 z-50 w-52 rounded-lg border border-gray-200 bg-white py-1.5 shadow-lg">
           <p className="px-4 py-1.5 text-xs text-gray-500 capitalize">{user.role}</p>
+          <Link href="/settings?section=profile" role="menuitem" onClick={() => setOpen(false)} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-800 hover:bg-gray-100">
+            <I.UserIcon className="size-4" /> My profile
+          </Link>
           <form action={logout}>
             <button role="menuitem" className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-800 hover:bg-gray-100">
               <I.LogoutIcon className="size-4" /> Sign out

@@ -104,7 +104,7 @@ export async function saveTaxRatesAction(_prev: SettingsState, fd: FormData): Pr
   return { ok: "Tax rates saved" };
 }
 
-const access = (fd: FormData) => ({ role: s(fd, "role") as StaffAccess["role"], companyIds: fd.getAll("companyIds").map(String) });
+const access = (fd: FormData) => ({ role: s(fd, "role") as StaffAccess["role"], companyIds: fd.getAll("companyIds").map(String), phone: s(fd, "phone"), duties: fd.getAll("duties").map(String) });
 
 export async function addStaffAction(_prev: SettingsState, fd: FormData): Promise<SettingsState> {
   const user = await requireUser();

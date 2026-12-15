@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { login, ORIGIN, switchCompany } from "./helpers";
 
@@ -83,6 +84,9 @@ test("products: category and SKU, filters, bulk change, duplicate, export; compa
   await page.getByRole("button", { name: "Save invoice" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
   await page.getByRole("button", { name: "Get a link to send" }).click();
+  const pdf = await page.request.get(`${new URL(page.url()).pathname}/pdf`);
+  expect(pdf.headers()["content-type"]).toContain("pdf");
+  if (shots) writeFileSync(`${shots}/company-invoice.pdf`, await pdf.body());
   const link = (await page.getByText(/\/i\/[\w-]+$/).textContent())!;
   const c = await (await browser.newContext()).newPage();
   await c.goto(link.trim());

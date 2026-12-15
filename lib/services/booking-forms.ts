@@ -14,6 +14,7 @@ import { MAX_PHOTOS, MAX_PHOTO_BYTES, TIMES_OF_DAY, TIME_KEYS, daysText, isOpenD
 import { formatYmd } from "@/lib/format";
 import { normalizeEmail, normalizePhone } from "@/lib/phone";
 import { isYmd } from "@/lib/ymd";
+import { incomingDefaults } from "./app-settings";
 import { ForbiddenError, NotFoundError, SYSTEM, ValidationError, isOwner, type Actor } from "./actor";
 import { recordActivity } from "./activity";
 import { noteCardMoved } from "./automations";
@@ -170,7 +171,7 @@ async function bySlug(slug: string) {
 export async function publicBookingForm(slug: string) {
   const form = await bySlug(slug);
   if (!form) return null;
-  const sources = form.leadSource ? [] : (await db.leadSourceName.findMany({ where: { companyId: form.companyId, active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { name: true } })).map((s) => s.name);
+  const sources = form.leadSource ? [] : (await db.leadSourceName.findMany({ where: { companyId: form.companyId, active: true, internal: false }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { name: true } })).map((s) => s.name);
   return { form, questions: questionsOf(form.questions), sources };
 }
 
@@ -255,7 +256,7 @@ export async function submitAppointmentRequest(slug: string, raw: AppointmentReq
     if (!known && !d.smsConsent) await tx.customer.update({ where: { id: customer.id }, data: { smsOptOut: true } });
     const property = await findOrCreateProperty(tx, customer.id, { street: d.street, unit: d.unit || undefined, city: d.city, state: d.state, zip: d.zip, county: undefined, notes: undefined });
     const deal = await tx.deal.create({
-      data: { companyId, customerId: customer.id, propertyId: property.id, ownerId: customer.ownerId, title: name, stage: "estimate_requested", source: form.leadSource || d.source, notes: d.details },
+      data: { companyId, customerId: customer.id, propertyId: property.id, ownerId: customer.ownerId ?? (await incomingDefaults(companyId, tx)).salespersonId, title: name, stage: "estimate_requested", source: form.leadSource || d.source, notes: d.details },
     });
     const request = await tx.appointmentRequest.create({
       data: {

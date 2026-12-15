@@ -4,9 +4,10 @@ import { notFound, redirect } from "next/navigation";
 import { ActionButton } from "@/components/ui/action-button";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { companyScope } from "@/lib/company-scope";
-import { eventChipStyle, eventColorName } from "@/lib/appointment-types";
+import { ESTIMATE_TYPE, eventChipStyle, eventColorName } from "@/lib/appointment-types";
 import { formatPhone } from "@/lib/phone";
 import { NotFoundError } from "@/lib/services/actor";
+import { appSettingsOf } from "@/lib/services/app-settings";
 import { getAppointment } from "@/lib/services/appointments";
 import { easternYmd } from "@/lib/services/dispatch";
 import { scheduleUsers } from "@/lib/services/job-schedule";
@@ -29,7 +30,7 @@ export default async function AppointmentPage({ params }: PageProps<"/appointmen
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const users = await scheduleUsers(user, a.companyId);
+  const [users, settings] = await Promise.all([scheduleUsers(user, a.companyId), appSettingsOf(a.companyId)]);
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
@@ -58,6 +59,7 @@ export default async function AppointmentPage({ params }: PageProps<"/appointmen
           <FormDialog button="Edit" title="Edit appointment" wide action={updateAppointmentAction.bind(null, a.id)}>
             <EditAppointmentFields
               type={a.type}
+              types={settings.eventTypes.map((t) => t.name).filter((t) => t !== ESTIMATE_TYPE)}
               color={a.color}
               userId={a.userId ?? ""}
               users={users}
