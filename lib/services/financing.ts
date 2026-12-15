@@ -58,6 +58,9 @@ export async function handleFinancingEmail(payload: Record<string, unknown>, ext
     });
   });
   await flushOutboxSoon();
+  // Bulldog tells the customer too, when Settings -> Automatic messages has it on. Approved and funded are one message.
+  if (bulldog?.quoteId && (info.status === "offers" || info.status === "approved" || info.status === "funded"))
+    await (await import("./reminders")).sendQuoteAuto(bulldog.quoteId, { kind: "financing_updates", key: info.status === "offers" ? "offers" : "approved" });
   if (info.status === "funded") await alertOwner(`Acorn funded ${info.customerName ?? "a customer"}${amount ? ` (${amount})` : ""}. Record the deposit as financing.`);
   return { matched: Boolean(lead || bulldog), status: info.status };
 }

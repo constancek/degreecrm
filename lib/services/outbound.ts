@@ -27,8 +27,11 @@ const KIND_NOUN: Record<MessageKind, string> = {
   statement: "Statement",
   work_order: "Work order",
   booking_link: "Booking link",
+  quote_updated: "Updated proposal",
+  job_scheduled: "Start date",
+  job_rescheduled: "New start date",
 };
-const PDF_KIND: Partial<Record<MessageKind, PrintDoc>> = { quote: "quote", change_order: "change-order", change_order_accepted: "change-order", invoice: "invoice", payment_request: "invoice", statement: "statement" };
+const PDF_KIND: Partial<Record<MessageKind, PrintDoc>> = { quote: "quote", quote_updated: "quote", change_order: "change-order", change_order_accepted: "change-order", invoice: "invoice", payment_request: "invoice", statement: "statement" };
 const money = (c: number) => formatCents(c, { cents: true });
 
 type Company = Awaited<ReturnType<typeof db.company.findUniqueOrThrow>>;
@@ -50,7 +53,7 @@ async function subject(actor: Actor, kind: MessageKind, id: string, sender: stri
     "job-name": job.title,
     "job-number": job.number ?? undefined,
   });
-  if (kind === "quote") {
+  if (kind === "quote" || kind === "quote_updated") {
     const { getQuote } = await import("./quotes");
     const q = await getQuote(actor, id);
     if (q.status !== "draft" && q.status !== "sent") throw new ValidationError(`This proposal is ${q.status}`);
@@ -116,6 +119,19 @@ async function subject(actor: Actor, kind: MessageKind, id: string, sender: stri
     if (!form || !canWorkIn(actor, form.companyId)) throw new NotFoundError("Booking form not found");
     const noJob = { id: "", title: "", number: null };
     return { companyId: form.companyId, company: form.company, jobId: null, number: `(${form.name})`, link: `${clientUrl()}/book/${form.slug}`, customer: null as Customer, values: { ...base(form.company, null, noJob), "job-name": undefined } };
+  }
+  if (kind === "job_scheduled" || kind === "job_rescheduled") {
+    const job = await db.job.findUnique({ where: { id }, include: { company: true, customer: true, property: true } });
+    if (!job || !canWorkIn(actor, job.companyId) || job.company.kind !== "remodel") throw new NotFoundError("Job not found");
+    if (!job.customer) throw new ValidationError("This job has no customer");
+    if (!job.startDate) throw new ValidationError("Set the job's start date first");
+    const p = job.property;
+    const values = {
+      ...base(job.company, job.customer, job),
+      "job-date": new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(`${job.startDate}T12:00:00Z`)),
+      "job-location": p ? [p.street, p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : undefined,
+    };
+    return { companyId: job.companyId, company: job.company, jobId: job.id, number: `for ${job.number ?? job.title}`, link: "", customer: job.customer as Customer, values };
   }
   // Crew work order: goes to a crew member, by the job's secret link.
   const job = await db.job.findUnique({ where: { id }, include: { company: true } });
@@ -242,7 +258,7 @@ export async function sendMessage(actor: Actor, kind: MessageKind, id: string, r
   return { id: msg.id, scheduled: false };
 }
 
-const on = (kind: MessageKind, id: string, jobId: string | null, customerId?: string) => ({ jobId, ...(customerId ? { customerId } : {}), ...(kind === "quote" ? { quoteId: id } : kind === "change_order" || kind === "change_order_accepted" ? { changeOrderId: id } : {}) });
+const on = (kind: MessageKind, id: string, jobId: string | null, customerId?: string) => ({ jobId, ...(customerId ? { customerId } : {}), ...(kind === "quote" || kind === "quote_updated" ? { quoteId: id } : kind === "change_order" || kind === "change_order_accepted" ? { changeOrderId: id } : {}) });
 const easternWhen = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d);
 
 /** Sends one stored message. Returns the reason when it failed (also stored on the row), else null. */
@@ -255,7 +271,7 @@ export async function deliverOutbound(id: string, actor: Actor = SYSTEM("Schedul
   try {
     const s = await subject(SYSTEM("Send"), kind, m.recordId, senderName(by));
     // The record opens to the customer the moment its message goes out.
-    if (kind === "quote") await (await import("./quotes")).markQuoteSent(by, m.recordId);
+    if (kind === "quote" || kind === "quote_updated") await (await import("./quotes")).markQuoteSent(by, m.recordId);
     else if (kind === "change_order") await (await import("./change-orders")).markChangeOrderSent(by, m.recordId);
     else if (kind === "invoice" || kind === "payment_request") await (await import("./invoices")).markSent(by, m.recordId);
     // The amount is filled in as it goes, so the dialog and the template keep the keyword.
@@ -301,7 +317,7 @@ async function subjectAccess(actor: Actor, kind: MessageKind, id: string) {
     if (!p || !canWorkIn(actor, p.invoice.companyId)) throw new NotFoundError("Not found");
     return p.invoice;
   }
-  const table = { quote: db.quote, change_order: db.changeOrder, change_order_accepted: db.changeOrder, invoice: db.invoice, payment_request: db.invoice, statement: db.statement, work_order: db.job, booking_link: db.bookingForm }[kind] as unknown as { findUnique(a: { where: { id: string }; select: { companyId: true } }): Promise<{ companyId: string } | null> };
+  const table = { quote: db.quote, change_order: db.changeOrder, change_order_accepted: db.changeOrder, invoice: db.invoice, payment_request: db.invoice, statement: db.statement, work_order: db.job, job_scheduled: db.job, job_rescheduled: db.job, booking_link: db.bookingForm, quote_updated: db.quote }[kind] as unknown as { findUnique(a: { where: { id: string }; select: { companyId: true } }): Promise<{ companyId: string } | null> };
   const row = await table.findUnique({ where: { id }, select: { companyId: true } });
   if (!row || !canWorkIn(actor, row.companyId)) throw new NotFoundError("Not found");
   return row;

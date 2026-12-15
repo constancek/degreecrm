@@ -139,7 +139,7 @@ async function sendConfirmations(
   actor: Actor,
   companyId: string,
   recordId: string,
-  o: { customerId: string; type: string; start: Date; location: string; salesperson: string; sendEmail: boolean; sendSms: boolean; smsBody: string },
+  o: { customerId: string; type: string; start: Date; location: string; salesperson: string; sendEmail: boolean; sendSms: boolean; smsBody: string; moved?: boolean },
 ): Promise<Sent[]> {
   if (!o.sendEmail && !o.sendSms) return [];
   const signature = o.sendEmail && actor.kind === "user" ? ((await db.user.findUnique({ where: { id: actor.id }, select: { emailSignature: true } }))?.emailSignature ?? "") : "";
@@ -154,6 +154,7 @@ async function sendConfirmations(
         kind: "appointment",
         recordId,
         jobId: null,
+        customerId: o.customerId,
         channel,
         to: to || (channel === "email" ? "(no email)" : "(no phone)"),
         subject,
@@ -179,17 +180,41 @@ async function sendConfirmations(
     }
   };
   if (o.sendEmail) {
-    const t = await templateFor(companyId, "appointment_email");
+    const t = await templateFor(companyId, o.moved ? "appointment_rescheduled_email" : "appointment_email");
     const subject = fillTemplate(t.subject, values);
     const body = [fillTemplate(t.body, values), signature].filter(Boolean).join("\n\n");
     await attempt("email", customer.email ?? "", subject, body, () => sendEmailAs(company, { to: customer.email!, subject, text: body, html: emailHtml(body, "") }));
   }
   if (o.sendSms) {
-    const body = fillTemplate(o.smsBody || (await templateFor(companyId, "appointment_sms")).body, values);
+    const body = fillTemplate(o.smsBody || (await templateFor(companyId, o.moved ? "appointment_rescheduled_sms" : "appointment_sms")).body, values);
     const phone = normalizePhone(customer.phone) ?? "";
     await attempt("sms", phone, "", body, () => sendTextAs(company, { to: phone, content: body }));
   }
   return out;
+}
+
+/**
+ * Tells the customer about an appointment as it stands now: the confirmation, or "re-scheduled" when `moved`. For the
+ * ticks on the change forms (an Appointment row, or a deal's estimate visit).
+ */
+export async function tellCustomer(actor: Actor, on: { appointmentId: string } | { dealId: string }, o: { email: boolean; sms: boolean; moved: boolean }) {
+  if (!o.email && !o.sms) return [];
+  const send = { sendEmail: o.email, sendSms: o.sms, smsBody: "", moved: o.moved };
+  if ("appointmentId" in on) {
+    const a = await load(actor, on.appointmentId);
+    return sendConfirmations(actor, a.companyId, a.id, { customerId: a.customerId, type: a.type, start: a.start, location: addressText(a), salesperson: a.user?.name ?? "", ...send });
+  }
+  const d = await db.deal.findUnique({ where: { id: on.dealId }, include: { property: true } });
+  if (!d || !canWorkIn(actor, d.companyId)) throw new NotFoundError("Deal not found");
+  if (!d.appointmentAt) throw new ValidationError("This deal has no appointment");
+  const p = d.property;
+  const location = p ? addressText({ street: p.street, unit: p.unit ?? "", city: p.city ?? "", state: p.state ?? "", zip: p.zip ?? "" }) : "";
+  return sendConfirmations(actor, d.companyId, d.id, { customerId: d.customerId, type: d.appointmentType || "Appointment", start: d.appointmentAt, location, salesperson: d.appointmentWith, ...send });
+}
+
+/** "Saved. Text not sent: <why>" when a ticked message didn't go, else null. */
+export function notSent(sent: Sent[]) {
+  return sent.some((s) => !s.ok) ? `The appointment is saved. ${confirmationSummary(sent)}` : null;
 }
 
 /** "Sent the text", "Email not sent: <why>". */
@@ -350,7 +375,7 @@ export async function getAppointment(actor: Actor, id: string) {
 }
 export type AppointmentView = Awaited<ReturnType<typeof getAppointment>>;
 
-export async function updateAppointment(actor: Actor, id: string, raw: AppointmentEditInput, opts: { force?: boolean } = {}): Promise<{ conflicts?: string[] }> {
+export async function updateAppointment(actor: Actor, id: string, raw: AppointmentEditInput, opts: { force?: boolean } = {}): Promise<{ conflicts?: string[]; moved?: boolean }> {
   const before = await load(actor, id);
   const i = editInput.parse(raw);
   // A type deleted in Settings stays on the appointments that have it. An estimate is made from New Appointment: it needs its deal.
@@ -390,7 +415,7 @@ export async function updateAppointment(actor: Actor, id: string, raw: Appointme
     });
   });
   await syncAppointment(id);
-  return {};
+  return { moved: before.start.getTime() !== start.getTime() };
 }
 
 export async function deleteAppointment(actor: Actor, id: string) {

@@ -23,6 +23,7 @@ import { quotesForJob } from "@/lib/services/quotes";
 import { changeOrdersForJob } from "@/lib/services/change-orders";
 import { JOB_EVENT_LABEL, jobEvents, scheduleCrew, scheduleUsers } from "@/lib/services/job-schedule";
 import { FormDialog } from "@/components/ui/form-dialog";
+import { SendPanel as MessagePanel } from "@/components/messages/send-panel";
 import { LabelPicker } from "@/components/ops/label-picker";
 import { jobFiles, listJobLabels } from "@/lib/services/job-extras";
 import { tasksFor } from "@/lib/services/tasks";
@@ -119,6 +120,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
     listCompanyCalendars(user, job.companyId),
   ]);
   const [allLabels, onJob, files, todos] = await Promise.all([listJobLabels(user, job.companyId), db.jobLabel.findMany({ where: { jobs: { some: { id } } }, select: { id: true } }), jobFiles(user, id), tasksFor(user, { jobId: id })]);
+  const toldDate = tab === "schedule" && (await db.outboundMessage.count({ where: { recordId: id, kind: { in: ["job_scheduled", "job_rescheduled"] }, status: "sent" } })) > 0;
   const hasLabel = new Set(onJob.map((l) => l.id));
   const moreFields = await recordFields(user, "job", id).catch(() => []);
   const today = easternYmd(new Date());
@@ -429,7 +431,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
           </section>
         )}
         {tab === "schedule" && (
-          <section aria-label="Schedule" className="card space-y-3">
+          <section aria-label="Schedule" className="card space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">Schedule</h2>
               <div className="flex gap-2">
@@ -486,8 +488,24 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
             )}
           </section>
         )}
+        {tab === "schedule" && (
+          <section aria-label="Tell the customer" className="card space-y-3 p-4">
+            <h2 className="text-lg font-semibold">Tell the customer</h2>
+            {job.startDate ? (
+              <>
+                <p className="text-sm text-gray-600">
+                  The job starts {formatYmd(job.startDate)}. {toldDate ? "They already got a start date; if it changed, send the new one." : "Nothing is sent until you press Send."}
+                </p>
+                <MessagePanel actor={user} kind="job_scheduled" id={job.id} noun="start date" path={`/jobs/${job.id}`} canSend={!toldDate} />
+                {toldDate && <MessagePanel actor={user} kind="job_rescheduled" id={job.id} noun="new start date" path={`/jobs/${job.id}`} />}
+              </>
+            ) : (
+              <p className="text-sm text-gray-600">Set the job&apos;s start date first, or add a day to the schedule.</p>
+            )}
+          </section>
+        )}
         {tab === "tasks" && (
-          <section aria-label="Tasks" className="card space-y-2">
+          <section aria-label="Tasks" className="card space-y-2 p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">Tasks</h2>
               <FormDialog button="+ Add task" className="btn-primary" title="New task" action={saveTaskAction.bind(null, job.companyId, null, { jobId: job.id })}>
@@ -499,7 +517,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
           </section>
         )}
         {tab === "files" && (
-          <section aria-label="Attachments" className="card space-y-3">
+          <section aria-label="Attachments" className="card space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">Attachments</h2>
               <FormDialog button="+ Add photos or PDFs" className="btn-primary" title="Add photos or PDFs" submit="Upload" action={jobFileAction.bind(null, job.id)}>

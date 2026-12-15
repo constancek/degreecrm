@@ -66,12 +66,14 @@ export async function updateAppointmentAction(id: string, _prev: FormResult, fd:
   const user = await requireOffice();
   try {
     const r = await S.updateAppointment(user, id, { type: s(fd, "type"), ...whenWhere(fd) }, { force: fd.get("force") === "1" });
-    if ("conflicts" in r && r.conflicts) return { conflicts: r.conflicts };
+    if (r.conflicts) return { conflicts: r.conflicts };
+    revalidatePath("/appointments");
+    revalidatePath(`/appointments/${id}`);
+    const failed = S.notSent(await S.tellCustomer(user, { appointmentId: id }, { email: fd.get("tellEmail") === "on", sms: fd.get("tellSms") === "on", moved: r.moved ?? false }));
+    if (failed) return { error: failed };
   } catch (err) {
     return { error: message(err) };
   }
-  revalidatePath("/appointments");
-  revalidatePath(`/appointments/${id}`);
   return { ok: "Saved" };
 }
 

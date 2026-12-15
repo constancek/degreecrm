@@ -21,7 +21,7 @@ export function EventForm({ eventId, values, people }: { eventId: string | null;
 
   return (
     <form
-      className="card mt-4 max-w-xl space-y-4"
+      className="card mt-4 max-w-xl space-y-4 p-4"
       onSubmit={(e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);

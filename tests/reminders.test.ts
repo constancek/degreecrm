@@ -41,7 +41,7 @@ describe("settings", () => {
     const owner = await makeUser("owner", "owner@x.test");
     const office = await makeUser("office", "office@x.test", ["bulldog"]);
     const s = await autoSettings(owner, "bulldog");
-    expect(s.kinds.map((k) => [k.key, k.on])).toEqual([["drips", true], ["appointment_reminders", false], ["job_reminders", false], ["invoice_reminders", false], ["review_requests", false]]);
+    expect(s.kinds.map((k) => [k.key, k.on])).toEqual([["drips", true], ["appointment_reminders", false], ["job_reminders", false], ["invoice_reminders", false], ["review_requests", false], ["change_request_replies", false], ["financing_updates", false]]);
     expect(s.config).toEqual(AUTO_DEFAULTS);
     await setAutoOn(owner, "bulldog", "appointment_reminders", true);
     await saveAutoTiming(owner, "bulldog", "appointment_reminders", { hoursBefore: 2, email: true, sms: false });

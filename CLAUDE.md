@@ -321,6 +321,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Offline payments + schedule (2026-12-15, Bulldog): `requestOfflinePayment` (customer's "I'll pay another way" on /i) sets `Invoice.offlineRequestedAt/offlineNote`; the view's
   `offlineRequested` ends by itself once a later payment is recorded. `paymentSchedule` = the approved proposal's payments and the invoice each is on. `createAppointment`'s
   `drip`: "" = the stage's usual, "none", or a sequence id. Job card menu: app/(crm)/jobs/board/card-menu.tsx (reuses `composeMessage`).
+- Customer messages (2026-12-15, Bulldog): `tellCustomer` (appointments.ts) = ticks on the appointment change forms (`moved` picks the re-scheduled wording). Message kinds
+  `job_scheduled` / `job_rescheduled` (recordId = job) and `quote_updated` (recordId = quote; sending it clears `waitingChangeRequests`). `sendQuoteAuto` (reminders.ts) answers an event
+  right away, not on the tick: AUTO_KINDS `change_request_replies` and `financing_updates` (approved + funded = one message). A `card` has no padding of its own: add `p-4`.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

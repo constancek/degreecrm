@@ -841,7 +841,17 @@ export async function requestQuoteChanges(token: string, request: string) {
   if (!q.allowChanges) throw new ForbiddenError("Please contact us about this proposal");
   // Once approved, what they ask for becomes a change order the office writes; the proposal itself stays as signed.
   if (q.status !== "accepted") openForCustomer(q);
-  await recordActivity(db, SYSTEM("Customer"), { type: "quote_change_request", jobId: q.jobId, quoteId: q.id, customerId: q.job.customerId, body: `Customer asked for ${q.status === "accepted" ? "an additional change on approved proposal" : "changes to"} ${q.number}: ${text}` });
+  const asked = await recordActivity(db, SYSTEM("Customer"), { type: "quote_change_request", jobId: q.jobId, quoteId: q.id, customerId: q.job.customerId, body: `Customer asked for ${q.status === "accepted" ? "an additional change on approved proposal" : "changes to"} ${q.number}: ${text}`, data: { request: text } });
+  // "We got your comments" (Settings -> Automatic messages, off until the owner turns it on).
+  await (await import("./reminders")).sendQuoteAuto(q.id, { kind: "change_request_replies", key: asked.id, feedback: text });
+}
+
+/** What the customer asked to change on a proposal that isn't approved yet, since we last told them it was updated. */
+export async function waitingChangeRequests(actor: Actor, quoteId: string) {
+  const q = await load(actor, quoteId);
+  if (q.acceptedAt) return [];
+  const told = await db.outboundMessage.findFirst({ where: { kind: "quote_updated", recordId: quoteId, status: "sent" }, orderBy: { sentAt: "desc" }, select: { sentAt: true } });
+  return db.activity.findMany({ where: { quoteId, type: "quote_change_request", ...(told?.sentAt ? { createdAt: { gt: told.sentAt } } : {}) }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, body: true, createdAt: true } });
 }
 
 /** What the customer asked for since approving, newest first (the builder's Change Orders card). */

@@ -3,6 +3,7 @@ import { typeColor } from "@/lib/app-settings";
 import { isEventColor } from "@/lib/appointment-types";
 import { appSettingsOf } from "@/lib/services/app-settings";
 import { ColorPicker } from "../../appointments/color-picker";
+import { TellCustomer } from "../../appointments/tell-customer";
 import { RecordPhotos } from "@/app/(crm)/photos/record-photos";
 import { RequestCard } from "../request-card";
 import { DripPanel } from "@/app/(crm)/drips/drip-panel";
@@ -193,8 +194,9 @@ export default async function DealPage({ params, searchParams }: PageProps<"/sal
                     <span className="label">Appointment Details</span>
                     <textarea name="details" className="input" rows={2} maxLength={5000} defaultValue={d.appointmentDetails} />
                   </label>
+                  <TellCustomer changing={Boolean(d.appointmentAt)} />
                   <p className="text-xs text-gray-500 sm:col-span-2">
-                    Nothing is texted or emailed to the customer. The salesperson gets it in their Google Calendar if they&apos;ve connected it. Saving checks
+                    The salesperson gets it in their Google Calendar if they&apos;ve connected it. Saving checks
                     for double booking first.
                   </p>
                 </div>

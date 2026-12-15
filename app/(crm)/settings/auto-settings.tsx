@@ -18,6 +18,10 @@ function timing(key: string, c: AutoConfig): string {
       return `${c.invoice_reminders.daysAfterDue} days after the due date, then every ${c.invoice_reminders.repeatDays} days, up to ${c.invoice_reminders.maxReminders}, by ${ch(c.invoice_reminders)}`;
     case "review_requests":
       return `${c.review_requests.daysAfter} day${c.review_requests.daysAfter === 1 ? "" : "s"} after the job is completed, by ${ch(c.review_requests)}`;
+    case "change_request_replies":
+      return `Right away, by ${ch(c.change_request_replies)}`;
+    case "financing_updates":
+      return "Right away, by email";
     default:
       return "";
   }
@@ -39,7 +43,7 @@ export function AutoSettings({ companyId, name, kinds, config, reviewUrl, sendMo
       <div>
         <h2 className="font-semibold">{name}: automatic messages</h2>
         <p className="mt-1 text-sm text-gray-600">
-          Switch off a kind of message and nothing of that kind goes to any customer until it is back on. Each contact can also opt out (contact page, or the link in the emails). They go out 9 am–8 pm, Monday–Saturday. Wording: Settings -&gt;{" "}
+          Switch off a kind of message and nothing of that kind goes to any customer until it is back on. Each contact can also opt out (contact page, or the link in the emails). Reminders, drips and review requests go out 9 am–8 pm, Monday–Saturday. Wording: Settings -&gt;{" "}
           <Link href="/settings?section=templates" className="underline">
             Message templates
           </Link>
@@ -71,8 +75,8 @@ export function AutoSettings({ companyId, name, kinds, config, reviewUrl, sendMo
                   Edit drips
                 </Link>
               ) : (
-                c && (
-                  <FormDialog button="Timing" title={`${k.label}: timing`} action={autoTimingAction.bind(null, companyId, k.key as never)}>
+                c && k.key !== "financing_updates" && (
+                  <FormDialog button={k.key === "change_request_replies" ? "Email or text" : "Timing"} title={k.key === "change_request_replies" ? `${k.label}: email or text` : `${k.label}: timing`} action={autoTimingAction.bind(null, companyId, k.key as never)}>
                     <div className="flex flex-wrap gap-4">
                       {k.key === "appointment_reminders" && <Num name="hoursBefore" label="Hours before" value={config.appointment_reminders.hoursBefore} min={1} max={168} />}
                       {k.key === "job_reminders" && (

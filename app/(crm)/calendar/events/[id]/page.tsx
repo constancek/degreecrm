@@ -41,7 +41,7 @@ export default async function CalendarEventPage({ params, searchParams }: PagePr
         <Link href={`/calendar?date=${ev.date}`} className="text-sm text-gray-600 underline">
           ← Calendar
         </Link>
-        <section className="card mt-4 max-w-xl space-y-2">
+        <section className="card mt-4 max-w-xl space-y-2 p-4">
           <h1 className="text-xl font-semibold">{ev.title}</h1>
           <p>
             {TIME.format(ev.start)} – {HOUR.format(ev.end)}

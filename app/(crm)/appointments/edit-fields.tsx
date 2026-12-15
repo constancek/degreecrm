@@ -1,4 +1,5 @@
 import { ColorPicker } from "./color-picker";
+import { TellCustomer } from "./tell-customer";
 
 /** Change an appointment: type, colour, person, time, address, details. The contact stays. */
 export function EditAppointmentFields(p: {
@@ -78,6 +79,7 @@ export function EditAppointmentFields(p: {
         <span className="label">Appointment Details</span>
         <textarea name="details" className="input" rows={3} maxLength={5000} defaultValue={p.details} />
       </label>
+      <TellCustomer changing />
     </div>
   );
 }

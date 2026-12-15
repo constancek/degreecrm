@@ -204,6 +204,97 @@ export const TEMPLATES = {
     body: "Hi {first-name}, thank you for choosing {company-name}! If you were happy with the work, would you leave us a quick review? {review-button}",
     keywords: [...COMMON, "review-button"],
   },
+  appointment_rescheduled_email: {
+    label: "Appointment Re-Scheduled Email",
+    channel: "email",
+    subject: "Your {appointment-type} has a new time",
+    body: "Hi, {first-name}!\n\nWe've re-scheduled your {appointment-type} for {appointment-time} on {appointment-date} at {appointment-location}.\n\nPlease let us know if you have any questions!\n\nThank you!\n{company-name}",
+    keywords: [...COMMON, "appointment-type", "appointment-date", "appointment-time", "appointment-location", "salesperson-name"],
+  },
+  appointment_rescheduled_sms: {
+    label: "Appointment Re-Scheduled SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi, {first-name}! We've re-scheduled your {appointment-type} for {appointment-time} on {appointment-date} at {appointment-location}. Please let us know if you have any questions! Thank you! - {company-name}",
+    keywords: [...COMMON, "appointment-type", "appointment-date", "appointment-time", "appointment-location", "salesperson-name"],
+  },
+  job_scheduled_email: {
+    label: "Job Scheduled Email",
+    channel: "email",
+    subject: "Your project with {company-name} is scheduled",
+    body: "Hi, {first-name}!\n\nGreat news! Your project with {company-name} has been tentatively scheduled for {job-date}. If anything changes, we will let you know promptly. Please feel free to call our office if you have any questions.\n\nThank you!\n\n{current-user-name}\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "job-date", "job-location"],
+  },
+  job_scheduled_sms: {
+    label: "Job Scheduled SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi, {first-name}! We've tentatively scheduled your project to start on {job-date}. Please let us know if you have any questions. Thank you! - {company-name}",
+    keywords: [...COMMON, "job-date", "job-location"],
+  },
+  job_rescheduled_email: {
+    label: "Job Re-Scheduled Email",
+    channel: "email",
+    subject: "Your project with {company-name} has a new date",
+    body: "Hi, {first-name}!\n\nYour project with {company-name} has been re-scheduled for {job-date}.\n\nPlease let us know if you have any questions or concerns.\n\nThank you!\n\n{current-user-name}\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "job-date", "job-location"],
+  },
+  job_rescheduled_sms: {
+    label: "Job Re-Scheduled SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi, {first-name}! Your project with {company-name} has been re-scheduled for {job-date}. Please let us know if you have any questions, thank you! {current-user-name}",
+    keywords: [...COMMON, "job-date", "job-location"],
+  },
+  change_request_email: {
+    label: "Change Request Received Email",
+    channel: "email",
+    subject: "We got your comments on proposal {proposal-number}",
+    body: "Hi, {first-name}!\n\nThank you for your feedback on the proposal.\n\nWe've received your comment: \"{feedback}\" and we're reviewing it. Once we are finished, you will hear from us.\n\nYou can always add more comments on the proposal page:\n\n{view-quote-button}\n\nThank you!\n\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "proposal-number", "feedback", "view-quote-button"],
+  },
+  change_request_sms: {
+    label: "Change Request Received SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi, {first-name}! We received the feedback you submitted on the proposal. We're reviewing it and will get back to you shortly. Thank you! - {company-name}",
+    keywords: [...COMMON, "proposal-number", "feedback", "view-quote-button"],
+  },
+  proposal_updated_email: {
+    label: "Updated Proposal Email",
+    channel: "email",
+    subject: "Your updated proposal from {company-name}",
+    body: "Hi, {first-name}!\n\nWe have updated the proposal with the requested changes!\n\nTo view, sign and accept the proposal, please click the button below.\n\n{view-quote-button}\n\nThank you!\n\n{current-user-name}\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "proposal-number", "proposal-total", "view-quote-button"],
+  },
+  proposal_updated_sms: {
+    label: "Updated Proposal SMS",
+    channel: "sms",
+    subject: "",
+    body: "Hi, {first-name}! We've updated your proposal with the requested changes. To view, click here: {view-quote-button}. Thank you!",
+    keywords: [...COMMON, "proposal-number", "proposal-total", "view-quote-button"],
+  },
+  financing_offers_email: {
+    label: "Financing Offers Received Email",
+    channel: "email",
+    subject: "You have financing offers to look at",
+    body: "Hi {first-name},\n\nExciting news: lenders have reviewed your application through Acorn Finance and you have prequalified offers to consider.\n\nWhat happens next:\n\n1. Check your email from Acorn Finance to view your offers.\n2. Compare the options and choose the one that fits you best.\n3. Finish directly with the lender.\n\nIf you have any questions along the way, feel free to reach out.\n\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "proposal-number", "view-quote-button"],
+  },
+  financing_approved_pending_email: {
+    label: "Financing Approved (Proposal Pending) Email",
+    channel: "email",
+    subject: "Your financing is approved",
+    body: "Hi {first-name},\n\nGreat news: your financing for your project with {company-name} has been approved.\n\nTo accept your proposal, please click the button below:\n\n{view-quote-button}\n\nWe're excited to get started and will be in touch with next steps!\n\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "proposal-number", "view-quote-button"],
+  },
+  financing_approved_accepted_email: {
+    label: "Financing Approved (Proposal Accepted) Email",
+    channel: "email",
+    subject: "Your financing is approved",
+    body: "Hi {first-name},\n\nGreat news: your financing for your project with {company-name} has been approved.\n\nIf there's a deposit for your project, we'll send you a link to pay it or arrange a time to collect it in person.\n\nWe're excited to get started and will be in touch with next steps!\n\n{company-name}\n{company-phone}",
+    keywords: [...COMMON, "proposal-number", "view-quote-button"],
+  },
 } as const satisfies Record<string, { label: string; channel: Channel; subject: string; body: string; keywords: string[] }>;
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATES) as TemplateKey[];
@@ -219,8 +310,11 @@ export const TEMPLATE_FOR: Record<string, Partial<Record<Channel, TemplateKey>>>
   statement: { email: "statement_email", sms: "statement_sms" },
   work_order: { email: "secret_work_order_email", sms: "secret_work_order_sms" },
   booking_link: { email: "booking_link_email", sms: "booking_link_sms" },
+  quote_updated: { email: "proposal_updated_email", sms: "proposal_updated_sms" },
+  job_scheduled: { email: "job_scheduled_email", sms: "job_scheduled_sms" },
+  job_rescheduled: { email: "job_rescheduled_email", sms: "job_rescheduled_sms" },
 } satisfies Record<MessageKind, Partial<Record<Channel, TemplateKey>>>;
-export const MESSAGE_KINDS = ["quote", "change_order", "change_order_accepted", "invoice", "payment_request", "receipt", "statement", "work_order", "booking_link"] as const;
+export const MESSAGE_KINDS = ["quote", "change_order", "change_order_accepted", "invoice", "payment_request", "receipt", "statement", "work_order", "booking_link", "quote_updated", "job_scheduled", "job_rescheduled"] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
 /** Keywords that stand for a link; in an email they become a button, in a text the bare link. */

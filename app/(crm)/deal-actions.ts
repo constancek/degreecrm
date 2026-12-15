@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
-import { appointmentConflicts, addDealNote, createDeal, createDealEstimate, deleteDeal, moveDeal, moveDealToCustomStage, moveDealToPipeline, scheduleDeal, updateDeal, winDeal, type DealInput } from "@/lib/services/deals";
+import { notSent, tellCustomer } from "@/lib/services/appointments";
+import { appointmentConflicts, addDealNote, createDeal, createDealEstimate, deleteDeal, getDeal, moveDeal, moveDealToCustomStage, moveDealToPipeline, scheduleDeal, updateDeal, winDeal, type DealInput } from "@/lib/services/deals";
 import type { DealStage } from "@/generated/prisma/enums";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
@@ -92,7 +93,13 @@ export async function scheduleDealAction(id: string, _prev: FormResult, fd: Form
       const conflicts = await appointmentConflicts(id, raw);
       if (conflicts.length) return { conflicts };
     }
+    const before = await getDeal(user, id);
     await scheduleDeal(user, id, raw);
+    refresh(id);
+    const after = await getDeal(user, id);
+    const moved = Boolean(before.appointmentAt) && before.appointmentAt?.getTime() !== after.appointmentAt?.getTime();
+    const failed = notSent(await tellCustomer(user, { dealId: id }, { email: fd.get("tellEmail") === "on", sms: fd.get("tellSms") === "on", moved }));
+    if (failed) return { error: failed };
   } catch (err) {
     return { error: message(err) };
   }

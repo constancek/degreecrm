@@ -12,6 +12,7 @@
 // honours the contact's opt-outs (reminders, all emails, texts) and is logged as an OutboundMessage on the contact.
 
 import { db } from "@/lib/db";
+import { clientUrl } from "@/lib/env";
 import { autoConfig, autoOn, optOutReason, type AutoKind } from "@/lib/auto-messages";
 import { emailHtml, emailText, fillTemplate, type TemplateKey } from "@/lib/message-templates";
 import { invoiceSums } from "@/lib/invoice-labels";
@@ -35,6 +36,9 @@ const KIND_TEMPLATES: Record<Exclude<AutoKind, "drips">, { email: TemplateKey; s
   job_reminders: { email: "job_reminder_email", sms: "job_reminder_sms", outbound: "reminder", label: "Job reminder" },
   invoice_reminders: { email: "invoice_reminder_email", sms: "invoice_reminder_sms", outbound: "reminder", label: "Invoice reminder" },
   review_requests: { email: "review_request_email", sms: "review_request_sms", outbound: "review_request", label: "Review request" },
+  change_request_replies: { email: "change_request_email", sms: "change_request_sms", outbound: "change_request", label: "Change request reply" },
+  // Email only (autoConfig keeps sms off), so the text template is never used.
+  financing_updates: { email: "financing_offers_email", sms: "change_request_sms", outbound: "financing", label: "Financing update" },
 };
 
 const first = (n: string) => n.trim().split(/\s+/)[0] ?? "";
@@ -48,7 +52,7 @@ const base = (company: Company, c: { name: string }) => ({
   "current-user-name": company.name,
 });
 
-type Job = { kind: Exclude<AutoKind, "drips">; recordId: string; key: string; customer: Customer; values: Record<string, string | undefined>; link: string; jobId: string | null; dealId?: string | null; activityJobId?: string | null; outboundRecordId: string };
+type Job = { kind: Exclude<AutoKind, "drips">; recordId: string; key: string; customer: Customer; values: Record<string, string | undefined>; link: string; jobId: string | null; dealId?: string | null; activityJobId?: string | null; outboundRecordId: string; /** Instead of the kind's usual email. */ emailTemplate?: TemplateKey };
 
 /** Claims, sends and logs one automatic message. Returns "sent" / "skipped" / "taken" (someone else had it). */
 async function deliver(company: Company, j: Job, now: Date): Promise<"sent" | "skipped" | "taken"> {
@@ -59,7 +63,7 @@ async function deliver(company: Company, j: Job, now: Date): Promise<"sent" | "s
   }
   const cfg = autoConfig(company.autoConfig)[j.kind];
   const t = KIND_TEMPLATES[j.kind];
-  const optKind = j.kind === "review_requests" ? "other" : "reminder";
+  const optKind = j.kind.endsWith("_reminders") ? "reminder" : "other";
   const c = j.customer;
   const notes: string[] = [];
   let sent = 0;
@@ -70,7 +74,7 @@ async function deliver(company: Company, j: Job, now: Date): Promise<"sent" | "s
     const why = optOutReason(c, "email", optKind) ?? (c.email ? null : "no email address");
     if (why) notes.push(`Email not sent: ${why}`);
     else {
-      const tpl = await templateFor(company.id, t.email);
+      const tpl = await templateFor(company.id, j.emailTemplate ?? t.email);
       const subject = fillTemplate(tpl.subject, j.values);
       const filled = fillTemplate(tpl.body, j.values);
       const unsub = unsubscribeLink(c.id, company.id);
@@ -204,6 +208,24 @@ export async function runReminders(now = new Date()) {
     }
   }
   return n;
+}
+
+/**
+ * Proposal messages that answer an event right away (not on the tick): the reply to a change request, and Acorn's
+ * financing news. Nothing when the kind is switched off; `key` makes each go once. Never throws.
+ */
+export async function sendQuoteAuto(quoteId: string, o: { kind: "change_request_replies"; key: string; feedback: string } | { kind: "financing_updates"; key: "offers" | "approved" }, now = new Date()) {
+  try {
+    const q = await db.quote.findUnique({ where: { id: quoteId }, include: { company: true, job: { include: { customer: { select: custSelect } } } } });
+    if (!q?.job.customer || q.company.kind !== "remodel" || !autoOn(q.company, o.kind)) return "off" as const;
+    const c = q.job.customer;
+    const values = { ...base(q.company, c), "job-name": q.job.title, "job-number": q.job.number ?? undefined, "proposal-number": q.number, ...(o.kind === "change_request_replies" ? { feedback: o.feedback } : {}) };
+    const emailTemplate: TemplateKey | undefined = o.kind !== "financing_updates" || o.key === "offers" ? undefined : q.status === "accepted" ? "financing_approved_accepted_email" : "financing_approved_pending_email";
+    return await deliver(q.company, { kind: o.kind, recordId: `quote:${q.id}`, key: o.key, customer: c, values, link: `${clientUrl()}/q/${q.token}`, jobId: q.jobId, activityJobId: q.jobId, outboundRecordId: q.id, emailTemplate }, now);
+  } catch (e) {
+    console.error("[auto message]", o.kind, quoteId, e);
+    return "skipped" as const;
+  }
 }
 
 /** What went out (or was skipped) for one record, newest first: for the record's page. */

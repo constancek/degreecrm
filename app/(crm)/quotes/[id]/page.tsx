@@ -15,7 +15,7 @@ import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, formatPct, itemCents, optionalItems } from "@/lib/quote-math";
 import { NotFoundError } from "@/lib/services/actor";
-import { changeRequestsFor, countersigners, quoteAddressChoices, getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
+import { changeRequestsFor, waitingChangeRequests, countersigners, quoteAddressChoices, getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
 import { changeOrdersForQuote } from "@/lib/services/change-orders";
 import { discountValue, listDiscounts } from "@/lib/services/discounts";
 import { CHANGE_ORDER_STATUS_LABEL, CHANGE_ORDER_STATUS_TONE } from "@/lib/quote-math";
@@ -51,7 +51,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  const [catalog, sectionTemplates, log, changeOrders, savedDiscounts, people, addresses, requests, booking] = await Promise.all([
+  const [catalog, sectionTemplates, log, changeOrders, savedDiscounts, people, addresses, requests, booking, waiting] = await Promise.all([
     listCatalog(user, q.companyId),
     tab === "sections" ? listSectionTemplates(user, q.companyId) : [],
     tab === "activity" ? quoteActivity(user, id) : [],
@@ -61,6 +61,7 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
     quoteAddressChoices(user, id),
     q.status === "accepted" ? changeRequestsFor(user, id) : [],
     tab === "booking" && q.job.deal ? dealRequest(q.job.deal.id) : null,
+    q.status === "sent" ? waitingChangeRequests(user, id) : [],
   ]);
   const write = A.writeItemAction.bind(null, q.companyId);
   const declined = q.status === "accepted" ? q.items.filter((i) => i.optional && !i.textOnly && !q.acceptedOptionIds.includes(i.id) && (i.packageId === null || i.packageId === q.acceptedPackageId)) : [];
@@ -214,6 +215,21 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
           </p>
         )}
       </section>
+
+      {q.status === "sent" && waiting.length > 0 && (
+        <section aria-label="Changes requested" className="space-y-3 border border-amber-400 bg-amber-50 p-5 text-sm text-amber-950">
+          <h2 className="text-xl font-semibold">Changes requested</h2>
+          <ul className="space-y-1">
+            {waiting.map((r) => (
+              <li key={r.id}>
+                {r.body} <span className="text-xs">({timeAgo(r.createdAt)})</span>
+              </li>
+            ))}
+          </ul>
+          <p>Make the changes below, then tell the customer the proposal is updated.</p>
+          <MessagePanel actor={user} kind="quote_updated" id={id} noun="updated proposal" path={`/quotes/${id}`} />
+        </section>
+      )}
 
       <section aria-labelledby="li" className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
