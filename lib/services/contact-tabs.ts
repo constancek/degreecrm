@@ -53,12 +53,13 @@ export async function contactTabs(actor: Actor, companyId: string, customerId: s
     .flatMap((inv) => inv.payments.map((p) => ({ ...p, invoice: { id: inv.id, number: inv.number } })))
     .sort((a, b) => (a.paidOn < b.paidOn ? 1 : a.paidOn > b.paidOn ? -1 : b.createdAt.getTime() - a.createdAt.getTime()));
 
-  // Messages: what this company sent about the contact's jobs, appointments, deals and statements (OutboundMessage).
+  // Messages: what this company sent about the contact's jobs, appointments, deals and statements, or to the contact
+  // directly (drips; OutboundMessage.customerId).
   // Degree's text inbox (Message) is Degree's own and isn't shown here.
   const statementIds = (await db.statement.findMany({ where: { companyId, customerId }, select: { id: true } })).map((s) => s.id);
   const recordIds = [...appointments.map((a) => a.id), ...deals.map((d) => d.id), ...statementIds];
   const outbound = await db.outboundMessage.findMany({
-    where: { companyId, OR: [{ jobId: { in: jobs.map((j) => j.id) } }, { recordId: { in: recordIds } }] },
+    where: { companyId, OR: [{ jobId: { in: jobs.map((j) => j.id) } }, { recordId: { in: recordIds } }, { customerId }] },
     orderBy: { createdAt: "desc" },
     take: TAKE,
   });

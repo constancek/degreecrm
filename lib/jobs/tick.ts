@@ -15,6 +15,7 @@ import { tickRecurringWork } from "@/lib/services/recurring-work";
 import { retrySignedCopies } from "@/lib/services/signing";
 import { syncStatusRecipients } from "@/lib/services/status-sync";
 import { runDueAutomations } from "@/lib/services/automations";
+import { runDueDrips } from "@/lib/services/drips";
 
 const HOUR = 3_600_000;
 const automation = SYSTEM("Automation");
@@ -89,6 +90,7 @@ export async function runTick(now = new Date()) {
     statusRecipients: await step("statusRecipients", () => (now.getUTCMinutes() === 13 ? syncStatusRecipients() : Promise.resolve(0))),
     outbox: await step("outbox", () => processOutbox(50)),
     automations: await step("automations", () => runDueAutomations(now)),
+    drips: await step("drips", () => runDueDrips(now)),
     scheduledMessages: await step("scheduledMessages", () => sendDueMessages(now)),
   };
 }

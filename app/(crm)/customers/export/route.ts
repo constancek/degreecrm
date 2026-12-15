@@ -21,6 +21,7 @@ export async function GET(req: Request) {
     ownerId: sp.get("owner") ?? "",
     archived: sp.get("archived") === "1" || ids.length > 0,
     withBusiness: sp.get("business") === "1" && !ids.length,
+    status: ids.length ? undefined : sp.get("status") ?? undefined,
     ...(ids.length ? { ids } : {}),
   });
   const today = easternYmd(new Date());

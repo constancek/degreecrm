@@ -46,6 +46,9 @@ export function isClientPath(pathname: string): boolean {
     pathname.startsWith("/wo/") ||
     // Remodel customer portal, by private link.
     pathname.startsWith("/portal/") ||
+    // Email preferences (unsubscribe), by private link; drip email open tracking.
+    pathname.startsWith("/u/") ||
+    pathname.startsWith("/o/") ||
     pathname === "/book" ||
     pathname === "/privacy" ||
     pathname === "/terms-of-service" ||

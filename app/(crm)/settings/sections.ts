@@ -21,6 +21,7 @@ export const SETTINGS_SECTIONS = [
   { key: "email", label: "Email and texting", owner: true },
   { key: "payments", label: "Payments", owner: true },
   { key: "templates", label: "Message templates", owner: true },
+  { key: "auto", label: "Automatic messages (Bulldog)", owner: true },
   { key: "alerts", label: "Notifications", owner: false },
   { key: "texts", label: "Automatic texts", owner: true, href: "/settings/texts" },
   { key: "notifications", label: "Discord alerts", owner: true },

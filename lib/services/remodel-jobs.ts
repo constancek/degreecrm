@@ -15,6 +15,7 @@ import { nextNumber, requireCompany } from "./companies";
 import { checkServiceable, getCustomer } from "./customers";
 import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
 import { poTotalCents } from "./purchase-orders";
+import { dripJobMoved } from "./drips";
 
 const ymd = z
   .string()
@@ -97,6 +98,7 @@ export async function createRemodelJob(actor: Actor, companyId: string, raw: Rem
       if (template.labels.length) await tx.job.update({ where: { id: job.id }, data: { labels: { connect: template.labels } } });
     }
     await recordActivity(tx, actor, { type: "job_created", jobId: job.id, body: template ? `Job ${number} created from ${template.name}` : `Job ${number} created` });
+    await dripJobMoved(tx, job.id);
     return job;
   });
 }
@@ -128,6 +130,7 @@ export async function updateRemodelJob(actor: Actor, id: string, raw: RemodelJob
       data: { ...jobColumns(input), propertyId: property?.id ?? null, ...(input.status === "completed" ? { completedAt: job.completedAt ?? new Date() } : { completedAt: null }) },
       include,
     });
+    if (input.status !== job.status) await dripJobMoved(tx, id);
     const body = input.status !== job.status ? `Status changed to ${JOB_STATUS_LABEL[input.status]}` : "Job details edited";
     await recordActivity(tx, actor, { type: input.status !== job.status ? "job_status" : "job_edited", jobId: id, body });
     return updated;
@@ -146,6 +149,7 @@ export async function setRemodelStatus(actor: Actor, id: string, status: Remodel
       include,
     });
     await recordActivity(tx, actor, { type: "job_status", jobId: id, body: `Status changed to ${JOB_STATUS_LABEL[status]}` });
+    await dripJobMoved(tx, id);
     return updated;
   });
 }

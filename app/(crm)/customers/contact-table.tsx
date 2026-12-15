@@ -1,3 +1,4 @@
+import { CONTACT_STATUSES } from "@/lib/auto-messages";
 import Link from "next/link";
 import { SelectAll } from "@/components/ui/select-all";
 import { CONTACT_KINDS, CONTACT_KIND_LABEL, contactKindOf, customerSource } from "@/lib/customer-source";
@@ -10,11 +11,11 @@ import { easternYmd } from "@/lib/services/dispatch";
 import { bulkArchiveCustomersAction } from "../business-actions";
 
 type Row = Awaited<ReturnType<typeof listCustomers>>[number];
-export type ContactFilters = { q: string; tag: string; kind: string; source: string; owner: string; archived: boolean; business: boolean };
+export type ContactFilters = { q: string; tag: string; kind: string; source: string; owner: string; archived: boolean; business: boolean; status: string };
 
 /** Bulldog's contact list (DripJobs layout): filters over one table, bulk export / archive of the ticked rows. */
 export function ContactTable({ rows, f, sources, owners, balances, canExport }: { rows: Row[]; f: ContactFilters; sources: string[]; owners: { id: string; name: string }[]; balances: Map<string, number>; canExport: boolean }) {
-  const filtered = Boolean(f.q || f.tag || f.kind || f.source || f.owner || f.archived || f.business);
+  const filtered = Boolean(f.q || f.tag || f.kind || f.source || f.owner || f.archived || f.business || f.status);
   return (
     <>
       <form key={JSON.stringify(f)} action="/customers" aria-label="Filter contacts" className="mt-5 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-4">
@@ -42,6 +43,14 @@ export function ContactTable({ rows, f, sources, owners, balances, canExport }: 
             </option>
           ))}
         </select>
+        <select name="status" defaultValue={f.status} aria-label="Status" className="input max-w-52">
+          <option value="">Status</option>
+          {CONTACT_STATUSES.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="archived" value="1" defaultChecked={f.archived} /> Show archived
         </label>
@@ -59,7 +68,7 @@ export function ContactTable({ rows, f, sources, owners, balances, canExport }: 
         <p className="mt-4 rounded-lg border border-gray-200 p-6 text-sm text-gray-600">{filtered ? "No contacts match." : "No contacts yet. Add one, or import a list."}</p>
       ) : (
         <form action={bulkArchiveCustomersAction} aria-label="Contacts" className="mt-4">
-          <input type="hidden" name="back" value={new URLSearchParams(Object.entries({ q: f.q, tag: f.tag, kind: f.kind, source: f.source, owner: f.owner, archived: f.archived ? "1" : "", business: f.business ? "1" : "" }).filter(([, v]) => v)).toString()} />
+          <input type="hidden" name="back" value={new URLSearchParams(Object.entries({ q: f.q, tag: f.tag, kind: f.kind, source: f.source, owner: f.owner, archived: f.archived ? "1" : "", business: f.business ? "1" : "", status: f.status }).filter(([, v]) => v)).toString()} />
           <details className="relative mb-2 inline-block">
             <summary className="btn-secondary cursor-pointer list-none">Bulk actions</summary>
             <div className="absolute z-10 mt-1 grid min-w-48 gap-1 border bg-white p-2 shadow">

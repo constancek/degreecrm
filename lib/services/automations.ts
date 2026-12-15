@@ -53,10 +53,11 @@ export async function placeOf(c: Client, card: Card): Promise<Place | null> {
   return { companyId: deal.companyId, board: "deal", pipelineId: null, key: deal.customStageId ? `c:${deal.customStageId}` : deal.stage };
 }
 
-/** Call inside the transaction that changed a card's stage or column. Writes nothing unless an automation watches. */
+/** Call inside the transaction that changed a card's stage or column. Also starts / stops Bulldog drips (drips.ts). */
 export async function noteCardMoved(tx: Client, card: Card) {
   const place = await placeOf(tx, card);
   if (!place) return;
+  if (card.kind === "deal") await (await import("./drips")).dripCardMoved(tx, card);
   const watching = await tx.automation.count({ where: { companyId: place.companyId, board: place.board, pipelineId: place.pipelineId, stageKey: place.key, active: true } });
   if (!watching) return;
   const depth = chain.getStore()?.depth ?? 0;
@@ -93,7 +94,7 @@ export async function onCardMoved(payload: Card & Place & { depth: number }, now
 // ---- Running actions ---------------------------------------------------------------------
 
 /** Texts go out 9 am–8 pm Eastern, Monday–Saturday (same rule as the drip texts). */
-function textAllowedAt(d: Date): Date {
+export function textAllowedAt(d: Date): Date {
   let t = new Date(d);
   const parts = (x: Date) => {
     const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", hour12: false }).formatToParts(x);

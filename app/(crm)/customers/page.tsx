@@ -19,14 +19,14 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
   const q = String(sp.q ?? "");
   const tag = String(sp.tag ?? "");
   if (current.kind === "remodel") {
-    const f: ContactFilters = { q, tag, kind: String(sp.kind ?? ""), source: String(sp.source ?? ""), owner: String(sp.owner ?? ""), archived: sp.archived === "1", business: sp.business === "1" };
+    const f: ContactFilters = { q, tag, kind: String(sp.kind ?? ""), source: String(sp.source ?? ""), owner: String(sp.owner ?? ""), archived: sp.archived === "1", business: sp.business === "1", status: String(sp.status ?? "") };
     const [rows, sources, owners] = await Promise.all([
-      listCustomers(user, { companyKind: current.kind, companyId: current.id, q, tag, kind: f.kind, source: f.source, ownerId: f.owner, archived: f.archived, withBusiness: f.business }),
+      listCustomers(user, { companyKind: current.kind, companyId: current.id, q, tag, kind: f.kind, source: f.source, ownerId: f.owner, archived: f.archived, withBusiness: f.business, status: f.status }),
       contactSources(user, current.id),
       contactOwners(user),
     ]);
     const balances = await customerBalances(user, current.id, rows.map((r) => r.id), easternYmd(new Date()));
-    const exportQs = new URLSearchParams(Object.entries({ q, tag, kind: f.kind, source: f.source, owner: f.owner, archived: f.archived ? "1" : "", business: f.business ? "1" : "" }).filter(([, v]) => v)).toString();
+    const exportQs = new URLSearchParams(Object.entries({ q, tag, kind: f.kind, source: f.source, owner: f.owner, archived: f.archived ? "1" : "", business: f.business ? "1" : "", status: f.status }).filter(([, v]) => v)).toString();
     return (
       <div className="w-full px-4 py-5 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

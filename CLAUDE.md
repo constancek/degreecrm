@@ -265,6 +265,14 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   appointment_email / appointment_sms), logged as OutboundMessage kind "appointment". Google copy: bulldog-gcal `syncAppointment`
   (crmItem "appointment:<id>"); conflicts.ts counts Appointment rows. Contact tabs: services/contact-tabs.ts +
   app/(crm)/customers/[id]/contact-tabs.tsx (Bulldog only). Seed and test reset clear the table.
+- Drips (Phase 6 part 1, Bulldog): services/drips.ts + lib/auto-messages.ts (pure: AUTO_KINDS switches, OPT_OUTS, keywords, waits).
+  `DripSequence` per board ("deal" | "pipeline" | "job") + stageKey (as automations; job = status), one `isDefault`; `DripStep` (waitMinutes
+  from the card entering the stage, method email|sms|both); `DripEnrollment` + `DripSend` (one per step, due = entry + wait). `noteCardMoved`
+  calls `dripCardMoved`; every remodel job status write calls `dripJobMoved(tx, jobId)` (keep it so in new code). The tick's
+  `runDueDrips` re-checks company switch (`Company.autoOff`, services/auto-settings.ts), sequence/step active, card still in stage,
+  opt-outs, texting hours; logs OutboundMessage kind "drip" with `customerId` (contact tabs) and `openedAt` (/o/<id> image). Contact
+  opt-outs: Customer dripsOff / blastsOff / remindersOff / emailOptOut / emailSuppressed (+ smsOptOut); customer page /u/<customer>.<company>.<hmac>
+  (`unsubscribeLink`). Settings -> Automatic messages lists AUTO_KINDS (add each new automatic message there). Seed and test reset clear the tables.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

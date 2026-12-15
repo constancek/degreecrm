@@ -66,6 +66,8 @@ import { dealSources } from "@/lib/services/sales-list";
 import { listLeadSources } from "@/lib/services/lead-sources";
 import { createAppointmentAction } from "../../appointment-actions";
 import { ContactTabPanel, contactTabLabels } from "./contact-tabs";
+import { OPT_OUTS } from "@/lib/auto-messages";
+import { optOutsAction } from "../../drip-actions";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -249,6 +251,27 @@ export default async function CustomerPage({
             </p>
           )}
         </div>
+        {bulldogLook && remodel && (
+          <section aria-label="Opt-outs" className="card space-y-2 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-semibold">Opt-outs</h2>
+                <p className="text-sm text-gray-700">{OPT_OUTS.filter((o) => c[o.key]).map((o) => o.label.replace("Opt out of ", "No ")).concat(c.emailSuppressed ? ["Email suppressed"] : []).join(" · ") || "Gets drips, blasts, reminders, emails and texts."}</p>
+                <p className="text-xs text-gray-500">Drips, blasts and reminders skip what is ticked. Every drip email has an unsubscribe link where {c.name.split(" ")[0]} can change these.</p>
+              </div>
+              <FormDialog button="Edit opt-outs" title="Opt-outs" action={optOutsAction.bind(null, id)}>
+                {OPT_OUTS.map((o) => (
+                  <label key={o.key} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name={o.key} defaultChecked={c[o.key]} /> {o.label}
+                  </label>
+                ))}
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="emailSuppressed" defaultChecked={c.emailSuppressed} /> Email suppressed (it bounced or they complained)
+                </label>
+              </FormDialog>
+            </div>
+          </section>
+        )}
         {bulldogLook && remodel && (
           <section aria-label="Customer portal" className="card space-y-2 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">

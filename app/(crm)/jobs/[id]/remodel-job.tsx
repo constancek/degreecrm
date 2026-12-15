@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RecordPhotos } from "@/app/(crm)/photos/record-photos";
+import { DripPanel } from "@/app/(crm)/drips/drip-panel";
 import { CustomFieldsCard } from "@/components/records/custom-fields-card";
 import { recordFields } from "@/lib/services/custom-fields";
 import { notFound } from "next/navigation";
@@ -245,6 +246,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
         <JobCostCard costs={costs} priceLabel="Contract price" />
         {user.role === "owner" && <DeleteJobButton jobId={job.id} name={job.title} poCount={pos.length} />}
         <CustomFieldsCard record="job" id={id} fields={moreFields} canEdit={user.role !== "tech"} />
+        <DripPanel user={user} card={{ jobId: id }} />
         <RecordPhotos user={user} job={id} />
       </aside>
 

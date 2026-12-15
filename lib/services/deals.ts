@@ -20,6 +20,7 @@ import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
 import { noteCardMoved } from "./automations";
 import { flushOutboxSoon } from "./outbox";
 import { isEventColor } from "@/lib/appointment-types";
+import { dripJobMoved } from "./drips";
 
 const DEAL_STAGES = Object.values(DEAL_STAGE_ENUM);
 const addDays = (ymd: string, n: number) => {
@@ -320,6 +321,7 @@ async function newJob(tx: Tx, actor: Actor, deal: Awaited<ReturnType<typeof load
   });
   await tx.deal.update({ where: { id: deal.id }, data: { jobId: job.id } });
   await recordActivity(tx, actor, { type: "job_created", jobId: job.id, body: `Job ${number} created from the deal "${deal.title}"` });
+  await dripJobMoved(tx, job.id);
   return job;
 }
 
@@ -348,6 +350,7 @@ export async function winDeal(actor: Actor, id: string) {
       if (deal.job.status === "estimating" || deal.job.status === "cancelled") {
         await tx.job.update({ where: { id: deal.job.id }, data: { status: "scheduled" } });
         await recordActivity(tx, actor, { type: "job_status", jobId: deal.job.id, body: "Status changed to Scheduled" });
+        await dripJobMoved(tx, deal.job.id);
       }
     } else jobId = (await newJob(tx, actor, deal, "scheduled")).id;
     await setStage(tx, actor, deal, "won");

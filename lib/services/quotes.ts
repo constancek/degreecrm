@@ -21,6 +21,7 @@ import { nextNumber, requireCompany } from "./companies";
 import { checkServiceable, getCustomer } from "./customers";
 import { easternYmd } from "./dispatch";
 import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
+import { dripJobMoved } from "./drips";
 
 const nameOf = (a: Actor) => (a.kind === "user" ? a.name : a.label);
 const cents = z.number().int().min(0, "Amounts can't be negative").max(2_000_000_000, "That amount is too large");
@@ -664,6 +665,7 @@ async function approve(tx: Tx, actor: Actor, q: QuoteView, choice: { packageId: 
   // The job now has a price and is ready to schedule.
   const job = await tx.job.findUniqueOrThrow({ where: { id: q.jobId } });
   await tx.job.update({ where: { id: q.jobId }, data: { totalCents: totals.totalCents, depositCents: totals.depositCents, ...(job.status === "estimating" || job.status === "cancelled" ? { status: "scheduled" } : {}) } });
+  if (job.status === "estimating" || job.status === "cancelled") await dripJobMoved(tx, q.jobId);
   if (job.status === "estimating" || job.status === "cancelled") await recordActivity(tx, actor, { type: "job_status", jobId: q.jobId, body: "Status changed to Scheduled", data: { why: "proposal approved" } });
   const deal = await tx.deal.findUnique({ where: { jobId: q.jobId } });
   if (deal && deal.stage !== "won") {

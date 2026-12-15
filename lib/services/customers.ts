@@ -39,7 +39,41 @@ export type CustomerListOptions = {
   withBusiness?: boolean;
   /** Only these (bulk export). */
   ids?: string[];
+  /** Status filter (lib/auto-messages.ts CONTACT_STATUSES). "inactive" = archived only. */
+  status?: string;
 };
+
+/** Where clause for the contact list's Status filter. */
+async function statusWhere(status: string | undefined): Promise<Prisma.CustomerWhereInput> {
+  switch (status) {
+    case "active":
+      return { archivedAt: null };
+    case "inactive":
+      return { archivedAt: { not: null } };
+    case "invalid_email": {
+      const rows = await db.$queryRaw<{ id: string }[]>`SELECT id FROM "Customer" WHERE coalesce(email, '') <> '' AND trim(email) !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]{2,}$'`;
+      return { id: { in: rows.map((r) => r.id) } };
+    }
+    case "invalid_phone": {
+      const rows = await db.$queryRaw<{ id: string }[]>`SELECT id FROM "Customer" WHERE coalesce(phone, '') <> '' AND trim(phone) !~ '^\\+1[0-9]{10}$'`;
+      return { id: { in: rows.map((r) => r.id) } };
+    }
+    case "blasts_off":
+      return { blastsOff: true };
+    case "drips_off":
+      return { dripsOff: true };
+    case "reminders_off":
+      return { remindersOff: true };
+    case "email_off":
+      return { emailOptOut: true };
+    case "sms_off":
+      return { smsOptOut: true };
+    case "email_suppressed":
+      return { emailSuppressed: true };
+    default:
+      return {};
+  }
+}
 
 function kindWhere(kind: string): Prisma.CustomerWhereInput {
   if (!(CONTACT_KINDS as readonly string[]).includes(kind)) return {};
@@ -59,7 +93,8 @@ export async function listCustomers(actor: Actor, opts: CustomerListOptions) {
       AND: [
         await visible(actor),
         mine,
-        opts.archived ? {} : { archivedAt: null },
+        opts.archived || opts.status === "inactive" ? {} : { archivedAt: null },
+        await statusWhere(opts.status),
         opts.withBusiness ? { businessId: { not: null } } : {},
         opts.ids ? { id: { in: opts.ids } } : {},
         opts.tag ? { tags: { has: opts.tag } } : {},

@@ -1,3 +1,7 @@
+import Link from "next/link";
+import { autoSettings } from "@/lib/services/auto-settings";
+import { SwitchButton } from "@/components/ui/switch-button";
+import { autoOnAction } from "../drip-actions";
 import { PaymentSettingsForm } from "@/components/payments/payment-settings";
 import { paymentSettings } from "@/lib/services/online-payments";
 import type { Metadata } from "next";
@@ -338,6 +342,38 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <p className="text-sm text-gray-600">The wording of each email and text the office sends from a proposal, change order, invoice or work order. The office can still change a message before it goes.</p>
         {companies.map((c, i) => (
           <TemplateSettings key={c.id} companyId={c.id} name={c.name} templates={lists[i]!} />
+        ))}
+      </div>
+    );
+  }
+
+  if (section === "auto") {
+    const companies = (await listCompanies(user)).filter((c) => c.kind === "remodel");
+    const all = await Promise.all(companies.map((c) => autoSettings(user, c.id)));
+    return (
+      <div className="space-y-4">
+        {companies.map((c, i) => (
+          <section key={c.id} aria-label={`${c.name} automatic messages`} className="card space-y-3 p-4">
+            <div>
+              <h2 className="font-semibold">{c.name}: automatic messages</h2>
+              <p className="mt-1 text-sm text-gray-600">Switch off a kind of message and nothing of that kind goes to any customer until it is back on. Each contact can also opt out (contact page, or the unsubscribe link in the emails).</p>
+            </div>
+            <ul className="space-y-3">
+              {all[i]!.map((k) => (
+                <li key={k.key} className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <SwitchButton on={k.on} label={k.label} action={autoOnAction.bind(null, c.id, k.key)} />
+                    <p className="text-xs text-gray-600">{k.help}</p>
+                  </div>
+                  {k.key === "drips" && (
+                    <Link href="/drips" className="text-sm underline">
+                      Edit drips
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
       </div>
     );

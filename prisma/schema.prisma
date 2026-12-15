@@ -78,6 +78,9 @@ model Company {
   payments           Json              @default("{}")
   /// Staff notification events switched off for the whole company (DripJobs Settings -> Notifications).
   notifyOff          String[]          @default([])
+  /// Automatic customer messages switched off for the whole company (lib/auto-messages.ts keys: drips, ...).
+  autoOff            String[]          @default([])
+  dripSequences      DripSequence[]
   messageTemplates   MessageTemplate[]
   outboundMessages   OutboundMessage[]
   /// Days until a new invoice is due.
@@ -232,6 +235,13 @@ model Customer {
   type               CustomerType @default(residential)
   quickbooksId       String?
   smsOptOut          Boolean      @default(false)
+  /// Opt-outs (DripJobs contact Status): drips, blasts (newsletters), reminders, every email. `emailSuppressed` = the
+  /// address bounced or complained; set by the office. Automatic messages honour all of them (lib/auto-messages.ts).
+  dripsOff           Boolean      @default(false)
+  blastsOff          Boolean      @default(false)
+  remindersOff       Boolean      @default(false)
+  emailOptOut        Boolean      @default(false)
+  emailSuppressed    Boolean      @default(false)
   notes              String?
   tags               String[]     @default([])
   /// Where bills go when it isn't the job address.
@@ -271,6 +281,7 @@ model Customer {
   contacts     CustomerContact[]
   channels     CustomerChannel[]
   appointments Appointment[]
+  dripEnrollments DripEnrollment[]
   primaryOf    Business[]        @relation("BusinessPrimary")
   plans        CustomerPlan[]
   recurring    RecurringWork[]
@@ -787,6 +798,7 @@ enum JobStatus {
 model Job {
   /// Custom field values by CustomField id (text; see services/custom-fields.ts).
   customFields         Json      @default("{}")
+  dripEnrollments      DripEnrollment[]
   /// Bulldog crew link to the secret work order (go.<host>/wo/<token>): no prices, no customer contact. Null = off.
   workOrderToken       String?   @unique
   id                   String    @id @default(cuid())
@@ -1886,6 +1898,7 @@ model Deal {
   owner      User?     @relation("DealOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   /// Hidden from the board and the Sales List until "Show archived"; "Re-open" clears it.
   archivedAt DateTime?
+  dripEnrollments DripEnrollment[]
 
   @@index([companyId, stage])
   @@index([customerId])
@@ -2607,9 +2620,14 @@ model OutboundMessage {
   sentAt        DateTime?
   createdById   String?
   createdAt     DateTime  @default(now())
+  /// The contact it went to, for messages not tied to a job (drips on a deal, blasts).
+  customerId    String?
+  /// First time the email's tracking image loaded (drips). Texts have no open tracking.
+  openedAt      DateTime?
 
   @@index([status, sendAt])
   @@index([kind, recordId])
+  @@index([customerId])
 }
 
 /// How one person hears about one event: in the bell, by email, by text.
@@ -2754,4 +2772,97 @@ model Appointment {
   @@index([companyId, start])
   @@index([customerId])
   @@index([userId, start])
+}
+
+// ---- Bulldog drips (Phase 6, DripJobs "Drips") ----------------------------------------------------------------
+
+/// A drip sequence: email / text steps that start when a deal enters a sales stage or a job reaches a status.
+model DripSequence {
+  id          String           @id @default(cuid())
+  companyId   String
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  /// "deal" (Bulldog's sales board) | "pipeline" (one of the owner's pipelines, pipelineId) | "job" (job status)
+  board       String
+  pipelineId  String?
+  /// Built-in deal stage, "c:<PipelineStage id>", or a job status.
+  stageKey    String
+  name        String
+  /// The sequence a card entering the stage starts on (at most one per stage).
+  isDefault   Boolean          @default(false)
+  active      Boolean          @default(true)
+  sortOrder   Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  steps       DripStep[]
+  enrollments DripEnrollment[]
+
+  @@index([companyId, board, stageKey])
+}
+
+/// One drip: what to send and how long after the card entered the stage.
+model DripStep {
+  id          String       @id @default(cuid())
+  sequenceId  String
+  sequence    DripSequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  sortOrder   Int          @default(0)
+  name        String
+  active      Boolean      @default(true)
+  /// Minutes after the card entered the stage (0 = immediately).
+  waitMinutes Int          @default(0)
+  /// email | sms | both
+  method      String
+  subject     String       @default("")
+  body        String       @default("")
+  smsBody     String       @default("")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  sends       DripSend[]
+
+  @@index([sequenceId, sortOrder])
+}
+
+/// One deal or job on one sequence. Stops when the card leaves the stage, or by hand.
+model DripEnrollment {
+  id            String       @id @default(cuid())
+  companyId     String
+  sequenceId    String
+  sequence      DripSequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  dealId        String?
+  deal          Deal?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  jobId         String?
+  job           Job?         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  customerId    String
+  customer      Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// The stage (or job status) it started in.
+  stageKey      String
+  startedAt     DateTime     @default(now())
+  startedBy     String       @default("")
+  /// active | completed | stopped
+  status        String       @default("active")
+  stoppedReason String?
+  stoppedAt     DateTime?
+  sends         DripSend[]
+
+  @@index([dealId])
+  @@index([jobId])
+  @@index([customerId])
+  @@index([status])
+}
+
+/// One step of one enrollment: due, then sent / skipped / failed.
+model DripSend {
+  id           String         @id @default(cuid())
+  enrollmentId String
+  enrollment   DripEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  stepId       String
+  step         DripStep       @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  dueAt        DateTime
+  /// pending | running | sent | skipped | failed
+  status       String         @default("pending")
+  note         String?
+  sentAt       DateTime?
+  attempts     Int            @default(0)
+
+  @@unique([enrollmentId, stepId])
+  @@index([status, dueAt])
 }
