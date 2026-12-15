@@ -15,7 +15,7 @@ import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
 import { db } from "@/lib/db";
 import * as I from "@/components/ui/icons";
 import { MoveJob } from "../board/move-job";
-import { JOB_COLUMN_LABEL, jobColumn } from "@/lib/job-stages";
+import { JOB_COLUMNS, JOB_COLUMN_LABEL, jobColumn } from "@/lib/job-stages";
 import { listCrews, projectManagers } from "@/lib/services/crews";
 import { ActionButton } from "@/components/ui/action-button";
 import { CHANGE_ORDER_STATUS_LABEL, CHANGE_ORDER_STATUS_TONE, QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE } from "@/lib/quote-math";
@@ -33,7 +33,7 @@ import { listCompanyCalendars } from "@/lib/services/company-calendars";
 import { EventFields } from "../../schedule/event-fields";
 import { deleteJobEventAction, saveJobEventAction } from "../../schedule-actions";
 import { newJobQuoteAction } from "../../quote-actions";
-import { setJobTeamAction } from "../../job-actions";
+import { setJobTeamAction, setWorkDatesAction } from "../../job-actions";
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from "@/lib/job-labels";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
@@ -59,7 +59,7 @@ const NEXT_TEXT: Partial<Record<RemodelStatus, string>> = {
 /** Estimating → Scheduled → In progress → Completed → Invoiced → Paid, from the status, its history and the invoices. */
 function remodelSteps(job: { id: string; status: string; totalCents: number }, log: { type: string; body: string | null; createdAt: Date }[], sums: { billedCents: number; owedCents: number; toBillCents: number }): ProgressStep[] {
   const level = job.status === "on_hold" ? 2 : ORDER.indexOf(job.status as RemodelStatus);
-  const changedAt = (st: RemodelStatus) => log.find((a) => a.type === "job_status" && a.body === `Status changed to ${JOB_STATUS_LABEL[st]}`)?.createdAt;
+  const changedAt = (st: RemodelStatus) => log.find((a) => a.type === "job_status" && (a.body === `Status changed to ${JOB_STATUS_LABEL[st]}` || JOB_COLUMNS.some((c) => c.status === st && a.body === `Moved to ${c.label}`)))?.createdAt;
   const steps: ProgressStep[] = ORDER.map((st, i) => {
     const at = changedAt(st);
     const isNext = i === level + 1 && job.status !== "on_hold";
@@ -275,12 +275,30 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
         </section>
 
         <section aria-labelledby="job-info" className="border-t border-gray-200 pt-4 text-sm">
-          <h2 id="job-info" className="font-semibold text-gray-900">
-            Job info
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="job-info" className="font-semibold text-gray-900">
+              Job info
+            </h2>
+            {user.role !== "tech" && (job.startedAt || job.completedAt) && (
+              <FormDialog button="Edit work dates" title="Work dates" className="btn-secondary px-2 py-0.5 text-xs" action={setWorkDatesAction.bind(null, job.id)}>
+                <label className="block">
+                  <span className="label">Work started</span>
+                  <input type="date" name="started" defaultValue={job.startedAt ? easternYmd(job.startedAt) : ""} max={easternYmd(new Date())} className="input mt-1 w-full" />
+                </label>
+                {job.status === "completed" && (
+                  <label className="block">
+                    <span className="label">Work completed</span>
+                    <input type="date" name="completed" required defaultValue={job.completedAt ? easternYmd(job.completedAt) : ""} max={easternYmd(new Date())} className="input mt-1 w-full" />
+                  </label>
+                )}
+              </FormDialog>
+            )}
+          </div>
           <dl className="mt-2 space-y-1">
             <Row label="Job start date" value={job.startDate ? formatYmd(job.startDate) : "Not set"} />
             <Row label="Job end date" value={job.endDate ? formatYmd(job.endDate) : "Not set"} />
+            {job.startedAt && <Row label="Work started" value={formatYmd(easternYmd(job.startedAt))} />}
+            {job.completedAt && <Row label="Work completed" value={formatYmd(easternYmd(job.completedAt))} />}
             <Row label="Contract price" value={job.totalCents ? formatCents(job.totalCents) : "Not set"} />
             <Row
               label="On purchase orders"
@@ -306,6 +324,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
             <div className="text-sm text-gray-500">Current stage</div>
             <div className="mt-1 flex items-center gap-3">
               <span className="text-xl font-semibold text-gray-900">{stage ? JOB_COLUMN_LABEL[stage] : JOB_STATUS_LABEL[job.status]}</span>
+              {job.archivedAt && <Badge label="Archived" tone="bg-gray-200 text-gray-700" />}
               {job.status !== "cancelled" && <MoveJob jobId={job.id} title={job.title} column={stage} />}
             </div>
           </div>

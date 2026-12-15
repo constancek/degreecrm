@@ -52,7 +52,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         </Section>
       )}
       {jobs.length > 0 && (
-        <Section title="Jobs" count={jobs.length} more={jobs.length > LIMIT ? `/jobs?show=all&q=${encodeURIComponent(q)}` : undefined}>
+        <Section title="Jobs" count={jobs.length} more={jobs.length > LIMIT ? `/jobs?q=${encodeURIComponent(q)}` : undefined}>
           {jobs.slice(0, LIMIT).map((j) => (
             <Row key={j.id} href={`/jobs/${j.id}`} title={`${j.number}, ${j.title}`} sub={[j.customer?.name, formatAddress(j.property), j.status.replaceAll("_", " ")].filter(Boolean).join(", ")} />
           ))}

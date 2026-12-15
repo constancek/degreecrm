@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { dollars, message, type FormResult } from "@/lib/server/form";
 import { requireOffice } from "@/lib/session";
 import { createPurchaseOrder, deletePurchaseOrder, savePurchaseOrder, type PoInput } from "@/lib/services/purchase-orders";
-import { createRemodelJob, deleteRemodelJob, setJobColumn, setRemodelStatus, updateRemodelJob, type RemodelJobInput } from "@/lib/services/remodel-jobs";
+import { createRemodelJob, deleteRemodelJob, setJobColumn, setRemodelStatus, setWorkDates, updateRemodelJob, type RemodelJobInput } from "@/lib/services/remodel-jobs";
 import { setJobTeam } from "@/lib/services/crews";
 import type { RemodelStatus } from "@/lib/job-labels";
 import type { PoStatus } from "@/generated/prisma/enums";
@@ -131,6 +131,18 @@ export async function setJobColumnAction(jobId: string, column: string): Promise
   revalidatePath(`/jobs/${jobId}`);
   revalidatePath("/jobs");
   return { ok: "Moved" };
+}
+
+export async function setWorkDatesAction(jobId: string, _p: FormResult, fd: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  try {
+    await setWorkDates(user, jobId, { started: String(fd.get("started") ?? ""), completed: String(fd.get("completed") ?? "") });
+  } catch (e) {
+    return { error: message(e) };
+  }
+  revalidatePath(`/jobs/${jobId}`);
+  revalidatePath("/jobs");
+  return { ok: "Saved." };
 }
 
 export async function setJobTeamAction(jobId: string, _p: FormResult, fd: FormData): Promise<FormResult> {

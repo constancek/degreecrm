@@ -2,61 +2,47 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { labelClass } from "@/lib/job-label-colors";
 import { redirect } from "next/navigation";
+import { JobFilterBar } from "@/components/jobs/job-filter-bar";
 import { companyScope } from "@/lib/company-scope";
 import { easternYmd } from "@/lib/services/dispatch";
 import { formatYmd, initials, timeAgo } from "@/lib/format";
 import * as I from "@/components/ui/icons";
 import { eventColorHex } from "@/lib/appointment-types";
 import { JOB_COLUMNS, MAIN_COLUMNS, type JobColumn } from "@/lib/job-stages";
-import { DATE_RANGES, rangeDays, type DateRange } from "@/lib/sales-list";
+import { matchesJob } from "@/lib/jobs-list";
 import { formatCents } from "@/lib/money";
-import { jobsOnOpenDeals } from "@/lib/services/deals";
+import { dealOwners, jobsOnOpenDeals } from "@/lib/services/deals";
 import { listCrews, projectManagers } from "@/lib/services/crews";
 import { listJobLabels } from "@/lib/services/job-extras";
-import { contactOwners, contactSources } from "@/lib/services/customers";
+import { contactSources } from "@/lib/services/customers";
 import { remodelBoard } from "@/lib/services/remodel-jobs";
+import { jobFiltersFrom, listSavedViews } from "@/lib/services/sales-list";
 import { MoveJob } from "./move-job";
 
 export const metadata: Metadata = { title: "Jobs pipeline" };
-
-const NONE = "none";
 
 /** Bulldog Jobs Pipeline (DripJobs layout): filters, then every job as a card in its stage column. */
 export default async function JobsBoardPage({ searchParams }: PageProps<"/jobs/board">) {
   const { user, current } = await companyScope();
   if (current.kind !== "remodel") redirect("/jobs");
   const sp = await searchParams;
-  const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const f = { salesperson: one("salesperson"), pm: one("pm"), crew: one("crew"), label: one("label"), source: one("source"), changed: one("changed") };
   const today = easternYmd(new Date());
-  const [jobs, onDeals, crews, pms, labels, sources, salespeople] = await Promise.all([
+  const [presets, jobs, onDeals, crews, pms, labels, sources, salespeople] = await Promise.all([
+    listSavedViews(user, current.id, "job_filters"),
     remodelBoard(user, current.id, today),
     jobsOnOpenDeals(current.id),
     listCrews(user, current.id),
     projectManagers(user, current.id),
     listJobLabels(user, current.id),
     contactSources(user, current.id),
-    contactOwners(user),
+    dealOwners(user, current.id),
   ]);
-  const range = DATE_RANGES.some(([k]) => k === f.changed) && f.changed ? rangeDays(f.changed as DateRange, today) : null;
-  const match = (want: string, have: string | null | undefined) => !want || (want === NONE ? !have : have === want);
+  const { filters, preset } = jobFiltersFrom(sp, presets);
+  const f = { ...filters, archived: false };
   // Estimates on an open deal live on the Sales pipeline until the deal is won; paid-off completed jobs leave the board.
-  const onBoard = jobs.filter(
-    (j) =>
-      j.column &&
-      (j.column !== "complete" || j.balanceCents > 0) &&
-      !onDeals.has(j.id) &&
-      match(f.salesperson, j.salespersonId) &&
-      match(f.pm, j.projectManager?.id) &&
-      match(f.crew, j.crew?.id) &&
-      (!f.label || j.labels.some((l) => l.id === f.label)) &&
-      (!f.source || j.source.toLowerCase() === f.source.toLowerCase()) &&
-      (!range || (easternYmd(j.updatedAt) >= range.from && easternYmd(j.updatedAt) <= range.to)),
-  );
+  const onBoard = jobs.filter((j) => j.column && (j.column !== "complete" || j.balanceCents > 0) && !onDeals.has(j.id) && matchesJob(f, j, today));
   const columns = JOB_COLUMNS.filter((c) => MAIN_COLUMNS.includes(c.key) || onBoard.some((j) => j.column === c.key));
   const total = onBoard.reduce((s, j) => s + j.totalCents, 0);
-  const filtered = Object.values(f).some(Boolean);
-  const select = "input w-auto min-w-40";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col px-4 py-5 sm:px-6">
@@ -79,81 +65,7 @@ export default async function JobsBoardPage({ searchParams }: PageProps<"/jobs/b
         </div>
       </div>
 
-      <form action="/jobs/board" aria-label="Filters" className="mt-3 flex flex-wrap items-end gap-3 border-y border-gray-200 py-3">
-        <label className="block">
-          <span className="label">Salesperson</span>
-          <select name="salesperson" defaultValue={f.salesperson} className={select}>
-            <option value="">All salespeople</option>
-            {salespeople.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="label">Project manager</span>
-          <select name="pm" defaultValue={f.pm} className={select}>
-            <option value="">All project managers</option>
-            <option value={NONE}>No project manager</option>
-            {pms.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="label">Crew</span>
-          <select name="crew" defaultValue={f.crew} className={select}>
-            <option value="">All crews</option>
-            <option value={NONE}>No crew assigned</option>
-            {crews.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="label">Label</span>
-          <select name="label" defaultValue={f.label} className={select}>
-            <option value="">All labels</option>
-            {labels.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="label">Lead source</span>
-          <select name="source" defaultValue={f.source} className={select}>
-            <option value="">All lead sources</option>
-            {sources.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="label">Changed</span>
-          <select name="changed" defaultValue={f.changed} className={select}>
-            {DATE_RANGES.map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button className="btn-primary">Go</button>
-        {filtered && (
-          <Link href="/jobs/board" className="btn-secondary">
-            Reset
-          </Link>
-        )}
-      </form>
+      <JobFilterBar path="/jobs/board" companyId={current.id} f={f} preset={preset} presets={presets} salespeople={salespeople} pms={pms} crews={crews} labels={labels} sources={sources} />
       <p className="mt-1 text-xs text-gray-500">Completed jobs stay here until they&apos;re paid in full.</p>
 
       <div className="mt-4 flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">

@@ -276,9 +276,13 @@ export async function dripCardMoved(tx: Client, card: Card, now = new Date()) {
 
 /** Call inside the transaction that changed a remodel job's status. */
 export async function dripJobMoved(tx: Client, jobId: string, now = new Date()) {
-  const job = await tx.job.findUnique({ where: { id: jobId }, select: { companyId: true, status: true, jobStage: true, startDate: true, customerId: true, leadId: true } });
+  const job = await tx.job.findUnique({ where: { id: jobId }, select: { companyId: true, status: true, jobStage: true, startDate: true, customerId: true, leadId: true, stageKey: true, startedAt: true } });
   if (!job || job.leadId || !job.customerId) return;
   const key = jobColumn(job);
+  // The Jobs List's stage date and start date.
+  if (job.stageKey !== (key ?? "cancelled")) {
+    await tx.job.update({ where: { id: jobId }, data: { stageKey: key ?? "cancelled", stageAt: now, ...(key === "in_progress" && !job.startedAt ? { startedAt: now } : {}) } });
+  }
   if (!key) {
     await stopActive(tx, { jobId }, "Job cancelled");
     return;

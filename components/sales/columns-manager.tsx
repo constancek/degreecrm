@@ -3,17 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Modal } from "@/lib/client/modal";
-import { SALES_COLUMNS, SALES_COLUMN_LABEL, type SalesColumn } from "@/lib/sales-list";
 import { deleteViewAction, saveViewAction } from "@/app/(crm)/sales-list-actions";
 
 /**
- * Sales List -> Manage columns: pick a view, show/hide and reorder columns, apply them (kept in the address as `cols`),
+ * Sales List / Jobs List -> Manage columns: pick a view, show/hide and reorder columns, apply them (kept in the address as `cols`),
  * or save them as a named view of your own.
  */
-export function ColumnsManager({ companyId, base, columns, views, view, back }: { companyId: string; base: string; columns: SalesColumn[]; views: { id: string; name: string; builtin: boolean }[]; view: string; back: string }) {
+export function ColumnsManager({ list, all, companyId, base, columns, views, view, back }: { list: "sales" | "jobs"; all: readonly (readonly [string, string])[]; companyId: string; base: string; columns: string[]; views: { id: string; name: string; builtin: boolean }[]; view: string; back: string }) {
   const router = useRouter();
+  const label = Object.fromEntries(all) as Record<string, string>;
   const [open, setOpen] = useState(false);
-  const [order, setOrder] = useState<SalesColumn[]>(() => [...columns, ...SALES_COLUMNS.map(([k]) => k).filter((k) => !columns.includes(k))]);
+  const [order, setOrder] = useState<string[]>(() => [...columns, ...all.map(([k]) => k).filter((k) => !columns.includes(k))]);
   const [shown, setShown] = useState(() => new Set(columns));
   const picked = order.filter((c) => shown.has(c));
   const go = (q: Record<string, string>) => {
@@ -22,7 +22,7 @@ export function ColumnsManager({ companyId, base, columns, views, view, back }: 
     u.delete("view");
     for (const [k, v] of Object.entries(q)) if (v) u.set(k, v);
     setOpen(false);
-    router.push(`/sales/list?${u}`);
+    router.push(`${list === "jobs" ? "/jobs" : "/sales/list"}?${u}`);
   };
   const move = (i: number, by: number) => {
     const next = [...order];
@@ -38,7 +38,7 @@ export function ColumnsManager({ companyId, base, columns, views, view, back }: 
       </button>
       {open && (
         <Modal title="Manage columns" onClose={() => setOpen(false)}>
-          <p className="mt-1 text-sm text-gray-600">Show, hide and reorder the Sales List columns.</p>
+          <p className="mt-1 text-sm text-gray-600">Show, hide and reorder the {list === "jobs" ? "Jobs List" : "Sales List"} columns.</p>
           <label className="mt-3 block">
             <span className="label">View</span>
             <select className="input" value={view} onChange={(e) => go({ view: e.target.value })}>
@@ -63,12 +63,12 @@ export function ColumnsManager({ companyId, base, columns, views, view, back }: 
                       setShown(next);
                     }}
                   />
-                  {SALES_COLUMN_LABEL[c]}
+                  {label[c]}
                 </label>
-                <button type="button" aria-label={`Move ${SALES_COLUMN_LABEL[c]} up`} disabled={i === 0} onClick={() => move(i, -1)} className="px-2 disabled:opacity-30">
+                <button type="button" aria-label={`Move ${label[c]} up`} disabled={i === 0} onClick={() => move(i, -1)} className="px-2 disabled:opacity-30">
                   ↑
                 </button>
-                <button type="button" aria-label={`Move ${SALES_COLUMN_LABEL[c]} down`} disabled={i === order.length - 1} onClick={() => move(i, 1)} className="px-2 disabled:opacity-30">
+                <button type="button" aria-label={`Move ${label[c]} down`} disabled={i === order.length - 1} onClick={() => move(i, 1)} className="px-2 disabled:opacity-30">
                   ↓
                 </button>
               </li>
@@ -82,7 +82,7 @@ export function ColumnsManager({ companyId, base, columns, views, view, back }: 
               Apply
             </button>
           </div>
-          <form action={saveViewAction.bind(null, companyId, "sales_columns")} aria-label="Save as view" className="mt-4 flex flex-wrap items-end gap-2 border-t pt-3">
+          <form action={saveViewAction.bind(null, companyId, list === "jobs" ? "job_columns" : "sales_columns")} aria-label="Save as view" className="mt-4 flex flex-wrap items-end gap-2 border-t pt-3">
             <input type="hidden" name="columns" value={picked.join(",")} />
             <input type="hidden" name="back" value={back} />
             <label className="flex-1">

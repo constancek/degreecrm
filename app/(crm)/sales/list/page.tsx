@@ -11,7 +11,7 @@ import { SelectAll } from "@/components/ui/select-all";
 import { companyScope } from "@/lib/company-scope";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
-import { BUILTIN_VIEWS, SALES_COLUMN_LABEL, filtersQuery, pickColumns, shortAge, type SalesColumn } from "@/lib/sales-list";
+import { BUILTIN_VIEWS, SALES_COLUMNS, SALES_COLUMN_LABEL, filtersQuery, pickColumns, shortAge, type SalesColumn } from "@/lib/sales-list";
 import { dealOwners } from "@/lib/services/deals";
 import { listJobLabels } from "@/lib/services/job-extras";
 import { listLeadSources } from "@/lib/services/lead-sources";
@@ -153,7 +153,7 @@ export default async function SalesListPage({ searchParams }: PageProps<"/sales/
           Export CSV
         </a>
         <span className="ml-auto flex flex-wrap items-center gap-2">
-          <ColumnsManager companyId={current.id} base={qs({})} columns={columns} views={allViews} view={savedView || BUILTIN_VIEWS.some((b) => b.id === viewId) ? viewId : "default"} back={here} />
+          <ColumnsManager list="sales" all={SALES_COLUMNS} companyId={current.id} base={qs({})} columns={columns} views={allViews} view={savedView || BUILTIN_VIEWS.some((b) => b.id === viewId) ? viewId : "default"} back={here} />
         </span>
       </div>
       <form id="sales-deals" action={bulkArchiveDealsAction.bind(null, current.id)} aria-label="Deals">

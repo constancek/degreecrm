@@ -825,6 +825,13 @@ model Job {
   /// Bulldog Jobs Pipeline column while status is scheduled: accepted | scheduled | materials (lib/job-stages.ts).
   /// null = worked out from the start date. Cleared by every status change.
   jobStage             String?
+  /// Remodel: the column it's in now (or "cancelled") and since when; startedAt = the day work began (first In Progress).
+  /// Kept by noteJobStage (drips.ts dripJobMoved).
+  stageKey             String?
+  stageAt              DateTime?
+  startedAt            DateTime?
+  /// Off the Jobs Pipeline and Jobs List; nothing else changes.
+  archivedAt           DateTime?
   /// Bulldog: the job's crew (services/crews.ts). Remodel jobs use assignedTo as the project manager.
   crewId               String?
   assignedToId         String?

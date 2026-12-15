@@ -14,6 +14,7 @@ import { recordActivity } from "./activity";
 import { nextNumber, requireCompany } from "./companies";
 import { checkServiceable, getCustomer } from "./customers";
 import { findOrCreateCustomer, findOrCreateProperty } from "./leads";
+import { easternMidnight, easternYmd } from "./dispatch";
 import { poTotalCents } from "./purchase-orders";
 import { dripJobMoved } from "./drips";
 import { JOB_COLUMN_LABEL, columnStatus, isJobColumn, jobColumn } from "@/lib/job-stages";
@@ -176,6 +177,31 @@ export async function setJobColumn(actor: Actor, id: string, column: string) {
   });
 }
 
+/**
+ * Corrects the day work started and, on a completed job, the day it was finished (Eastern days; reports use the latter).
+ * An empty start clears it. The plan (start / end date) and the stage don't change.
+ */
+export async function setWorkDates(actor: Actor, id: string, raw: { started: string; completed: string }) {
+  const job = await getRemodelJob(actor, id);
+  if (actor.kind === "user" && actor.role === "tech") throw new ForbiddenError("Office only");
+  const today = easternYmd(new Date());
+  const at = (day: string, was: Date | null) => {
+    if (!day) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) throw new ValidationError("That date doesn't look right");
+    if (day > today) throw new ValidationError("That day hasn't come yet");
+    return was && easternYmd(was) === day ? was : new Date(easternMidnight(day).getTime() + 12 * 3_600_000);
+  };
+  const startedAt = at(raw.started, job.startedAt);
+  const completedAt = job.status === "completed" ? at(raw.completed, job.completedAt) : job.completedAt;
+  if (job.status === "completed" && !completedAt) throw new ValidationError("Pick the day it was completed");
+  if (raw.started && completedAt && easternYmd(completedAt) < raw.started) throw new ValidationError("It can't be completed before it started");
+  return db.$transaction(async (tx) => {
+    const updated = await tx.job.update({ where: { id }, data: { startedAt, completedAt }, include });
+    await recordActivity(tx, actor, { type: "job_edited", jobId: id, body: `Work dates: started ${raw.started || "not set"}${job.status === "completed" ? `, completed ${raw.completed}` : ""}` });
+    return updated;
+  });
+}
+
 /** Owner only. Takes its purchase orders and history with it. */
 export async function deleteRemodelJob(actor: Actor, id: string) {
   const job = await getRemodelJob(actor, id);
@@ -222,28 +248,36 @@ export function jobActivity(jobId: string) {
   return db.activity.findMany({ where: { jobId }, orderBy: { createdAt: "desc" }, take: 40, include: { user: { select: { name: true } } } });
 }
 
-/** Bulldog's jobs pipeline: each live job with what it's worth, what's been received, and materials still to come. */
-export async function remodelBoard(actor: Actor, companyId: string, today: string) {
+/**
+ * Bulldog's jobs for the Jobs Pipeline and Jobs List: each live job with what it's worth, what's been received, its proposal
+ * and newest invoice, and materials still to come. `everything` adds cancelled and archived jobs.
+ */
+export async function remodelBoard(actor: Actor, companyId: string, today: string, opts: { everything?: boolean } = {}) {
   requireCompany(actor, companyId);
   const jobs = await db.job.findMany({
-    where: { companyId, leadId: null, status: { not: "cancelled" } },
+    where: { companyId, leadId: null, ...(opts.everything ? {} : { status: { not: "cancelled" }, archivedAt: null }) },
     include: {
-      customer: { select: { id: true, name: true, notes: true, leadSource: true, ownerId: true } },
-      property: { select: { street: true, city: true } },
+      customer: { select: { id: true, name: true, email: true, phone: true, notes: true, leadSource: true, ownerId: true, owner: { select: { name: true } }, business: { select: { id: true, legalName: true, dba: true } } } },
+      property: { select: { street: true, unit: true, city: true, state: true, zip: true } },
       crew: { select: { id: true, name: true, color: true } },
       assignedTo: { select: { id: true, name: true } },
-      deal: { select: { ownerId: true } },
+      deal: { select: { ownerId: true, owner: { select: { name: true } } } },
+      quotes: { where: { status: { in: ["accepted", "sent"] } }, orderBy: { createdAt: "desc" }, select: { id: true, number: true, status: true, acceptedAt: true } },
       invoices: { orderBy: { createdAt: "desc" }, include: { items: { select: { qty: true, unitCents: true } }, payments: { select: { amountCents: true, refundedCents: true } }, adjustments: { select: { kind: true, amountCents: true } } } },
-      purchaseOrders: { where: { status: { not: "cancelled" } }, include: { items: { select: { status: true } } } },
+      purchaseOrders: { where: { status: { not: "cancelled" } }, include: { items: true } },
       labels: { select: { id: true, name: true, color: true }, orderBy: { sortOrder: "asc" } },
     },
     orderBy: [{ startDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
-    take: 500,
+    take: opts.everything ? 5000 : 500,
   });
   return jobs.map((j) => {
     const sums = j.invoices.map((i) => invoiceSums(i, today));
     const paidCents = sums.reduce((s, x) => s + x.paidCents, 0);
     const invoicedCents = j.invoices.reduce((s, i, n) => s + (i.status === "sent" ? sums[n]!.totalCents : 0), 0);
+    const sent = j.invoices.findIndex((i) => i.status === "sent");
+    const quote = j.quotes.find((q) => q.status === "accepted") ?? j.quotes[0];
+    const onOrderCents = j.purchaseOrders.reduce((s, p) => s + poTotalCents(p), 0);
+    const p = j.property;
     return {
       id: j.id,
       number: j.number,
@@ -254,12 +288,17 @@ export async function remodelBoard(actor: Actor, companyId: string, today: strin
       projectManager: j.assignedTo,
       /** The deal's salesperson, else the contact's. */
       salespersonId: j.deal?.ownerId ?? j.customer?.ownerId ?? null,
+      salesperson: j.deal?.owner?.name ?? j.customer?.owner?.name ?? "",
       labels: j.labels,
-      customer: j.customer && { id: j.customer.id, name: j.customer.name },
+      customer: j.customer && { id: j.customer.id, name: j.customer.name, email: j.customer.email ?? "", phone: j.customer.phone ?? "" },
+      business: j.customer?.business ? { id: j.customer.business.id, name: j.customer.business.dba || j.customer.business.legalName } : null,
+      /** The approved proposal, else the newest one sent. */
+      proposal: quote ? { id: quote.id, number: quote.number, acceptedAt: quote.acceptedAt } : null,
       source: j.customer?.leadSource || leadSourceOf(j.customer?.notes),
       /** The newest invoice that went out, for the card's link. */
-      invoice: ((i) => (i ? { id: i.id, number: i.number } : null))(j.invoices.find((i) => i.status === "sent")),
-      street: j.property?.street ?? null,
+      invoice: sent < 0 ? null : { id: j.invoices[sent]!.id, number: j.invoices[sent]!.number, state: sums[sent]!.state },
+      street: p?.street ?? null,
+      address: p ? [[p.street, p.unit].filter(Boolean).join(" "), p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "",
       startDate: j.startDate,
       endDate: j.endDate,
       totalCents: j.totalCents,
@@ -267,7 +306,17 @@ export async function remodelBoard(actor: Actor, companyId: string, today: strin
       invoicedCents,
       balanceCents: Math.max(0, j.totalCents - paidCents),
       itemsToCome: j.purchaseOrders.reduce((n, p) => n + p.items.filter((i) => OPEN_ITEM_STATUSES.includes(i.status)).length, 0),
+      onOrderCents,
+      materialsBudgetCents: j.materialsBudgetCents,
+      overBudget: j.materialsBudgetCents > 0 && onOrderCents > j.materialsBudgetCents,
+      stageAt: j.stageAt,
+      startedAt: j.startedAt,
+      completedAt: j.completedAt,
+      archived: !!j.archivedAt,
       updatedAt: j.updatedAt,
+      /** Eastern days, for the date filters. */
+      createdDay: easternYmd(j.createdAt),
+      changedDay: easternYmd(j.updatedAt),
     };
   });
 }

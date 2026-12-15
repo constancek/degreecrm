@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
 import { BUILTIN_VIEWS, NO_FILTERS, SALES_COLUMN_LABEL, isSalesColumn, parseSalesFilters, shortAge, type SalesColumn, type SalesFilters } from "@/lib/sales-list";
+import { JOB_VIEWS, NO_JOB_FILTERS, isJobListColumn, parseJobFilters, type JobFilters } from "@/lib/jobs-list";
 import { formatPhone } from "@/lib/phone";
 import { NotFoundError, ValidationError, type Actor } from "./actor";
 import { recordActivity } from "./activity";
@@ -136,7 +137,8 @@ export async function setDealsArchived(actor: Actor, companyId: string, ids: str
 
 // ---- Saved views and filter presets (per person, per company) --------------------------------
 
-export type ViewKind = "sales_columns" | "sales_filters";
+export const VIEW_KINDS = ["sales_columns", "sales_filters", "job_columns", "job_filters"] as const;
+export type ViewKind = (typeof VIEW_KINDS)[number];
 const name = z.string().trim().min(1, "Name it").max(60);
 
 export async function listSavedViews(actor: Actor, companyId: string, kind: ViewKind) {
@@ -152,14 +154,15 @@ export async function saveView(actor: Actor, companyId: string, kind: ViewKind, 
   if (actor.kind !== "user") throw new ValidationError("Sign in first");
   const n = name.parse(rawName);
   let clean: Record<string, unknown>;
-  if (kind === "sales_columns") {
-    const cols = (Array.isArray((data as { columns?: unknown })?.columns) ? (data as { columns: unknown[] }).columns : []).map(String).filter(isSalesColumn);
+  if (kind === "sales_columns" || kind === "job_columns") {
+    const job = kind === "job_columns";
+    const cols = (Array.isArray((data as { columns?: unknown })?.columns) ? (data as { columns: unknown[] }).columns : []).map(String).filter(job ? isJobListColumn : isSalesColumn);
     if (!cols.length) throw new ValidationError("Show at least one column");
-    if (BUILTIN_VIEWS.some((b) => b.name.toLowerCase() === n.toLowerCase())) throw new ValidationError(`"${n}" is a built-in view: pick another name`);
+    if ((job ? JOB_VIEWS : BUILTIN_VIEWS).some((b) => b.name.toLowerCase() === n.toLowerCase())) throw new ValidationError(`"${n}" is a built-in view: pick another name`);
     clean = { columns: [...new Set(cols)] };
   } else {
-    const f = parseSalesFilters(Object.fromEntries(Object.entries((data ?? {}) as Record<string, unknown>).map(([k, v]) => [k, typeof v === "boolean" ? (v ? "1" : "") : String(v ?? "")])));
-    if (JSON.stringify(f) === JSON.stringify(NO_FILTERS)) throw new ValidationError("Pick some filters first");
+    const f = kind === "job_filters" ? parseJobFilters((data ?? {}) as Record<string, unknown>) : parseSalesFilters(Object.fromEntries(Object.entries((data ?? {}) as Record<string, unknown>).map(([k, v]) => [k, typeof v === "boolean" ? (v ? "1" : "") : String(v ?? "")])));
+    if (JSON.stringify(f) === JSON.stringify(kind === "job_filters" ? NO_JOB_FILTERS : NO_FILTERS)) throw new ValidationError("Pick some filters first");
     if (n.toLowerCase() === "default") throw new ValidationError(`"Default" is the built-in preset: pick another name`);
     clean = f;
   }
@@ -184,6 +187,12 @@ export async function dealSources(actor: Actor, companyId: string) {
     db.leadSourceName.findMany({ where: { companyId, active: true }, select: { name: true } }),
   ]);
   return [...new Set([...used.map((u) => u.source), ...named.map((n) => n.name)])].sort((a, b) => a.localeCompare(b));
+}
+
+/** The Jobs Pipeline's and Jobs List's filters: a saved preset (`?preset=<id>`) when picked, else what's in the address. */
+export function jobFiltersFrom(sp: Record<string, string | string[] | undefined>, presets: { id: string; data: Record<string, unknown> }[]): { filters: JobFilters; preset: string } {
+  const picked = presets.find((p) => p.id === sp.preset);
+  return { filters: parseJobFilters(picked?.data ?? sp), preset: picked?.id ?? "" };
 }
 
 /** The filters a page uses: a saved preset (`?preset=<id>`) when picked, else what's in the address. */

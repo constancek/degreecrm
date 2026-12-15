@@ -37,6 +37,7 @@ test("job stages: crews in Settings, the job team, DripJobs columns, moving card
   await t.getByLabel("Project manager").selectOption({ index: 1 });
   await t.getByLabel("Crew").selectOption({ label: crewName });
   await t.getByRole("button", { name: "Save" }).click();
+  await expect(t).toHaveCount(0);
   await expect(team).toContainText(crewName);
 
   // The board: DripJobs' five columns, the card shows the crew and a work order link.
@@ -54,7 +55,7 @@ test("job stages: crews in Settings, the job team, DripJobs columns, moving card
   if (shots) await page.screenshot({ path: `${shots}/jobs-pipeline.png` });
 
   // Filters: by crew keeps it; "No crew assigned" hides it; Reset brings all back.
-  const filters = page.getByRole("form", { name: "Filters" });
+  const filters = page.getByRole("form", { name: "Filter jobs" });
   await filters.getByLabel("Crew").selectOption({ label: crewName });
   await filters.getByRole("button", { name: "Go" }).click();
   await expect(page).toHaveURL(/crew=/);

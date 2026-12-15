@@ -290,6 +290,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   `setJobColumn`), else start date (none = Accepted). Every status write must clear `jobStage` and call `dripJobMoved` (keep it so). Job drip
   stageKeys are columns (`jobColumn`). services/crews.ts: `Crew` (name + colour, owner, Settings -> Crews); `Job.crewId`; project manager =
   `Job.assignedToId` (`setJobTeam`). Seed and test reset clear crews.
+- Jobs List (Phase 7 part 2, Bulldog): /jobs, lib/jobs-list.ts (pure: columns, views, `parseJobFilters`, `matchesJob` = the one filter rule for
+  the list and the board) + services/jobs-list.ts; both read `remodelBoard` (`everything` adds cancelled + archived). `SavedView` kinds
+  job_columns / job_filters. `dripJobMoved` also stamps `Job.stageKey` / `stageAt` / `startedAt` (first In Progress); `setWorkDates` corrects
+  started / completed days. `Job.archivedAt` only hides the job from the board and list.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`
