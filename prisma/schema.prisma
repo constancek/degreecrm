@@ -83,6 +83,7 @@ model Company {
   /// Timing and switches of the other automatic messages (lib/auto-messages.ts AutoConfig).
   autoConfig         Json              @default("{}")
   dripSequences      DripSequence[]
+  blasts             Blast[]
   messageTemplates   MessageTemplate[]
   outboundMessages   OutboundMessage[]
   /// Days until a new invoice is due.
@@ -284,6 +285,7 @@ model Customer {
   channels     CustomerChannel[]
   appointments Appointment[]
   dripEnrollments DripEnrollment[]
+  blastRecipients BlastRecipient[]
   primaryOf    Business[]        @relation("BusinessPrimary")
   plans        CustomerPlan[]
   recurring    RecurringWork[]
@@ -2867,6 +2869,58 @@ model DripSend {
 
   @@unique([enrollmentId, stepId])
   @@index([status, dueAt])
+}
+
+/// Bulldog blasts (DripJobs "Blast"): one email and/or text to many contacts (services/blasts.ts). Owner only.
+model Blast {
+  id            String           @id @default(cuid())
+  companyId     String
+  company       Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name          String
+  /// email | sms | both
+  method        String           @default("email")
+  subject       String           @default("")
+  body          String           @default("")
+  smsBody       String           @default("")
+  /// Contact-list filters: { kind, source, ownerId, tag, withBusiness }
+  audience      Json             @default("{}")
+  /// draft | scheduled | sending | sent | cancelled
+  status        String           @default("draft")
+  sendAt        DateTime?
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  createdById   String?
+  createdByName String           @default("")
+  scheduledById String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  recipients    BlastRecipient[]
+
+  @@index([companyId, createdAt])
+  @@index([status, sendAt])
+}
+
+/// One contact + channel of a blast, fixed when the blast is sent or scheduled.
+model BlastRecipient {
+  id         String    @id @default(cuid())
+  blastId    String
+  blast      Blast     @relation(fields: [blastId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// email | sms
+  channel    String
+  to         String    @default("")
+  /// pending | running | sent | skipped | failed
+  status     String    @default("pending")
+  note       String?
+  /// The OutboundMessage it became (open tracking).
+  messageId  String?
+  sentAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([blastId, customerId, channel])
+  @@index([blastId, status])
+  @@index([status])
 }
 
 /// One automatic message (reminder / review request) already handled for a record, so it never goes twice.

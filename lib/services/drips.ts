@@ -646,7 +646,7 @@ export async function setOptOuts(actor: Actor, customerId: string, values: Parti
 /** Open tracking: the email's image loaded. */
 export async function markOpened(messageId: string, now = new Date()) {
   if (!/^[a-z0-9]{20,40}$/.test(messageId)) return;
-  await db.outboundMessage.updateMany({ where: { id: messageId, kind: "drip", openedAt: null }, data: { openedAt: now } });
+  await db.outboundMessage.updateMany({ where: { id: messageId, kind: { in: ["drip", "blast"] }, openedAt: null }, data: { openedAt: now } });
 }
 
 /** Links a deal/job page offers for the drip panel. */

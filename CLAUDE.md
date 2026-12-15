@@ -277,6 +277,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   job / invoice reminders and review requests. Switch + timing per kind in `Company.autoConfig` (`autoConfig()` fills defaults; all off by
   default; drips stay on `autoOff`). `AutoMessageLog` (kind + recordId + key, unique) claims each message once. Templates *_reminder_* and
   review_request_* (`{review-button}` = Company.reviewUrl). Logged as OutboundMessage kind reminder / review_request with customerId.
+- Blasts (Phase 6 part 3, Bulldog, owner): services/blasts.ts, /blasts. `Blast` (draft | scheduled | sending | sent | cancelled; `audience` = contact-list
+  filters, matched with `customerWhere` from customers.ts) and `BlastRecipient` (one per contact + channel, made when sent/scheduled, so the
+  list is fixed). The tick's `runBlasts` sends pending rows (claimed once), re-checking opt-outs (`blastsOff` etc.) and texting hours; logs
+  OutboundMessage kind "blast" (recordId = blast id, customerId; `markOpened` counts drip + blast). Seed and test reset clear the tables.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`

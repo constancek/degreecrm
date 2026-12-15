@@ -82,14 +82,14 @@ function kindWhere(kind: string): Prisma.CustomerWhereInput {
   return { contactKind: kind };
 }
 
-export async function listCustomers(actor: Actor, opts: CustomerListOptions) {
+/** The contact list's where clause (list, export, blast audiences). */
+export async function customerWhere(actor: Actor, opts: CustomerListOptions): Promise<Prisma.CustomerWhereInput> {
   const q = opts.q?.trim();
   const has = (s: string) => ({ contains: s, mode: "insensitive" as const });
   const digits = q?.replace(/\D/g, "") ?? "";
   const mine: Prisma.CustomerWhereInput =
     opts.companyKind === "service" ? { OR: [NEW_CUSTOMER, { leads: { some: {} } }, { jobs: { some: { companyId: opts.companyId } } }] } : { OR: [NEW_CUSTOMER, { jobs: { some: { companyId: opts.companyId } } }] };
-  return db.customer.findMany({
-    where: {
+  return {
       AND: [
         await visible(actor),
         mine,
@@ -115,7 +115,12 @@ export async function listCustomers(actor: Actor, opts: CustomerListOptions) {
             }
           : {},
       ],
-    },
+  };
+}
+
+export async function listCustomers(actor: Actor, opts: CustomerListOptions) {
+  return db.customer.findMany({
+    where: await customerWhere(actor, opts),
     include: {
       properties: { orderBy: { createdAt: "asc" }, take: 1 },
       _count: { select: { properties: true } },
