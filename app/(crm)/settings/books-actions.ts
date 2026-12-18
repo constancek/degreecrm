@@ -5,7 +5,7 @@
 import { redirect } from "next/navigation";
 import { message } from "@/lib/server/form";
 import { requireUser } from "@/lib/session";
-import { removeKathyKey, saveKathyKey } from "@/lib/services/books-sync";
+import { removeKathyKey, saveKathyKey, sendBooksNow } from "@/lib/services/books-sync";
 
 const back = (note: string) => redirect(`/settings?section=connections&books=${encodeURIComponent(note)}#books`);
 
@@ -14,7 +14,7 @@ export async function saveKathyKeyAction(fd: FormData) {
   let note: string;
   try {
     const company = await saveKathyKey(user, String(fd.get("companyId") ?? ""), String(fd.get("key") ?? ""));
-    note = `Connected to ${company} in Admin Kathy. Invoices and payments, past ones too, go over within 10 minutes.`;
+    note = `Connected to ${company} in Admin Kathy. Press Send now to send past invoices and payments today, or they go tonight.`;
   } catch (err) {
     note = message(err);
   }
@@ -26,6 +26,18 @@ export async function removeKathyKeyAction(fd: FormData) {
   let note = "Disconnected. What Kathy already has stays there.";
   try {
     await removeKathyKey(user, String(fd.get("companyId") ?? ""));
+  } catch (err) {
+    note = message(err);
+  }
+  back(note);
+}
+
+export async function sendBooksNowAction(fd: FormData) {
+  const user = await requireUser();
+  let note: string;
+  try {
+    const { took, left } = await sendBooksNow(user, String(fd.get("companyId") ?? ""));
+    note = `Kathy took ${took}.${left ? ` ${left} still to go (some may be refused, see below): press Send now again.` : " Everything is up to date."}`;
   } catch (err) {
     note = message(err);
   }

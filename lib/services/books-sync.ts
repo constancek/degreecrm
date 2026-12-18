@@ -1,8 +1,8 @@
-// Admin Kathy keeps the books; the CRM keeps the papers. Every ten minutes each company with a Kathy key sends Kathy every invoice
+// Admin Kathy keeps the books; the CRM keeps the papers. Once a night (3-4 am Eastern, booksHour) each company with a Kathy key sends Kathy every invoice
 // that isn't a draft (past ones too), whole, with its payments, plus the older Degree payments that never had an invoice here
 // (deposits, final payments and service fees from the QuickBooks days). Only what changed since Kathy last took it is sent:
 // BooksSync keeps a fingerprint per paper. Kathy refuses what it can't book (a closed month, a payment already in a bank deposit);
-// that is shown in Settings -> Connections and tried again when the paper changes, or every few hours.
+// that is shown in Settings -> Connections and tried again the next night. The owner can also press "Send now".
 
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
@@ -14,7 +14,7 @@ import { isOwner, ValidationError, ForbiddenError, type Actor } from "./actor";
 
 const keyName = (companyId: string) => `kathy_key:${companyId}`;
 type StoredKey = { key: string; company: string; savedAt: string };
-const RETRY_AFTER_MS = 3 * 3_600_000;
+const RETRY_AFTER_MS = 20 * 3_600_000; // refused ones go again the next night
 const BATCH = 50;
 
 async function storedKey(companyId: string): Promise<StoredKey | null> {
@@ -152,9 +152,29 @@ export async function salesFor(companyId: string) {
 
 // ---------- sending ----------
 
-/** One pass for every connected company. Returns how many papers Kathy took. */
-export async function syncBooks(now = new Date(), limit = 500) {
-  const keys = await db.setting.findMany({ where: { key: { startsWith: "kathy_key:" } } });
+/** The nightly send: the tick tries at :04, :14 … :54 between 3 and 4 am Eastern. After the first try only what's left goes. */
+export function booksHour(now: Date) {
+  const local = dateToEasternLocal(now);
+  return local.slice(11, 13) === "03" && now.getUTCMinutes() % 10 === 4;
+}
+
+/** Owner's "Send now" for one company. Returns how many Kathy took and how many still wait (a big first send goes in parts). */
+export async function sendBooksNow(actor: Actor, companyId: string) {
+  if (!isOwner(actor)) throw new ForbiddenError("Only the owner can send to the books");
+  if (!(await storedKey(companyId))) throw new ValidationError("Connect this company to Admin Kathy first.");
+  const took = await syncBooks(new Date(), 500, companyId);
+  return { took, left: await waitingFor(companyId) };
+}
+
+async function waitingFor(companyId: string) {
+  const [sales, seen] = await Promise.all([salesFor(companyId), db.booksSync.findMany({ where: { companyId } })]);
+  const last = new Map(seen.map((s) => [s.ref, s.hash]));
+  return sales.filter((s) => last.get(s.ref) !== s.hash).length;
+}
+
+/** One pass for every connected company (or one). Returns how many papers Kathy took. */
+export async function syncBooks(now = new Date(), limit = 500, onlyCompanyId?: string) {
+  const keys = await db.setting.findMany({ where: { key: onlyCompanyId ? `kathy_key:${onlyCompanyId}` : { startsWith: "kathy_key:" } } });
   const client = getKathyClient();
   let took = 0;
   for (const row of keys) {

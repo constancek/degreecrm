@@ -3,7 +3,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { createMockKathyClient, setKathyClient } from "@/lib/integrations/kathy";
-import { booksStatus, removeKathyKey, saveKathyKey, salesFor, syncBooks } from "@/lib/services/books-sync";
+import { booksHour, booksStatus, removeKathyKey, saveKathyKey, salesFor, sendBooksNow, syncBooks } from "@/lib/services/books-sync";
 import { applyAdjustment, createInvoice, markSent, recordInvoicePayment, saveInvoice, voidInvoice, deleteInvoicePayment } from "@/lib/services/invoices";
 import { createRemodelJob } from "@/lib/services/remodel-jobs";
 import { makeUser, resetDb } from "./helpers";
@@ -74,12 +74,25 @@ describe("books sync", () => {
     expect(await syncBooks()).toBe(0);
     expect(kathy.sent.map((s) => s.ref)).toEqual([`inv:${id}`]);
     expect((await booksStatus("bulldog")).problems.map((p) => p.error)).toEqual(["Refused in test"]);
-    // Not sent again until it changes (or a few hours pass).
+    // Not sent again until it changes, or the next night.
     expect(await syncBooks()).toBe(0);
     expect(kathy.sent).toHaveLength(1);
     kathy.fail.clear();
-    expect(await syncBooks(new Date(Date.now() + 4 * 3_600_000))).toBe(1);
+    expect(await syncBooks(new Date(Date.now() + 21 * 3_600_000))).toBe(1);
     expect((await booksStatus("bulldog")).problems).toEqual([]);
+  });
+
+  it("runs once a night, and the owner can send now", async () => {
+    expect(booksHour(new Date("2026-12-18T08:04:00Z"))).toBe(true); // 3:04 am EST
+    expect(booksHour(new Date("2026-07-18T07:14:00Z"))).toBe(true); // 3:14 am EDT
+    expect(booksHour(new Date("2026-12-18T08:05:00Z"))).toBe(false);
+    expect(booksHour(new Date("2026-12-18T15:04:00Z"))).toBe(false);
+    const { owner } = await sentInvoice();
+    await expect(sendBooksNow(owner, "bulldog")).rejects.toThrow(/Connect/);
+    await saveKathyKey(owner, "bulldog", "kathy_abc");
+    expect(await sendBooksNow(owner, "bulldog")).toEqual({ took: 1, left: 0 });
+    const office = await makeUser("office", "off@x.test", ["bulldog"]);
+    await expect(sendBooksNow(office, "bulldog")).rejects.toThrow(/owner/);
   });
 
   it("each company sends only its own", async () => {
