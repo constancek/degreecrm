@@ -19,6 +19,8 @@ import { PLACEHOLDER_KEY_TERMS, PLACEHOLDER_TERMS, currentTerms } from "@/lib/se
 import { listTaxRates } from "@/lib/services/tax";
 import { CompanySettings, TaxSettings, TermsSettings } from "./owner-settings";
 import { CalendarPanel, IntegrationsPanel } from "./integrations";
+import { BooksPanel } from "./books-panel";
+import { booksStatus } from "@/lib/services/books-sync";
 import { connectionStatus, getIncomeAccountSetting, getQuickBooksClient } from "@/lib/services/quickbooks-auth";
 import { agreementOf } from "@/lib/services/crew";
 import { listCompanies } from "@/lib/services/companies";
@@ -479,6 +481,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           .then((c) => c?.listIncomeAccounts() ?? null)
           .catch(() => null)
       : null;
+  const books = isOwner
+    ? await Promise.all((await listCompanies(user)).map(async (c) => ({ id: c.id, name: c.name, status: await booksStatus(c.id) })))
+    : null;
   // One row per connected client (refreshes create new token rows).
   const clients = [...new Map(connections.map((c) => [c.clientId, c])).values()];
 
@@ -497,6 +502,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         )}
         {google && !google.needsReconnect && <GoogleCalendarPicker calendars={google.calendars} chosen={google.chosen} />}
       </CalendarPanel>
+
+      {books && <BooksPanel rows={books} notice={typeof sp.books === "string" ? sp.books : null} />}
 
       {qbo && (
         <IntegrationsPanel

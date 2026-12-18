@@ -1,0 +1,55 @@
+import { formatDateTime } from "@/lib/format";
+import type { booksStatus } from "@/lib/services/books-sync";
+import { removeKathyKeyAction, saveKathyKeyAction } from "./books-actions";
+
+type Row = { id: string; name: string; status: Awaited<ReturnType<typeof booksStatus>> };
+
+/** Owner only: each company's link to Admin Kathy, where the books are kept. */
+export function BooksPanel({ rows, notice }: { rows: Row[]; notice: string | null }) {
+  return (
+    <section className="card p-4" id="books">
+      <h2 className="font-semibold">Books (Admin Kathy)</h2>
+      <p className="mt-1 text-sm text-gray-600">
+        Every sent invoice and every payment goes to Admin Kathy, past ones too, and changes follow every 10 minutes. Payments land in Kathy&apos;s Undeposited
+        Funds until you record the bank deposit there. Make each company&apos;s key in Kathy under Company → Connected CRM.
+      </p>
+      {notice && <p className="mt-2 bg-blue-50 p-2 text-sm text-blue-800">{notice}</p>}
+      <ul className="mt-3 divide-y text-sm">
+        {rows.map(({ id, name, status: s }) => (
+          <li key={id} className="py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-medium">{name}</span>
+              {s.connected ? (
+                <>
+                  <span className="text-green-700">
+                    Sending to {s.company} · {s.synced} in Kathy{s.lastSyncedAt ? ` · last ${formatDateTime(s.lastSyncedAt)}` : " · first send within 10 minutes"}
+                  </span>
+                  <form action={removeKathyKeyAction}>
+                    <input type="hidden" name="companyId" value={id} />
+                    <button className="text-red-700 underline">Disconnect</button>
+                  </form>
+                </>
+              ) : (
+                <form action={saveKathyKeyAction} className="flex flex-wrap items-center gap-2">
+                  <input type="hidden" name="companyId" value={id} />
+                  <input name="key" className="input w-72" placeholder="kathy_…" aria-label={`Admin Kathy key for ${name}`} autoComplete="off" required />
+                  <button className="btn-primary">Connect</button>
+                </form>
+              )}
+            </div>
+            {s.problems.length > 0 && (
+              <div className="mt-2">
+                <p className="text-amber-800">Kathy couldn&apos;t take {s.problems.length}. Each is tried again when it changes, or every few hours.</p>
+                <ul className="mt-1 space-y-1 text-xs text-gray-600">
+                  {s.problems.map((p) => (
+                    <li key={p.ref}>{p.error}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

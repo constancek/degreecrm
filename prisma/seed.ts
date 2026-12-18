@@ -16,6 +16,7 @@ async function main() {
     db.companyDocument.deleteMany(),
     db.appointmentRequest.deleteMany(),
     db.bookingForm.deleteMany(),
+    db.booksSync.deleteMany(),
     db.messageTemplate.deleteMany(),
     db.outboundMessage.deleteMany(),
     db.paymentCheckout.deleteMany(),

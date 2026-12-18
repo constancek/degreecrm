@@ -3142,3 +3142,19 @@ model AppointmentRequest {
   @@index([formId])
   @@index([ip, createdAt])
 }
+
+/// What was last sent to Admin Kathy (the books) for one invoice, or one older Degree payment (services/books-sync.ts).
+model BooksSync {
+  /// "inv:<Invoice.id>" or "pay:<Payment.id>"
+  ref       String    @id
+  companyId String
+  /// Fingerprint of what was sent; a change sends it again.
+  hash      String    @default("")
+  /// When Kathy last took it.
+  syncedAt  DateTime?
+  /// Why Kathy refused it last time (null = fine).
+  error     String?
+  updatedAt DateTime  @updatedAt
+
+  @@index([companyId, error])
+}

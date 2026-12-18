@@ -19,6 +19,7 @@ import { runDueDrips } from "@/lib/services/drips";
 import { runReminders } from "@/lib/services/reminders";
 import { runRecurringJobs } from "@/lib/services/recurring-jobs";
 import { runBlasts } from "@/lib/services/blasts";
+import { syncBooks } from "@/lib/services/books-sync";
 
 const HOUR = 3_600_000;
 const automation = SYSTEM("Automation");
@@ -98,5 +99,6 @@ export async function runTick(now = new Date()) {
     reminders: await step("reminders", () => (now.getUTCMinutes() % 5 === 3 ? runReminders(now) : Promise.resolve(0))),
     blasts: await step("blasts", () => runBlasts(now)),
     scheduledMessages: await step("scheduledMessages", () => sendDueMessages(now)),
+    books: await step("books", () => (now.getUTCMinutes() % 10 === 4 ? syncBooks(now) : Promise.resolve(0))),
   };
 }
