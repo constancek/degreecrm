@@ -82,7 +82,7 @@ export function TakePhotos({ companyId, companyName, estimates, projects, initia
               type="button"
               role="radio"
               aria-checked={category === c.id}
-              className={`px-2 py-3 text-sm font-medium ${category === c.id ? "bg-gray-900 text-white" : "bg-white text-gray-900"}`}
+              className={`px-2 py-3 text-sm font-medium ${category === c.id ? "rounded-md bg-brand text-white" : "bg-white text-gray-900"}`}
               onClick={() => {
                 setCategory(c.id);
                 if (c.id !== category) setValue("");

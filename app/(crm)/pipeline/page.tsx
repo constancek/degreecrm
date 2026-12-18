@@ -90,7 +90,7 @@ export default async function PipelinePage({ searchParams }: PageProps<"/pipelin
       </div>
       <nav aria-label="Board views" className="flex gap-1 px-4 pb-2">
         {BOARD_VIEWS.map((v) => (
-          <Link key={v.id} href={href({ view: v.id })} aria-current={v.id === view ? "page" : undefined} className={`px-3 py-1 text-sm ${v.id === view ? "bg-gray-900 text-white" : "text-gray-700 hover:bg-gray-100"}`}>
+          <Link key={v.id} href={href({ view: v.id })} aria-current={v.id === view ? "page" : undefined} className={`px-3 py-1 text-sm ${v.id === view ? "rounded-md bg-brand text-white" : "text-gray-700 hover:bg-gray-100"}`}>
             {v.label}
           </Link>
         ))}

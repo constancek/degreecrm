@@ -306,7 +306,7 @@ export function AppShell({
           href="/settings"
           aria-current={isActive(pathname, "/settings") ? "page" : undefined}
           title={narrow ? "Settings" : undefined}
-          className={`flex items-center gap-3 bg-slate-700 px-5 py-3.5 text-[15px] text-white hover:bg-slate-800 ${narrow ? "justify-center px-0" : ""}`}
+          className={`flex items-center gap-3 border-t border-gray-200 bg-gray-50 px-5 py-3.5 text-[15px] text-gray-700 hover:bg-gray-100 ${narrow ? "justify-center px-0" : ""} ${isActive(pathname, "/settings") ? "font-medium text-gray-900" : ""}`}
         >
           <I.GearIcon className="size-5" />
           {narrow ? <span className="sr-only">Settings</span> : "Settings"}
@@ -472,7 +472,7 @@ function CreateMenu({
         aria-haspopup="menu"
         aria-label={narrow ? "Create" : undefined}
         onClick={() => setOpen(!open)}
-        className="flex h-10 w-full items-center justify-center gap-1.5 bg-brand text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark pointer-coarse:h-11"
+        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-brand text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark pointer-coarse:h-11"
       >
         <I.Plus className="size-4" />
         {!narrow && "Create"}

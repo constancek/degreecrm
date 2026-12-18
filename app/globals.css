@@ -1,41 +1,38 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Terrazzo (deal 2/3, seed office-crm-cincinnati-hvac-918e·89d30d4c·2026-12-14·r0) · redesign: restyle
- * nav: the shell, kept · signature: the pipeline board and the job schedule, kept · states: empty, error, full (loading is the server render) · terrazzo: off-white
- * axes: light/geometric-sans/warm · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P2 H2 E2 S2 R2 V2 · weakest: R, the screens keep their layouts, so the theme reaches them through Tailwind's gray, blue, white, radius and shadow tokens */
-/* Hallmark · waive 47b · Bulldog is red with Montserrat heads (owner's choice) */
+/* Office Crew Suite look (2026-12-18): one blue design system for every suite app, both companies.
+ * Source of the tokens and rules: the OfficeCrewSuites repo (css/tokens.css, GUIDELINE.md). */
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./base.css" layer(base);
 
 /*
- * The theme reaches every screen through Tailwind's own tokens: gray is the warm paper-to-ink ramp,
- * white is the plate, blue is the rust signal, red/green/amber are the theme's error/success/ochre, corners are square
- * and only hard offsets cast.
+ * The theme reaches every screen through Tailwind's own tokens: gray is the cool suite neutral ramp,
+ * white is the plate, blue is the suite blue, red/green/amber are status colours, corners are softly rounded
+ * and shadows are soft and blue-tinted.
  */
 @theme {
   --color-white: var(--color-plate);
-  --color-gray-50: oklch(97.6% 0.007 82);
+  --color-gray-50: oklch(98.5% 0.004 255);
   --color-gray-100: var(--color-paper-2);
-  --color-gray-200: oklch(88.5% 0.012 80);
+  --color-gray-200: oklch(93% 0.01 255);
   --color-gray-300: var(--color-rule);
-  --color-gray-400: oklch(64% 0.012 70);
-  --color-gray-500: oklch(49% 0.011 62);
+  --color-gray-400: oklch(70% 0.02 255);
+  --color-gray-500: oklch(57% 0.022 255);
   --color-gray-600: var(--color-muted);
-  --color-gray-700: oklch(35% 0.008 60);
+  --color-gray-700: oklch(42% 0.025 255);
   --color-gray-800: var(--color-ink-2);
   --color-gray-900: var(--color-ink);
-  --color-gray-950: oklch(11% 0.005 60);
+  --color-gray-950: oklch(16% 0.025 255);
 
-  --color-blue-50: oklch(96.5% 0.018 45);
+  --color-blue-50: oklch(97.5% 0.012 255);
   --color-blue-100: var(--color-accent-soft);
-  --color-blue-200: oklch(85% 0.06 42);
-  --color-blue-300: oklch(76% 0.09 40);
-  --color-blue-400: oklch(64% 0.13 38);
-  --color-blue-500: oklch(57% 0.15 38);
+  --color-blue-200: oklch(89% 0.055 255);
+  --color-blue-300: oklch(80% 0.095 255);
+  --color-blue-400: oklch(68% 0.15 255);
+  --color-blue-500: oklch(58% 0.19 255);
   --color-blue-600: var(--color-accent);
-  --color-blue-700: oklch(47% 0.14 38);
-  --color-blue-800: oklch(41% 0.12 38);
-  --color-blue-900: oklch(34% 0.09 38);
+  --color-blue-700: oklch(44% 0.18 255);
+  --color-blue-800: oklch(36% 0.14 255);
+  --color-blue-900: oklch(27% 0.1 255);
   /* Status colours on the theme: red/rose = error, green/emerald = success, amber/yellow = ochre warning. */
   --color-red-50: oklch(96.6% 0.018 30);
   --color-red-100: oklch(93% 0.038 30);
@@ -104,7 +101,7 @@
   --color-yellow-900: oklch(37.5% 0.08 54);
   --color-yellow-950: oklch(27% 0.06 54);
 
-  /* Slate and stone follow the same warm ramp. */
+  /* Slate and stone follow the same neutral ramp. */
   --color-slate-50: var(--color-gray-50);
   --color-slate-100: var(--color-gray-100);
   --color-slate-200: var(--color-gray-200);
@@ -126,39 +123,26 @@
   --color-stone-800: var(--color-gray-800);
   --color-stone-900: var(--color-gray-900);
 
-  --radius-xs: 0;
-  --radius-sm: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
-  --radius-2xl: 0;
-  --radius-3xl: 0;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
 
-  --shadow-2xs: 0 0 #0000;
-  --shadow-xs: 0 0 #0000;
-  --shadow-sm: 0 0 #0000;
-  --shadow-md: var(--shadow-card);
-  --shadow-lg: var(--shadow-card);
-  --shadow-xl: var(--shadow-card);
-  --shadow-2xl: var(--shadow-card);
+  --shadow-2xs: 0 1px oklch(30% 0.06 255 / 0.04);
+  --shadow-xs: 0 1px 2px oklch(30% 0.06 255 / 0.06);
+  --shadow-sm: var(--shadow-card);
+  --shadow-md: var(--shadow-card-hover);
+  --shadow-lg: 0 8px 20px -4px oklch(30% 0.1 255 / 0.12), 0 24px 48px -12px oklch(30% 0.1 255 / 0.18);
+  --shadow-xl: 0 8px 20px -4px oklch(30% 0.1 255 / 0.12), 0 24px 48px -12px oklch(30% 0.1 255 / 0.18);
+  --shadow-2xl: 0 8px 20px -4px oklch(30% 0.1 255 / 0.12), 0 24px 48px -12px oklch(30% 0.1 255 / 0.18);
 
-  /* Controls are ink. Each company sets its own (see below). */
-  --color-brand: var(--color-ink);
-  --color-brand-dark: var(--color-ink-2);
+  /* Controls are suite blue for both companies. */
+  --color-brand: var(--color-accent);
+  --color-brand-dark: oklch(44% 0.18 255);
 }
-/* Bulldog is red (owner's choice, 2026-12-14) with Montserrat heads; the signal follows. */
-[data-theme="remodel"] {
-  --color-brand: oklch(52% 0.2 27);
-  --color-brand-dark: oklch(45% 0.19 27);
-  --color-accent: oklch(52% 0.2 27);
-  --color-accent-soft: oklch(94% 0.03 25);
-  --color-focus: oklch(48% 0.2 27);
-}
-[data-theme="remodel"] :is(h1, h2) {
-  font-family: var(--font-montserrat), var(--font-body);
-  letter-spacing: -0.01em;
-}
-
 @theme inline {
   --font-sans: var(--font-body);
   --font-mono: var(--font-outlier);
@@ -177,14 +161,10 @@
     font-family: var(--font-body);
     letter-spacing: 0;
   }
-  /* Links set in the brand colour are ink with a hairline underline that turns to the signal on hover. */
-  a:where(.text-brand) {
-    text-decoration-line: underline;
-    text-decoration-color: var(--color-rule);
-    text-decoration-thickness: 1px;
-  }
+  /* Links set in the brand colour are blue; underline on hover. */
   a:where(.text-brand):hover {
-    text-decoration-color: var(--color-accent);
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
   }
   /* App screens: heads are as wide as their column, never a display measure. */
   h1,
@@ -196,26 +176,26 @@
 
 /* Shared form controls */
 @utility input {
-  @apply w-full border border-ink bg-plate px-3 py-2 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus;
+  @apply w-full rounded-md border border-[oklch(84%_0.015_255)] bg-plate px-3 py-2 text-sm text-ink placeholder:text-muted transition-[border-color,box-shadow] duration-[var(--dur-micro)] hover:border-gray-400 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_oklch(58%_0.19_255/0.22)];
 }
 @utility label {
   @apply mb-1 block text-sm font-medium text-ink-2;
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors duration-[var(--dur-micro)] disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition-[background-color,box-shadow,transform] duration-[var(--dur-micro)] active:translate-y-px disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-brand text-paper hover:bg-brand-dark;
+  @apply btn bg-brand text-white shadow-[0_6px_18px_-6px_oklch(51%_0.2_255/0.45)] hover:bg-brand-dark;
 }
 @utility btn-secondary {
-  @apply btn bg-plate text-ink shadow-[inset_0_0_0_1.5px_var(--color-ink)] hover:bg-paper-2;
+  @apply btn bg-plate text-ink shadow-[inset_0_0_0_1px_oklch(84%_0.015_255),var(--shadow-xs)] hover:bg-paper-2;
 }
 /* Icon-only buttons: 32px box, 44px on touch screens (below). Always give them an aria-label. */
 @utility icon-btn {
-  @apply inline-flex size-8 shrink-0 items-center justify-center text-gray-600 transition-colors duration-[var(--dur-micro)] hover:bg-paper-2 hover:text-ink disabled:opacity-50;
+  @apply inline-flex size-8 shrink-0 items-center justify-center rounded-md text-gray-600 transition-colors duration-[var(--dur-micro)] hover:bg-paper-2 hover:text-ink disabled:opacity-50;
 }
 @utility card {
-  @apply border border-ink bg-plate shadow-[var(--shadow-card)];
+  @apply rounded-[var(--radius-card)] border border-rule bg-plate shadow-[var(--shadow-card)];
 }
 /* Codes and measures: job, invoice and PO numbers. */
 @utility code {

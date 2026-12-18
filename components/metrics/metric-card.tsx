@@ -32,7 +32,7 @@ export function MetricCard({ card: c }: { card: Card }) {
         </div>
         <div role="group" aria-label={`Show ${c.title} as`} className="flex shrink-0 border border-gray-300 text-sm print:hidden">
           {(["table", "chart"] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-9 px-3 ${view === v ? "bg-gray-900 text-white" : "hover:bg-gray-100"}`}>
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-9 px-3 ${view === v ? "rounded-md bg-brand text-white" : "hover:bg-gray-100"}`}>
               {v === "table" ? "Table" : "Chart"}
             </button>
           ))}

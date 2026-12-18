@@ -175,7 +175,7 @@ export default async function SalesPipelinePage({
                 key={p.id ?? "main"}
                 href={p.id ? `/sales?pipeline=${p.id}` : "/sales"}
                 aria-current={on ? "page" : undefined}
-                className={`border px-3 py-1 ${on ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-700 hover:border-gray-500"}`}
+                className={`rounded-md border px-3 py-1 ${on ? "border-brand bg-brand text-white" : "border-gray-300 bg-white text-gray-700 hover:border-gray-500"}`}
               >
                 {p.name}
               </Link>

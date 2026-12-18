@@ -305,7 +305,7 @@ function W9({ s, save, next, back, busy, err }: StepProps) {
         <div className="mb-2 grid grid-cols-2 gap-2">
           {(["ssn", "ein"] as const).map((t) => (
             <button key={t} type="button" onClick={() => setV((o) => ({ ...o, tinType: t, tin: "" }))}
-              className={`rounded-lg border px-3 py-2 text-sm font-medium ${v.tinType === t ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300"}`}>
+              className={`rounded-lg border px-3 py-2 text-sm font-medium ${v.tinType === t ? "border-brand bg-brand text-white" : "border-gray-300"}`}>
               {t === "ssn" ? "Social Security # (or ITIN)" : "Business EIN"}
             </button>
           ))}

@@ -126,16 +126,12 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   in; no ALLOWED_EMAILS change). Deactivating the row blocks sign-in.
 - Techs see only Today + Calendar + Photos (+ Account). Office pages use `requireOffice()` (tech → /my-day). A visit's buttons
   come from `visitPhase()`: only the current step's action plus the exits that fit; don't add buttons outside it.
-- Look (Hallmark "Terrazzo", restyle, 2026-12-13): app/tokens.css (theme tokens as `@theme`: paper, plate, ink, muted, rule,
-  accent, fonts) and app/base.css (base rules) are imported by app/globals.css, which remaps Tailwind's gray/slate/stone to the
-  warm paper-to-ink ramp, white to plate, blue to the rust signal, every radius to 0 and shadows to one hard offset. Controls are
-  ink (Degree) or Bulldog's red (`[data-theme=remodel]`, also Montserrat heads). Fonts: Onest body, Syne heads, JetBrains Mono
-  (`code` utility) for numbers like BRG-1001. Never tracked capitals on labels; small heads (text-xs/sm) are the body face.
-  Borders default to the theme's rule colour; shared classes are `@utility` blocks in `app/globals.css` (`input`, `label`,
-  `btn-primary`, `btn-secondary`, `card`, `code`).
-
-## Two companies (branch feature/master-crm, 2026-12-12)
-
+- Look (Office Crew Suite, 2026-12-18; replaces Terrazzo): one blue design system for every suite app and both companies (source: the
+  OfficeCrewSuites repo, css/tokens.css + GUIDELINE.md). app/tokens.css (theme tokens as `@theme`: paper, plate, ink, muted, rule, accent = suite
+  blue, Inter for body and heads, JetBrains Mono for codes) and app/base.css; app/globals.css maps Tailwind's gray/slate/stone to the cool
+  neutral ramp, blue to the suite blue, radii to 4-20px and shadows to soft blue-tinted ones. Controls are blue (`bg-brand`) for Degree
+  and Bulldog alike; selected segment buttons are `rounded-md bg-brand text-white`. Shared classes are `@utility` blocks in
+  `app/globals.css` (`input`, `label`, `btn-primary`, `btn-secondary`, `card`, `code`). Customer PDFs keep each company's PDF colour.
 - This app is becoming the master CRM for Degree of Comfort (`Company.kind = service`) and Bulldog Remodel Group
   (`remodel`). Status, decisions and next steps: PROJECT_STATUS.md.
 - The frame (components/shell/app-shell.tsx, used by app/(crm)/layout.tsx) is a left menu in the style of field-service

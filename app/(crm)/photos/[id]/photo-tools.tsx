@@ -25,7 +25,7 @@ export function RefilePhoto({ id, category: start, value: startValue, estimates,
             type="button"
             role="radio"
             aria-checked={category === c}
-            className={`px-2 py-2 text-sm ${category === c ? "bg-gray-900 text-white" : "bg-white"}`}
+            className={`px-2 py-2 text-sm ${category === c ? "rounded-md bg-brand text-white" : "bg-white"}`}
             onClick={() => {
               setCategory(c);
               setValue(c === start ? startValue : "");

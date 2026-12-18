@@ -4,8 +4,8 @@
 import ReactMarkdown from "react-markdown";
 
 export const DOC_CSS = `
-.doc { --accent: #c62a2a; --logo: 88px; --foot: 9pt; color: #1f2328; font-family: var(--doc-font, var(--font-onest)), Helvetica, Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; background: #fff; }
-.doc h1, .doc h2, .doc h3 { font-family: var(--doc-font, var(--font-montserrat)), Helvetica, Arial, sans-serif; margin: 0; color: #111418; }
+.doc { --accent: #c62a2a; --logo: 88px; --foot: 9pt; color: #1f2328; font-family: var(--doc-font, var(--font-inter)), Helvetica, Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; background: #fff; }
+.doc h1, .doc h2, .doc h3 { font-family: var(--doc-font, var(--font-inter)), Helvetica, Arial, sans-serif; margin: 0; color: #111418; }
 .doc .muted { color: #5b636e; }
 .doc .small { font-size: 9pt; }
 .doc .head { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; padding-bottom: 14px; border-bottom: 3px solid var(--accent); }

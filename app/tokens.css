@@ -1,3 +1,4 @@
+/* Office Crew Suite look (suite-wide blue design system, OfficeCrewSuites repo; 2026-12-18). */
 @theme static {
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
@@ -14,28 +15,28 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --color-error: oklch(52% 0.19 27);
-  --color-success: oklch(50% 0.12 150);
-  --color-paper: oklch(96% 0.009 82);
-  --color-paper-2: oklch(92% 0.012 82);
-  --color-paper-3: oklch(87.5% 0.014 80);
-  --color-plate: oklch(99.5% 0.003 82);
-  --color-ink: oklch(16% 0.006 60);
-  --color-ink-2: oklch(27% 0.006 60);
-  --color-muted: oklch(46% 0.01 60);
-  --color-rule: oklch(81% 0.012 80);
-  --color-accent: oklch(53% 0.15 38);
-  --color-accent-soft: oklch(91% 0.035 45);
-  --color-accent-ink: oklch(99.5% 0.003 82);
-  --color-focus: oklch(50% 0.16 38);
-  --font-display: var(--font-syne), ui-sans-serif, sans-serif;
-  --font-body: var(--font-onest), ui-sans-serif, sans-serif;
+  --color-error: oklch(53% 0.19 27);
+  --color-success: oklch(52% 0.13 155);
+  --color-paper: oklch(98% 0.005 255);
+  --color-paper-2: oklch(96% 0.008 255);
+  --color-paper-3: oklch(91.5% 0.01 255);
+  --color-plate: oklch(100% 0 0);
+  --color-ink: oklch(22% 0.025 255);
+  --color-ink-2: oklch(36% 0.025 255);
+  --color-muted: oklch(50% 0.022 255);
+  --color-rule: oklch(89% 0.012 255);
+  --color-accent: oklch(51% 0.2 255);
+  --color-accent-soft: oklch(94.5% 0.028 255);
+  --color-accent-ink: oklch(100% 0 0);
+  --color-focus: oklch(58% 0.19 255);
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-outlier: var(--font-jetbrains), ui-monospace, monospace;
-  --radius-card: 0;
-  --radius-pill: 0;
-  --shadow-card: 5px 5px 0 var(--color-paper-3);
-  --shadow-card-hover: 5px 5px 0 var(--color-ink);
-  --tracking-display: -0.025em;
+  --radius-card: 10px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px oklch(30% 0.06 255 / 0.06), 0 1px 1px oklch(30% 0.06 255 / 0.04);
+  --shadow-card-hover: 0 2px 6px oklch(30% 0.08 255 / 0.07), 0 10px 24px -8px oklch(30% 0.08 255 / 0.12);
+  --tracking-display: -0.02em;
 }
 :root {
   color-scheme: light;
