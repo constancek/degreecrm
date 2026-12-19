@@ -179,7 +179,8 @@ export function InvoiceDocument({ inv, base, logo }: { inv: InvoiceView; base: s
                   <span className="flex size-7 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                     <IconCard className="size-3.5" />
                   </span>
-                  {dayOf(x.paidOn)} - {x.isDeposit ? "Deposit" : "Payment"} ({PAY_METHOD_LABEL[x.method]})
+                  {dayOf(x.paidOn)} - {x.isDeposit ? "Deposit" : "Payment"}
+                  {x.reference ? ` #${x.reference.replace(/^(Online |#)/, "")}` : ""} ({PAY_METHOD_LABEL[x.method]})
                   {x.refundedCents > 0 && <span className="text-gray-500">, {usd(x.refundedCents)} refunded</span>}
                 </span>
                 <span className="font-semibold tabular-nums">{usd(x.amountCents)}</span>
