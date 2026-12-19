@@ -47,6 +47,8 @@ describe("host routing", () => {
     expect(staysOnOldAppHost("/mcp", "GET")).toBe(true);
     expect(staysOnOldAppHost("/.well-known/oauth-authorization-server", "GET")).toBe(true);
     expect(staysOnOldAppHost("/pipeline", "GET")).toBe(false);
+    expect(staysOnOldAppHost("/oauth/authorize", "GET")).toBe(false);
+    expect(staysOnOldAppHost("/oauth/token", "POST")).toBe(true);
     expect(staysOnOldAppHost("/pipeline", "POST")).toBe(true);
   });
   it("limits the client host to client paths", () => {

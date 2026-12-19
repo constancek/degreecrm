@@ -72,5 +72,7 @@ export function isClientPath(pathname: string): boolean {
 /** On an earlier CRM host, these paths keep being served there (machines call them); every page moves to APP_HOST. */
 export function staysOnOldAppHost(pathname: string, method: string): boolean {
   if (method !== "GET" && method !== "HEAD") return true;
+  // The connector's approval page needs the signed-in person, who now signs in on APP_HOST.
+  if (/^\/oauth\/authorize\/?$/.test(pathname)) return false;
   return /^\/(api|mcp|oauth|\.well-known)(\/|$)/.test(pathname);
 }
