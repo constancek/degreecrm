@@ -7,6 +7,7 @@ import { Fragment, useCallback, useMemo, useState, useTransition } from "react";
 import ReactMarkdown from "react-markdown";
 import { SignaturePad, type SignatureValue } from "@/app/p/[token]/signature-pad";
 import { Modal } from "@/lib/client/modal";
+import { DECLINE_REASONS } from "@/lib/estimate";
 import { formatYmd } from "@/lib/format";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
@@ -654,7 +655,7 @@ export function QuoteDocument({
         />
       )}
       {dialog === "reject" && handlers && (
-        <TextDialog title="Reject proposal" label="Why are you rejecting it? (helps us do better)" submit="Reject proposal" onClose={() => setDialog("")} onSubmit={handlers.reject} />
+        <RejectDialog onClose={() => setDialog("")} onSubmit={handlers.reject} />
       )}
       {dialog === "requests" && (
         <Modal title="Your Change Requests" onClose={() => setDialog("")} wide>
@@ -841,6 +842,56 @@ function ApproveDialog({ q, totals, packageName, submitLabel = "Approve and sign
           </button>
           <button className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60" disabled={pending}>
             {pending ? "Approving…" : submitLabel}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** DripJobs' Reject: the customer picks a reason and may add a comment. */
+function RejectDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: (t: string) => Result }) {
+  const [reason, setReason] = useState("");
+  const [comment, setComment] = useState("");
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <Modal title="Reject proposal" onClose={onClose}>
+      <form
+        className="mt-3 space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          start(async () => {
+            const r = await onSubmit(comment.trim() ? `${reason}: ${comment.trim()}` : reason);
+            if (r?.error) setError(r.error);
+            else onClose();
+          });
+        }}
+      >
+        <label className="block">
+          <span className="label">Reason</span>
+          <select className="input" value={reason} onChange={(e) => setReason(e.target.value)} required>
+            <option value="">Choose a reason</option>
+            {DECLINE_REASONS.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="label">Comments (optional)</span>
+          <textarea className="input" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1900} required={reason === "Other"} />
+        </label>
+        {error && (
+          <p role="alert" className="text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-50" disabled={pending}>
+            Reject Proposal
           </button>
         </div>
       </form>

@@ -173,7 +173,7 @@ test("financing: the widget shows on a sent proposal; Check my rate is logged an
   const c = await ctx.newPage();
   await c.goto(link);
   const w = c.getByRole("region", { name: "Financing" });
-  await expect(w.getByRole("heading")).toHaveText(/From \$[\d,.]+\/month/);
+  await expect(w.getByRole("heading")).toHaveText(/From \$[\d,]+\/month/);
   await expect(w).toContainText("Estimate at 9.99% APR for 120 months");
   if (shots) await c.screenshot({ path: `${shots}/financing-widget.png`, fullPage: true });
   const href = await w.getByRole("link", { name: "Check my rate" }).getAttribute("href");

@@ -146,3 +146,30 @@ test("Bulldog customer side: portal frame on the proposal, lists, invoices and s
     await ctx.close();
   }
 });
+
+test("Bulldog customer rejects a proposal: reason + comment, banner, Rejected pill, the office sees why", async ({ page, browser }) => {
+  const stamp = Date.now();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await switchCompany(page, "Bulldog", "/home");
+  const link = await buildSentProposal(page, stamp);
+  const quoteUrl = page.url();
+
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const c = await ctx.newPage();
+  await c.goto(link);
+  await c.getByRole("button", { name: "Reject" }).first().click();
+  const r = c.getByRole("dialog", { name: "Reject proposal" });
+  await r.getByLabel("Reason").selectOption("Price is too high");
+  await r.getByLabel("Comments (optional)").fill("Going with a smaller kitchen");
+  if (shots) await c.screenshot({ path: `${shots}/ours-reject-dialog.png` });
+  await r.getByRole("button", { name: "Reject Proposal" }).click();
+  await expect(r).toBeHidden();
+  await expect(c.getByText('You declined this proposal: "Price is too high: Going with a smaller kitchen"')).toBeVisible();
+  await expect(c.getByRole("article", { name: /^Proposal BRG-P-\d+$/ })).toContainText("Rejected");
+  await expect(c.getByRole("button", { name: /^Approve/ })).toHaveCount(0);
+  await ctx.close();
+
+  await page.goto(quoteUrl);
+  await expect(page.getByText(/Declined by the customer on .*: Price is too high: Going with a smaller kitchen/)).toBeVisible();
+});

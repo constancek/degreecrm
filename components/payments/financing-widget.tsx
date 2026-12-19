@@ -1,4 +1,3 @@
-import { formatCents } from "@/lib/money";
 
 /** "Affordable payments" on a proposal (DripJobs' Acorn card, in Your Investment). The estimate is labeled as one. */
 export function FinancingWidget({ href, offer }: { href: string; offer: { estimate: { monthlyCents: number; aprBps: number; months: number } | null; text: string } }) {
@@ -18,7 +17,7 @@ export function FinancingWidget({ href, offer }: { href: string; offer: { estima
           <h2 className="text-xl text-gray-800">
             {offer.estimate ? (
               <>
-                From <span className="font-semibold text-emerald-600">{formatCents(offer.estimate.monthlyCents)}</span>/month
+                From <span className="font-semibold text-emerald-600">{`$${Math.round(offer.estimate.monthlyCents / 100).toLocaleString("en-US")}`}</span>/month
               </>
             ) : (
               "Financing available"
