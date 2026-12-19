@@ -369,7 +369,7 @@ function NotReady({ token }: { token: string }) {
           </label>
           <textarea id="decline-note" className="input min-h-16" value={note} onChange={(e) => setNote(e.target.value)} />
           <button
-            className="btn-primary bg-red-700 hover:bg-red-800"
+            className="btn-danger"
             disabled={pending || !reason}
             onClick={() =>
               start(async () => {

@@ -182,24 +182,49 @@
   @apply mb-1 block text-sm font-medium text-ink-2;
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition-[background-color,box-shadow,transform] duration-[var(--dur-micro)] active:translate-y-px disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--ocs-btn-radius)] px-4 py-2 text-sm font-semibold disabled:opacity-50;
+  letter-spacing: -0.006em;
+  transition: transform var(--ocs-fast) var(--ocs-ease), box-shadow var(--ocs-fast) var(--ocs-ease), background-image var(--ocs-fast);
+  &:not(:disabled):hover { transform: translateY(-1px); }
+  &:not(:disabled):active { transform: none; transition-duration: 60ms; }
+  @media (prefers-reduced-motion: reduce) { transition: none; &:not(:disabled):hover { transform: none; } }
 }
+/* Suite button recipe (OfficeCrewSuites tokens --ocs-btn-*): lit edge, eased same-hue gradient, tinted shadow. */
 @utility btn-primary {
-  @apply btn bg-brand text-white shadow-[0_6px_18px_-6px_oklch(51%_0.2_255/0.45)] hover:bg-brand-dark;
+  @apply btn text-white;
+  background-color: var(--color-brand);
+  background-image: var(--ocs-btn-primary);
+  box-shadow: var(--ocs-btn-primary-shadow);
+  text-shadow: 0 1px 0 oklch(30% 0.12 255 / 0.25);
+  &:not(:disabled):hover { background-image: var(--ocs-btn-primary-hover); box-shadow: var(--ocs-btn-primary-shadow-hover); }
+  &:not(:disabled):active { box-shadow: var(--ocs-btn-primary-shadow-active); }
 }
 @utility btn-secondary {
-  @apply btn bg-plate text-ink shadow-[inset_0_0_0_1px_oklch(84%_0.015_255),var(--shadow-xs)] hover:bg-paper-2;
+  @apply btn text-ink;
+  background-color: var(--color-plate);
+  background-image: var(--ocs-btn-secondary);
+  box-shadow: var(--ocs-btn-secondary-shadow);
+  &:not(:disabled):hover { background-image: var(--ocs-btn-secondary-hover); box-shadow: var(--ocs-btn-secondary-shadow-hover); }
+  &:not(:disabled):active { box-shadow: var(--ocs-btn-secondary-shadow-active); }
+}
+@utility btn-danger {
+  @apply btn text-white;
+  background-color: var(--color-error);
+  background-image: var(--ocs-btn-danger);
+  box-shadow: var(--ocs-btn-danger-shadow);
+  &:not(:disabled):hover { filter: brightness(1.05); }
 }
 /* Icon-only buttons: 32px box, 44px on touch screens (below). Always give them an aria-label. */
 @utility icon-btn {
   @apply inline-flex size-8 shrink-0 items-center justify-center rounded-md text-gray-600 transition-colors duration-[var(--dur-micro)] hover:bg-paper-2 hover:text-ink disabled:opacity-50;
 }
 @utility card {
-  @apply rounded-[var(--radius-card)] border border-rule bg-plate shadow-[var(--shadow-card)];
+  @apply rounded-[var(--radius-card)] border border-[oklch(22%_0.025_255/0.07)] bg-plate shadow-[0_1px_2px_oklch(30%_0.06_255/0.05),0_4px_14px_-6px_oklch(30%_0.08_255/0.10)];
 }
 /* Codes and measures: job, invoice and PO numbers. */
 @utility code {
   @apply font-mono font-medium tabular-nums;
+  font-feature-settings: "zero";
 }
 
 @media print {
@@ -215,7 +240,8 @@
 @media (pointer: coarse) {
   .btn,
   .btn-primary,
-  .btn-secondary {
+  .btn-secondary,
+  .btn-danger {
     min-height: 44px;
   }
   .icon-btn {
@@ -226,4 +252,14 @@
     min-height: 44px;
     font-size: 16px; /* also stops iOS zooming into fields */
   }
+}
+
+/* Page entrance (guideline 1.9): the page's sections rise in one after another, headline first. */
+@keyframes ocs-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  main[data-enter] > * > * { animation: ocs-rise 320ms var(--ocs-ease) both; }
+  main[data-enter] > * > *:nth-child(2) { animation-delay: 40ms; }
+  main[data-enter] > * > *:nth-child(3) { animation-delay: 80ms; }
+  main[data-enter] > * > *:nth-child(4) { animation-delay: 120ms; }
+  main[data-enter] > * > *:nth-child(n+5) { animation-delay: 160ms; }
 }
