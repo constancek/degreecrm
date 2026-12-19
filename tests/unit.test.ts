@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatPhone, normalizeEmail, normalizePhone } from "@/lib/phone";
-import { classifySite, hostnameOf, isClientPath } from "@/lib/hosts";
+import { classifySite, hostnameOf, isClientPath, staysOnOldAppHost } from "@/lib/hosts";
 import { decrypt, encrypt, pkceChallenge } from "@/lib/crypto";
 import { guessTrade, mapJotform } from "@/lib/services/intake";
 import { leadStageEmbed } from "@/lib/notifications/discord-embeds";
@@ -36,6 +36,18 @@ describe("host routing", () => {
     expect(classifySite("x.test", moved)).toBe("client");
     expect(classifySite("go.cincydegreeofcomfort.com", env)).toBe("client");
     expect(classifySite("other.cincydegreeofcomfort.com", moved)).toBe("unknown");
+  });
+  it("knows the CRM's earlier hosts", () => {
+    const moved = { ...env, APP_HOST: "bulldog.officecrewsuite.com", APP_HOST_OLD: "app.cincydegreeofcomfort.com" };
+    expect(classifySite("bulldog.officecrewsuite.com", moved)).toBe("app");
+    expect(classifySite("app.cincydegreeofcomfort.com", moved)).toBe("app_old");
+    expect(classifySite("go.cincydegreeofcomfort.com", moved)).toBe("client");
+    expect(staysOnOldAppHost("/api/webhooks/quo", "POST")).toBe(true);
+    expect(staysOnOldAppHost("/api/auth/callback/google", "GET")).toBe(true);
+    expect(staysOnOldAppHost("/mcp", "GET")).toBe(true);
+    expect(staysOnOldAppHost("/.well-known/oauth-authorization-server", "GET")).toBe(true);
+    expect(staysOnOldAppHost("/pipeline", "GET")).toBe(false);
+    expect(staysOnOldAppHost("/pipeline", "POST")).toBe(true);
   });
   it("limits the client host to client paths", () => {
     expect(isClientPath("/p/abc")).toBe(true);

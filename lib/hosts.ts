@@ -1,6 +1,6 @@
 // Host-based routing (SPEC.md "Domains"): app. serves the CRM, go. serves client pages only.
 
-export type Site = "app" | "client" | "unknown";
+export type Site = "app" | "app_old" | "client" | "unknown";
 
 export function hostnameOf(hostHeader: string | null | undefined): string {
   return (hostHeader ?? "").toLowerCase().replace(/:\d+$/, "");
@@ -8,8 +8,9 @@ export function hostnameOf(hostHeader: string | null | undefined): string {
 
 export function classifySite(
   hostname: string,
-  env: { APP_HOST?: string; CLIENT_HOST?: string; CLIENT_HOST_OLD?: string } = {
+  env: { APP_HOST?: string; APP_HOST_OLD?: string; CLIENT_HOST?: string; CLIENT_HOST_OLD?: string } = {
     APP_HOST: process.env.APP_HOST,
+    APP_HOST_OLD: process.env.APP_HOST_OLD,
     CLIENT_HOST: process.env.CLIENT_HOST,
     CLIENT_HOST_OLD: process.env.CLIENT_HOST_OLD,
   },
@@ -21,6 +22,9 @@ export function classifySite(
   const old = (env.CLIENT_HOST_OLD ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
   if (old.includes(hostname)) return "client";
   if (app && hostname === app) return "app";
+  // Earlier CRM hosts (comma list): pages move to APP_HOST; webhooks, sign-in callbacks and the Claude connector keep working.
+  const oldApp = (env.APP_HOST_OLD ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+  if (oldApp.includes(hostname)) return "app_old";
   // Vercel preview / default deployment URLs act as the CRM.
   if (hostname.endsWith(".vercel.app")) return "app";
   return "unknown";
@@ -63,4 +67,10 @@ export function isClientPath(pathname: string): boolean {
     // Uptime check for the status page.
     pathname === "/api/health"
   );
+}
+
+/** On an earlier CRM host, these paths keep being served there (machines call them); every page moves to APP_HOST. */
+export function staysOnOldAppHost(pathname: string, method: string): boolean {
+  if (method !== "GET" && method !== "HEAD") return true;
+  return /^\/(api|mcp|oauth|\.well-known)(\/|$)/.test(pathname);
 }
