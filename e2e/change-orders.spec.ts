@@ -77,11 +77,13 @@ test("Bulldog change order: from an approved proposal, add a declined option and
   await expect(c.getByRole("link", { name: "Download Change Order PDF" })).toBeVisible();
   const coPdf = await page.request.get(`${ORIGIN}${new URL(link).pathname}/pdf`, { headers: { host: "go.localhost:3100" } });
   expect((await coPdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
-  // From there, the approved proposal lists its change orders and the new project total.
+  // From there, the approved proposal shows its change orders above it, each signed (DripJobs-style cards).
   await c.getByRole("link", { name: "See your approved proposal and all its change orders" }).click();
   const coList = c.getByRole("region", { name: "Change orders" });
-  await expect(coList.getByRole("link", { name: /^BRG-CO-\d+ · Pantry upgrade$/ })).toBeVisible();
-  await expect(c.getByTestId("project-total")).toContainText("$10,250.00");
+  const card = coList.getByRole("article", { name: /^Change order BRG-CO-\d+$/ });
+  await expect(card).toContainText("Accepted");
+  await expect(card.getByTestId("co-total")).toContainText("$250.00");
+  await expect(card.getByRole("link", { name: "Download Signed Change Order PDF" })).toBeVisible();
   await ctx.close();
 
   // The office sees it accepted, the job total up, and can draft its invoice.

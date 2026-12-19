@@ -76,7 +76,7 @@ test("Bulldog proposal lines: calculator, AI text, attachments and dragging; app
   const c = await ctx.newPage();
   await c.goto(link);
   await expect(c.getByRole("list", { name: "Attachments for Shower tile" }).getByRole("img", { name: "tile.jpg" })).toBeVisible();
-  await c.getByRole("button", { name: "Ask for an additional change" }).click();
+  await c.getByRole("button", { name: "Request Changes" }).click();
   await c.getByRole("dialog").getByRole("textbox").fill("Please add a niche");
   await c.getByRole("dialog").getByRole("button", { name: /Send/ }).click();
   await expect(c.getByRole("dialog")).toBeHidden();

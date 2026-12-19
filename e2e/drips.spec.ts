@@ -104,11 +104,16 @@ test("drips: a sequence with a drip on a stage, a deal entering the stage starts
   const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } });
   const c = await ctx.newPage();
   await c.goto(`http://go.localhost:3100/u/${customerId}.bulldog.${sig}`);
-  await expect(c.getByRole("heading", { name: "Email and text preferences" })).toBeVisible();
-  await expect(c.getByLabel("Follow-up emails and texts")).toBeChecked();
-  await c.getByLabel("Newsletters and announcements").check();
-  await c.getByRole("button", { name: "Save my choices" }).click();
-  await expect(c.getByRole("status")).toHaveText("Saved. Thank you.");
+  await expect(c.getByRole("heading", { name: "Do you want to unsubscribe?" })).toBeVisible();
+  await c.getByRole("button", { name: "Open menu" }).click();
+  await expect(c.getByRole("dialog").getByRole("link", { name: "Email Settings" })).toHaveAttribute("aria-current", "page");
+  await c.getByRole("dialog").getByRole("button", { name: "Close menu" }).last().click();
+  // Drips are off but newsletters aren't, so marketing still reads Subscribed until switched.
+  const marketing = c.getByRole("switch", { name: "Unsubscribe from marketing emails" });
+  await expect(marketing).toHaveAttribute("aria-checked", "false");
+  await marketing.click();
+  await c.getByRole("button", { name: "Save Settings" }).click();
+  await expect(c.getByRole("status")).toHaveText("Your settings are saved. Thank you.");
   if (shots) await c.screenshot({ path: `${shots}/unsubscribe.png` });
   await c.goto(`http://go.localhost:3100/u/${customerId}.bulldog.${sig.slice(0, -2)}xx`);
   await expect(c.getByRole("heading", { name: "Link not found" })).toBeVisible();

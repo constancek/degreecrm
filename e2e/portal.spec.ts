@@ -39,11 +39,13 @@ test("Bulldog customer portal: the office makes a link; the customer sees their 
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const c = await ctx.newPage();
   await c.goto(link);
-  await expect(c.getByRole("heading", { name: `Hi Harper` })).toBeVisible();
-  const proposals = c.getByRole("region", { name: "Proposals" });
-  await expect(proposals).toContainText("$3,200.00");
+  await expect(c).toHaveURL(/\/portal\/[\w-]+\/proposals$/);
+  await expect(c.getByRole("heading", { level: 1, name: "My Proposals" })).toBeVisible();
+  const proposals = c.getByRole("list", { name: "Proposals" });
+  await expect(proposals).toContainText(`Mudroom ${stamp}`);
+  await expect(proposals).toContainText("Scheduled");
   if (shots) await c.screenshot({ path: `${shots}/portal.png`, fullPage: true });
-  await proposals.getByRole("link", { name: new RegExp(`Mudroom ${stamp}`) }).click();
+  await proposals.getByRole("link", { name: /^View proposal BRG-P-\d+$/ }).click();
   await expect(c).toHaveURL(/\/q\/[\w-]+$/);
   await expect(c.getByText("Built-in bench").first()).toBeVisible();
 

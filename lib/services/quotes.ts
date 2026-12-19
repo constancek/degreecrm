@@ -69,7 +69,8 @@ export function clientQuote(q: QuoteView, opts: { preview?: boolean } = {}): Cli
     expired: q.expired,
     date: easternYmd(q.sentAt ?? q.createdAt),
     expiresOn: q.expiresOn,
-    company: { name: q.company.name, phone: q.company.phone, color: q.company.color, payInstructions: q.company.payInstructions },
+    company: { name: q.company.name, phone: q.company.phone, color: q.company.color, payInstructions: q.company.payInstructions, address: q.company.address },
+    jobStatus: q.job.status,
     customer: { name: c?.name ?? "", email: c?.email ?? "", phone: c?.phone ?? "" },
     address: p ? [p.street, p.unit, p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "",
     taxRateBps: q.taxRateBps,
@@ -1028,7 +1029,17 @@ export async function saveProposalSettings(actor: Actor, companyId: string, raw:
 /** For the customer portal (reached by its private link): proposals this company sent the customer, newest first. */
 export async function portalQuotes(companyId: string, customerId: string) {
   const rows = await db.quote.findMany({ where: { companyId, job: { customerId }, status: { in: ["sent", "accepted", "rejected"] } }, include, orderBy: { createdAt: "desc" } });
-  return rows.map(view).map((q) => ({ number: q.number, title: q.displayName || q.job.title, status: q.status, expired: q.expired, totalCents: q.acceptedTotalCents ?? q.totals.totalCents, token: q.token, date: q.sentAt ?? q.createdAt }));
+  return rows.map(view).map((q) => ({
+    number: q.number,
+    title: q.displayName || q.job.title,
+    status: q.status,
+    expired: q.expired,
+    jobStatus: q.job.status,
+    street: q.site?.street ?? "",
+    totalCents: q.acceptedTotalCents ?? q.totals.totalCents,
+    token: q.token,
+    date: q.sentAt ?? q.createdAt,
+  }));
 }
 
 /** People who can countersign this company's proposals: active owners and office staff who work in it. */

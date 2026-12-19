@@ -646,7 +646,7 @@ export async function optOutsByToken(token: string) {
   if (!t) return null;
   const [customer, company] = await Promise.all([db.customer.findUnique({ where: { id: t.customerId } }), db.company.findUnique({ where: { id: t.companyId } })]);
   if (!customer || !company) return null;
-  return { companyName: company.name, firstName: first(customer.name), values: Object.fromEntries(OPT_OUTS.map((o) => [o.key, customer[o.key]])) as Record<OptOutKey, boolean> };
+  return { companyId: company.id, customerId: customer.id, companyName: company.name, firstName: first(customer.name), values: Object.fromEntries(OPT_OUTS.map((o) => [o.key, customer[o.key]])) as Record<OptOutKey, boolean> };
 }
 
 /** The customer saves their choices. Logged on the contact. */
@@ -661,6 +661,21 @@ export async function saveOptOutsByToken(token: string, values: Partial<Record<O
 }
 
 export const describeOptOuts = (v: Record<OptOutKey, boolean>) => OPT_OUTS.filter((o) => v[o.key]).map((o) => o.label.replace("Opt out of ", "no ")).join(", ") || "gets everything";
+
+/** The portal's three Email Settings switches, from the contact's opt-outs. */
+export function emailChoicesOf(v: Record<OptOutKey, boolean>) {
+  return { all: v.emailOptOut, job: v.remindersOff, marketing: v.dripsOff && v.blastsOff };
+}
+
+/** Saves the three Email Settings switches (texts stay as they were). */
+export async function saveEmailChoicesByToken(token: string, c: { all: boolean; job: boolean; marketing: boolean }) {
+  const now = await optOutsByToken(token);
+  if (!now) throw new NotFoundError("This link isn't valid");
+  await saveOptOutsByToken(token, { ...now.values, emailOptOut: c.all, remindersOff: c.job, dripsOff: c.marketing, blastsOff: c.marketing });
+}
+
+/** The unsubscribe link's token part, for pages that already know the customer. */
+export const unsubscribeToken = (customerId: string, companyId: string) => `${customerId}.${companyId}.${sig(customerId, companyId)}`;
 
 /** Office: the contact's opt-out switches (and email suppressed). */
 export async function setOptOuts(actor: Actor, customerId: string, values: Partial<Record<OptOutKey | "emailSuppressed", boolean>>) {

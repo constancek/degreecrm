@@ -10,12 +10,15 @@ export function ApproveOnProposal({ c, token, changeToken }: { c: ClientChangeOr
   return <ApproveChangeOrderButton c={c} accept={(v) => acceptChangeOrderOnQuoteAction(token, changeToken, v)} />;
 }
 
-export function CustomerQuote({ q, token, brand }: { q: ClientQuote; token: string; brand: ProposalBrand }) {
+export function CustomerQuote({ q, token, brand, above, financing, payOnline }: { q: ClientQuote; token: string; brand: ProposalBrand; above?: React.ReactNode; financing?: React.ReactNode; payOnline?: boolean }) {
   return (
     <QuoteDocument
       q={q}
       base={`/q/${token}`}
       brand={brand}
+      above={above}
+      financing={financing}
+      payOnline={payOnline}
       handlers={{
         accept: (v) => acceptQuoteAction(token, v),
         reject: (r) => rejectQuoteAction(token, r),

@@ -5,12 +5,12 @@
 import { db } from "@/lib/db";
 import { randomToken } from "@/lib/crypto";
 import { clientUrl } from "@/lib/env";
-import type { PortalLinks } from "@/components/portal/portal-menu";
 import { SOCIALS, socialsOf, type Socials } from "@/lib/company-look";
 import { invoiceSums } from "@/lib/invoice-labels";
-import { NotFoundError, ValidationError, type Actor } from "./actor";
+import { NotFoundError, SYSTEM, ValidationError, type Actor } from "./actor";
 import { recordActivity } from "./activity";
-import { defaultBookingUrl } from "./booking-forms";
+import { defaultBookingUrl, publicBookingForm } from "./booking-forms";
+import { formatPhone } from "@/lib/phone";
 import { portalChangeOrders } from "./change-orders";
 import { requireCompany } from "./companies";
 import { easternYmd } from "./dispatch";
@@ -52,25 +52,59 @@ export async function revokePortal(actor: Actor, customerId: string, companyId: 
   if (count) await recordActivity(db, actor, { type: "portal_closed", customerId, body: "Customer portal link turned off" });
 }
 
-type MenuCompany = { id: string; name: string; phone: string; website: string; reviewUrl: string; socials: unknown };
-async function menuLinks(c: MenuCompany, customerId: string, token: string): Promise<PortalLinks> {
+type MenuCompany = { id: string; name: string; phone: string; website: string; reviewUrl: string; socials: unknown; logoPath: string | null; logoVersion: number; color: string };
+
+/** The frame around every customer page (DripJobs-style portal): top bar, left menu, follow-us links. */
+export type PortalFrame = {
+  company: { name: string; phone: string; logo: string | null; color: string };
+  links: {
+    proposals: string | null;
+    invoices: string | null;
+    appointment: string | null;
+    settings: string;
+    website: string;
+    reviews: string;
+  };
+  socials: { key: keyof Socials; label: string; href: string }[];
+};
+
+const portalPath = (token: string, page = "proposals") => `/portal/${token}/${page}`;
+
+async function frameOf(c: MenuCompany, customerId: string, token: string | null): Promise<PortalFrame> {
   const socials = socialsOf(c.socials);
+  const booking = await defaultBookingUrl(c.id);
   return {
-    company: c.name,
-    phone: c.phone,
-    portal: portalLink(token),
-    booking: await defaultBookingUrl(c.id),
-    preferences: unsubscribeLink(customerId, c.id),
-    website: c.website,
-    reviewUrl: c.reviewUrl,
-    socials: (Object.entries(SOCIALS) as [keyof Socials, string][]).flatMap(([k, label]) => (socials[k] ? [{ label, href: socials[k] }] : [])),
+    company: { name: c.name, phone: c.phone, logo: c.logoPath ? `/brand/logo?company=${c.id}&v=${c.logoVersion}` : null, color: c.color },
+    links: {
+      proposals: token && portalPath(token, "proposals"),
+      invoices: token && portalPath(token, "invoices"),
+      appointment: booking && (token ? portalPath(token, "appointment") : booking),
+      settings: token ? portalPath(token, "settings") : unsubscribeLink(customerId, c.id).replace(clientUrl(), ""),
+      website: c.website,
+      reviews: c.reviewUrl,
+    },
+    socials: (Object.entries(SOCIALS) as [keyof Socials, string][]).flatMap(([key, label]) => (socials[key] ? [{ key, label, href: socials[key] }] : [])),
   };
 }
 
-/** The same menu for a proposal page: only while the office has this customer's portal open. */
-export async function portalMenuFor(companyId: string, customerId: string) {
-  const p = await db.customerPortal.findFirst({ where: { customerId, companyId, revokedAt: null }, orderBy: { createdAt: "desc" }, include: { company: true } });
-  return p && menuLinks(p.company, customerId, p.token);
+/**
+ * The frame for one of this customer's pages (proposal, invoice, change order, preferences). Like DripJobs, every page a
+ * customer gets is inside their portal: the first time, a portal link is made for them. A link the office turned off
+ * stays off (the menu then has no My Proposals / My Invoices).
+ */
+export async function portalFrameFor(companyId: string, customerId: string | null): Promise<PortalFrame | null> {
+  if (!customerId) return null;
+  const company = await db.company.findUnique({ where: { id: companyId } });
+  if (!company || company.kind !== "remodel") return null;
+  let live = await db.customerPortal.findFirst({ where: { customerId, companyId, revokedAt: null }, orderBy: { createdAt: "desc" } });
+  if (!live && !(await db.customerPortal.count({ where: { customerId, companyId } }))) {
+    live = await db.$transaction(async (tx) => {
+      const row = await tx.customerPortal.create({ data: { customerId, companyId, token: randomToken() } });
+      await recordActivity(tx, SYSTEM("Customer portal"), { type: "portal_opened", customerId, body: "Customer portal link made when the customer opened a document" });
+      return row;
+    });
+  }
+  return frameOf(company, customerId, live?.token ?? null);
 }
 
 /** What the customer sees. Null for unknown or turned-off links. */
@@ -82,15 +116,43 @@ export async function portalByToken(token: string) {
   const [quotes, changeOrders, invoices] = await Promise.all([
     portalQuotes(p.companyId, p.customerId),
     portalChangeOrders(p.companyId, p.customerId),
-    db.invoice.findMany({ where: { companyId: p.companyId, job: { customerId: p.customerId }, status: "sent" }, include: { items: true, payments: true, adjustments: true, job: { select: { title: true } } }, orderBy: { sentAt: "desc" } }),
+    db.invoice.findMany({ where: { companyId: p.companyId, job: { customerId: p.customerId }, status: "sent" }, include: { items: true, payments: true, adjustments: true, property: true, job: { select: { title: true, property: true } } }, orderBy: { sentAt: "desc" } }),
   ]);
   await db.customerPortal.update({ where: { id: p.id }, data: { lastViewedAt: new Date() } });
   return {
-    links: await menuLinks(p.company, p.customerId, p.token),
+    frame: await frameOf(p.company, p.customerId, p.token),
     company: { name: p.company.name, phone: p.company.phone, color: p.company.color },
     customer: p.customer,
+    companyId: p.companyId,
     quotes,
     changeOrders,
-    invoices: invoices.map((i) => ({ number: i.number, title: i.job.title, token: i.token, dueOn: i.dueOn, ...invoiceSums(i, today) })),
+    invoices: invoices.map((i) => {
+      const site = i.property ?? i.job.property;
+      const address = site ? [site.street, site.unit, site.city, [site.state, site.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
+      return { number: i.number, title: i.job.title, token: i.token, dueOn: i.dueOn, address, offlineRequested: Boolean(i.offlineRequestedAt && !i.payments.some((p) => p.createdAt >= i.offlineRequestedAt!)), ...invoiceSums(i, today) };
+    }),
   };
+}
+
+/** Request Appointment inside the portal: the company's default booking form, filled in with what we know. */
+export async function portalAppointment(token: string) {
+  const p = await portalByToken(token);
+  if (!p) return null;
+  const def = await db.bookingForm.findFirst({ where: { companyId: p.companyId, isDefault: true }, select: { slug: true } });
+  const found = def && (await publicBookingForm(def.slug));
+  const c = await db.customer.findUnique({ where: { id: p.customer.id }, include: { properties: { orderBy: { createdAt: "asc" }, take: 1 } } });
+  const home = c?.properties[0];
+  const [firstName, ...rest] = (c?.name ?? "").trim().split(/\s+/);
+  const prefill = {
+    firstName: firstName ?? "",
+    lastName: rest.join(" "),
+    email: c?.email ?? "",
+    phone: c?.phone ? formatPhone(c.phone) : "",
+    street: home?.street ?? "",
+    unit: home?.unit ?? "",
+    city: home?.city ?? "",
+    state: home?.state ?? "",
+    zip: home?.zip ?? "",
+  };
+  return { portal: p, slug: def?.slug ?? null, found, prefill };
 }

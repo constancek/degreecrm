@@ -60,6 +60,7 @@ export function RequestForm({
   minDate,
   maxDate,
   photos: photoField,
+  prefill,
 }: {
   slug: string;
   company: string;
@@ -71,6 +72,8 @@ export function RequestForm({
   minDate: string;
   maxDate: string;
   photos: { label: string; required: boolean } | null;
+  /** The portal fills in what we already know about the customer. */
+  prefill?: Partial<Record<"firstName" | "lastName" | "email" | "phone" | "street" | "unit" | "city" | "state" | "zip", string>>;
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -135,18 +138,18 @@ export function RequestForm({
   return (
     <form onSubmit={submit} aria-label="Appointment request" className="space-y-8 px-5 py-7 sm:px-8">
       <Section n={++n} title="Contact Information">
-        <Text label="First Name" name="firstName" autoComplete="given-name" maxLength={100} />
-        <Text label="Last Name" name="lastName" autoComplete="family-name" maxLength={100} />
-        <Text label="Email Address" name="email" type="email" autoComplete="email" />
-        <Text label="Phone Number" name="phone" type="tel" autoComplete="tel" />
+        <Text label="First Name" name="firstName" defaultValue={prefill?.firstName} autoComplete="given-name" maxLength={100} />
+        <Text label="Last Name" name="lastName" defaultValue={prefill?.lastName} autoComplete="family-name" maxLength={100} />
+        <Text label="Email Address" name="email" defaultValue={prefill?.email} type="email" autoComplete="email" />
+        <Text label="Phone Number" name="phone" defaultValue={prefill?.phone} type="tel" autoComplete="tel" />
       </Section>
 
       <Section n={++n} title="Project Address">
-        <Text label="Address" name="street" autoComplete="address-line1" maxLength={200} wide />
-        <Text label="Address Line 2" name="unit" autoComplete="address-line2" maxLength={60} optional wide />
-        <Text label="City" name="city" autoComplete="address-level2" maxLength={100} wide />
-        <Text label="State" name="state" autoComplete="address-level1" maxLength={2} pattern="[A-Za-z]{2}" title="Two letters, like OH" defaultValue="OH" />
-        <Text label="Postal Code" name="zip" autoComplete="postal-code" inputMode="numeric" pattern="\d{5}(-\d{4})?" title="5-digit ZIP code" />
+        <Text label="Address" name="street" defaultValue={prefill?.street} autoComplete="address-line1" maxLength={200} wide />
+        <Text label="Address Line 2" name="unit" defaultValue={prefill?.unit} autoComplete="address-line2" maxLength={60} optional wide />
+        <Text label="City" name="city" defaultValue={prefill?.city} autoComplete="address-level2" maxLength={100} wide />
+        <Text label="State" name="state" autoComplete="address-level1" maxLength={2} pattern="[A-Za-z]{2}" title="Two letters, like OH" defaultValue={prefill?.state || "OH"} />
+        <Text label="Postal Code" name="zip" defaultValue={prefill?.zip} autoComplete="postal-code" inputMode="numeric" pattern="\d{5}(-\d{4})?" title="5-digit ZIP code" />
       </Section>
 
       {showDetails && (

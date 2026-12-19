@@ -103,6 +103,10 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
 - Bulldog customer portal: Customers -> a customer -> "Make portal link" (copy and share; nothing is sent). go./portal/<token>
   lists that customer's sent proposals, change orders and invoices with status, amounts, what needs their answer and the
   balance due, each linking to its own page. "Turn off link" kills it (new link = new token). services/portal.ts.
+  2026-12-18: rebuilt to match DripJobs' customer portal. Every page a customer opens (proposal, invoice, change order,
+  email settings) has the portal frame: language picker (Google Translate), phone, left menu (My Proposals, My Invoices,
+  Request Appointment, Email Settings, Visit Website, Reviews, Follow us). The first document a customer opens makes their
+  portal link by itself. Proposal, invoice and change-order pages follow DripJobs' layout section by section.
 - Bulldog Activity (/activity): every logged entry on the company's deals and jobs, by day, filter by kind (notes, deals,
   proposals, change orders, jobs and schedule, invoices, tasks) and person, "Show older" paging. services/activity-feed.ts.
 - Degree calendar: "+ New event" for non-job events (meetings, training, time off): name, date, start/end, who, location,

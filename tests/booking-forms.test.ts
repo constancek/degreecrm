@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { isClientPath } from "@/lib/hosts";
 import * as B from "@/lib/services/booking-forms";
 import { addDaysYmd, easternYmd } from "@/lib/services/dispatch";
-import { openPortal, portalByToken, portalMenuFor, revokePortal } from "@/lib/services/portal";
+import { openPortal, portalByToken, portalFrameFor, revokePortal } from "@/lib/services/portal";
 import { makeUser, resetDb } from "./helpers";
 
 beforeEach(resetDb);
@@ -165,17 +165,30 @@ describe("booking forms, the customer's side", () => {
   });
 });
 
-it("portal menu: request appointment, email settings and brand links; gone once the portal is turned off", async () => {
+it("portal frame: request appointment, email settings and brand links; lists gone once the portal is turned off", async () => {
   const owner = await makeUser("owner", "o@x.test");
   const sam = await db.customer.create({ data: { name: "Sam Sample" } });
   const p = await openPortal(owner, sam.id, "bulldog");
-  expect((await portalByToken(p.token))!.links.booking).toBeNull();
+  expect((await portalByToken(p.token))!.frame.links.appointment).toBeNull();
   await B.createBookingForm(owner, "bulldog", "Default");
   await db.company.update({ where: { id: "bulldog" }, data: { website: "https://site.example", socials: { facebook: "https://facebook.example/b" } } });
-  const links = (await portalMenuFor("bulldog", sam.id))!;
-  expect(links.booking).toMatch(/\/book\/bulldog$/);
-  expect(links.preferences).toContain(`/u/${sam.id}.bulldog.`);
-  expect(links).toMatchObject({ website: "https://site.example", socials: [{ label: "Facebook" }] });
+  const f = (await portalFrameFor("bulldog", sam.id))!;
+  expect(f.links).toMatchObject({ proposals: `/portal/${p.token}/proposals`, invoices: `/portal/${p.token}/invoices`, appointment: `/portal/${p.token}/appointment`, settings: `/portal/${p.token}/settings`, website: "https://site.example" });
+  expect(f.socials).toMatchObject([{ key: "facebook", label: "Facebook" }]);
   await revokePortal(owner, sam.id, "bulldog");
-  expect(await portalMenuFor("bulldog", sam.id)).toBeNull();
+  const off = (await portalFrameFor("bulldog", sam.id))!;
+  expect(off.links).toMatchObject({ proposals: null, invoices: null });
+  expect(off.links.appointment).toMatch(/\/book\/bulldog$/);
+  expect(off.links.settings).toContain(`/u/${sam.id}.bulldog.`);
+});
+
+it("portal frame: a customer who never had a portal gets one when they open a document; Degree gets none", async () => {
+  const sam = await db.customer.create({ data: { name: "Sam Sample" } });
+  expect(await portalFrameFor("bulldog", null)).toBeNull();
+  expect(await portalFrameFor("degree", sam.id)).toBeNull();
+  const f = (await portalFrameFor("bulldog", sam.id))!;
+  const row = await db.customerPortal.findFirstOrThrow({ where: { customerId: sam.id } });
+  expect(f.links.proposals).toBe(`/portal/${row.token}/proposals`);
+  await portalFrameFor("bulldog", sam.id);
+  expect(await db.customerPortal.count({ where: { customerId: sam.id } })).toBe(1);
 });

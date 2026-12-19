@@ -45,6 +45,8 @@ test("online payments: the owner turns on card payments; the customer pays part 
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const c = await ctx.newPage();
   await c.goto(link);
+  await expect(c.getByRole("region", { name: "Payment requested" })).toContainText("A payment of $1,000.00 is due");
+  await c.getByRole("button", { name: "Pay with Card" }).click();
   const pay = c.getByRole("region", { name: "Pay this invoice" });
   await expect(pay.getByLabel("Card")).toBeChecked();
   await pay.getByLabel("Amount to pay ($)").fill("400");
@@ -125,7 +127,7 @@ test("Approve & Pay: the customer signs the proposal and pays the deposit by car
   await a.getByRole("button", { name: "Type", exact: true }).click();
   await a.getByLabel(/I accept this proposal/).check();
   await a.getByLabel(/I agree to sign electronically/).check();
-  await a.getByRole("button", { name: "Approve and sign" }).click();
+  await a.getByRole("button", { name: "Approve, sign and pay deposit" }).click();
   const pay = c.getByRole("region", { name: "Pay your deposit" });
   await expect(pay.getByTestId("pay-total")).toHaveText("$2,000.00, no fee");
   if (shots) await c.screenshot({ path: `${shots}/approve-and-pay.png`, fullPage: true });
@@ -171,7 +173,7 @@ test("financing: the widget shows on a sent proposal; Check my rate is logged an
   const c = await ctx.newPage();
   await c.goto(link);
   const w = c.getByRole("region", { name: "Financing" });
-  await expect(w.getByRole("heading")).toHaveText(/Pay over time, from \$\d{3}\.\d{2}\/month/);
+  await expect(w.getByRole("heading")).toHaveText(/From \$[\d,.]+\/month/);
   await expect(w).toContainText("Estimate at 9.99% APR for 120 months");
   if (shots) await c.screenshot({ path: `${shots}/financing-widget.png`, fullPage: true });
   const href = await w.getByRole("link", { name: "Check my rate" }).getAttribute("href");

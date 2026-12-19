@@ -100,6 +100,7 @@ test("job card menu and list labels; an invoice from the payment schedule; the c
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const c = await ctx.newPage();
   await c.goto(link);
+  await c.getByRole("button", { name: "Pay with Other" }).click();
   const other = c.getByRole("region", { name: "Paying another way" });
   await other.getByLabel("Note (optional)").fill("Check in the mail Friday");
   if (shots) await c.screenshot({ path: `${shots}/small-pay-another-way.png`, fullPage: true });

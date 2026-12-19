@@ -81,7 +81,8 @@ test("Bulldog proposal page: owner sets the look, the customer sees it, the offi
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const c = await ctx.newPage();
   await c.goto(link);
-  await expect(c.getByRole("heading", { level: 1, name: `Kitchen ${stamp}` })).toBeVisible();
+  await expect(c.getByRole("heading", { level: 1, name: "Proposal" })).toBeVisible();
+  await expect(c.getByText(`Kitchen ${stamp}`).first()).toBeVisible();
   await expect(c.getByRole("region", { name: "Why choose us" })).toContainText("Licensed and insured in Ohio");
   await expect(c.getByRole("region", { name: "Who we are" })).toContainText("A family remodeling company.");
   await expect(c.getByRole("region", { name: "Who we are" })).toContainText("500+");
@@ -92,14 +93,14 @@ test("Bulldog proposal page: owner sets the look, the customer sees it, the offi
   const docLink = c.getByRole("link", { name: new RegExp(`Certificate of insurance ${stamp}`) });
   const docRes = await page.request.get(`${ORIGIN}${new URL((await docLink.getAttribute("href"))!, link).pathname}`, { headers: { host: "go.localhost:3100" } });
   expect((await docRes.body()).subarray(0, 5).toString()).toBe("%PDF-");
-  await expect(c.getByRole("link", { name: "Visit website" })).toHaveAttribute("href", "https://bulldog.example");
+  await expect(c.getByRole("navigation", { name: "Your portal" }).getByRole("link", { name: "Visit Website" })).toHaveAttribute("href", "https://bulldog.example");
   if (shots) await c.screenshot({ path: `${shots}/proposal-customer-look.png`, fullPage: true });
   await c.getByRole("button", { name: "Approve" }).last().click();
   const a = c.getByRole("dialog", { name: "Approve proposal" });
   await a.getByRole("button", { name: "Type", exact: true }).click();
   await a.getByLabel(/I accept this proposal/).check();
   await a.getByLabel(/I agree to sign electronically/).check();
-  await a.getByRole("button", { name: "Approve and sign" }).click();
+  await a.getByRole("button", { name: /^Approve(, sign and pay deposit| and sign)$/ }).click();
   await expect(c.getByText(/Approved and signed by Robin/)).toBeVisible();
   await ctx.close();
 

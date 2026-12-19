@@ -361,3 +361,17 @@ export async function refundPayment(actor: Actor, paymentId: string, amountCents
   }
   await recordActivity(db, actor, { type: "payment_refunded", jobId: p.invoice.jobId, body: `Refunded ${formatCents(amountCents, { cents: true })} of a ${formatCents(p.amountCents, { cents: true })} online payment on ${p.invoice.number}` });
 }
+
+/** Whether approving this proposal leads straight to paying the deposit online ("Approve & Pay" on the customer's page). */
+export async function quotePaysOnline(q: { companyId: string; payOptions: unknown }) {
+  const c = await db.company.findUnique({ where: { id: q.companyId }, select: { payments: true } });
+  const s = paymentSettingsOf(c?.payments);
+  return methodsFor(s, payOptionsOf(q.payOptions, s.deposit), Boolean(getStripeClient())).length > 0;
+}
+
+/** What the "Payment Requested" banner asks for: the office's latest unpaid payment request, else the balance. */
+export async function requestedCents(inv: { id: string; balanceCents: number }) {
+  const m = await db.outboundMessage.findFirst({ where: { kind: "payment_request", recordId: inv.id, status: "sent", paidPaymentId: null, amountCents: { not: null } }, orderBy: { sentAt: "desc" } });
+  const asked = m?.amountCents ?? inv.balanceCents;
+  return Math.max(0, Math.min(asked, inv.balanceCents));
+}

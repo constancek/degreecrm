@@ -117,12 +117,15 @@ test("booking forms: the owner makes one, a customer requests an appointment on 
   const portal = page.getByRole("region", { name: "Customer portal" });
   await portal.getByRole("button", { name: "Make portal link" }).click();
   await c.goto(await portal.getByLabel("Customer portal link").inputValue());
-  await c.getByText("Menu", { exact: true }).click();
-  const menu = c.getByRole("navigation", { name: "Your menu" });
+  await c.getByRole("button", { name: "Open menu" }).click();
+  const menu = c.getByRole("dialog").getByRole("navigation", { name: "Your portal" });
   if (shots) await c.screenshot({ path: `${shots}/portal-menu.png` });
-  await expect(menu.getByRole("link", { name: "My invoices" })).toBeVisible();
-  await expect(menu.getByRole("link", { name: "Email settings" })).toHaveAttribute("href", /\/u\//);
-  await menu.getByRole("link", { name: "Request appointment" }).click();
-  await expect(c).toHaveURL(/\/book\/[a-z0-9-]+$/);
+  await expect(menu.getByRole("link", { name: "My Invoices" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Email Settings" })).toHaveAttribute("href", /\/portal\/[\w-]+\/settings$/);
+  await menu.getByRole("link", { name: "Request Appointment" }).click();
+  await expect(c).toHaveURL(/\/portal\/[\w-]+\/appointment$/);
+  // The form inside the portal starts with what we know about the customer.
+  await expect(c.getByRole("heading", { name: "Appointment Request" })).toBeVisible();
+  await expect(c.getByLabel("First Name")).toHaveValue("Quinn");
   await ctx.close();
 });

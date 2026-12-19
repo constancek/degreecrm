@@ -301,7 +301,7 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Booking forms (Phase 8, Bulldog): lib/booking-form.ts (pure) + services/booking-forms.ts; `BookingForm` (owner; first = default, questions JSON),
   public go.<host>/book/<slug> (+ /privacy, /terms; framable anywhere) -> `submitAppointmentRequest`: contact (a known one is never changed), deal in
   estimate_requested, `AppointmentRequest` (`clientId` = idempotent), photos on the deal, the form's drip (`switchDealDrip`). /book alone is Degree's
-  (booking.ts). Message kind "booking_link" (recordId = form id). Portal menu: `portalMenuFor` / components/portal/portal-menu.tsx.
+  (booking.ts). Message kind "booking_link" (recordId = form id). Portal frame (2026-12-18, DripJobs layout): `portalFrameFor` (portal.ts; makes the customer's portal row on first open) + components/portal/portal-shell.tsx wrap /q, /i, /co, /u and /portal/<token>/{proposals,invoices,appointment,settings}; pills in lib/portal-status.ts; language = Google Translate widget (components/portal/language-picker.tsx).
 - Metrics (Phase 9, Bulldog, owner): lib/metrics.ts (pure: periods, report columns + filters) + services/metrics.ts; /metrics and /metrics/reports
   (+ /export CSV). A sale = approved proposal or change order (approval day) + sent invoice for a job that never had an approved proposal.
   Closing ratio = proposals sent in the period that were approved, whenever. Nothing is stored; /reports (money, owed, profit) is separate.

@@ -18,10 +18,10 @@ const fee = (amountCents: number, m: PayChoicesView["methods"][number]) => {
 };
 
 /** The customer's Pay box: card / bank through Stripe, or the alternative payment instructions. */
-export function PayBox({ title, choices, action, fixedAmount = false }: { title: string; choices: PayChoicesView; action: (prev: Result, fd: FormData) => Promise<Result>; fixedAmount?: boolean }) {
+export function PayBox({ title, choices, action, fixedAmount = false, method: first, amountCents, bare }: { title: string; choices: PayChoicesView; action: (prev: Result, fd: FormData) => Promise<Result>; fixedAmount?: boolean; /** Start on this method. */ method?: OnlineMethod; /** Start with this amount (else the balance). */ amountCents?: number; /** Inside a dialog: no box of its own. */ bare?: boolean }) {
   const { state, pending, onSubmit } = useKeepForm(action);
-  const [method, setMethod] = useState<OnlineMethod | null>(choices.methods[0]?.method ?? null);
-  const [amount, setAmount] = useState((choices.balanceCents / 100).toFixed(2));
+  const [method, setMethod] = useState<OnlineMethod | null>(first ?? choices.methods[0]?.method ?? null);
+  const [amount, setAmount] = useState(((amountCents ?? choices.balanceCents) / 100).toFixed(2));
   const [showAlt, setShowAlt] = useState(choices.methods.length === 0);
   // The action answers with Stripe's page; go there.
   useEffect(() => {
@@ -31,8 +31,8 @@ export function PayBox({ title, choices, action, fixedAmount = false }: { title:
   const picked = choices.methods.find((m) => m.method === method);
   const extra = picked && cents > 0 ? fee(cents, picked) : 0;
   return (
-    <section aria-label={title} className="space-y-3 rounded-md border bg-white p-4">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section aria-label={title} className={bare ? "space-y-3" : "space-y-3 rounded-xl border bg-white p-4"}>
+      {!bare && <h2 className="text-lg font-semibold">{title}</h2>}
       {choices.methods.length > 0 && (
         <form onSubmit={onSubmit} className="space-y-3">
           {!fixedAmount && (

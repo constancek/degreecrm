@@ -142,7 +142,9 @@ export type ClientQuote = {
   expired: boolean;
   date: string;
   expiresOn: string | null;
-  company: { name: string; phone: string; color: string; payInstructions: string };
+  company: { name: string; phone: string; color: string; payInstructions: string; address?: string };
+  /** Where the job is (an approved proposal shows Scheduled, In progress…). */
+  jobStatus?: string;
   customer: { name: string; email: string; phone: string };
   address: string;
   taxRateBps: number;

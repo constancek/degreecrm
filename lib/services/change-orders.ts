@@ -417,6 +417,12 @@ export async function openChangeOrders(quoteId: string) {
   return Promise.all(rows.map(async (c) => ({ token: c.token, c: await clientChangeOrder(view(c)) })));
 }
 
+/** The change orders shown above an approved proposal (DripJobs-style cards), newest first. */
+export async function proposalChangeOrders(quoteId: string) {
+  const rows = await db.changeOrder.findMany({ where: { quoteId, status: { in: ["sent", "accepted"] } }, include, orderBy: { createdAt: "desc" } });
+  return Promise.all(rows.map(async (c) => ({ token: c.token, c: await clientChangeOrder(view(c)) })));
+}
+
 export async function customerChangeOrders(quoteId: string) {
   const rows = await db.changeOrder.findMany({ where: { quoteId, status: { in: ["sent", "accepted"] } }, include, orderBy: { createdAt: "asc" } });
   return rows.map((c) => {
