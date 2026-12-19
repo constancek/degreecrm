@@ -78,7 +78,7 @@ test("invoice editor: product lines, tax rate, details, late fee and discount af
   const c = await ctx.newPage();
   await c.goto(link);
   await expect(c.getByText("Late fee", { exact: true })).toBeVisible();
-  await expect(c.getByText("Sales tax (7.8%)")).toBeVisible();
+  await expect(c.getByText("Tax (7.8%)", { exact: true })).toBeVisible();
   await expect(c.getByText("Discount (10%)")).toBeVisible();
   await expect(c.getByText("$945.00").first()).toBeVisible();
   if (shots) await c.screenshot({ path: `${shots}/invoice-customer-adjusted.png`, fullPage: true });
