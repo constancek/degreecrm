@@ -132,6 +132,9 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   neutral ramp, blue to the suite blue, radii to 4-20px and shadows to soft blue-tinted ones. Controls are blue (`bg-brand`) for Degree
   and Bulldog alike; selected segment buttons are `rounded-md bg-brand text-white`. Shared classes are `@utility` blocks in
   `app/globals.css` (`input`, `label`, `btn-primary`, `btn-secondary`, `card`, `code`). Customer PDFs keep each company's PDF colour.
+
+## Two companies (branch feature/master-crm, 2026-12-12)
+
 - This app is becoming the master CRM for Degree of Comfort (`Company.kind = service`) and Bulldog Remodel Group
   (`remodel`). Status, decisions and next steps: PROJECT_STATUS.md.
 - The frame (components/shell/app-shell.tsx, used by app/(crm)/layout.tsx) is a left menu in the style of field-service
