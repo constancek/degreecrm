@@ -3,6 +3,7 @@ import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import { e2eAuthEnabled } from "@/lib/env";
 import { isAllowedToSignIn, upsertStaffUser } from "@/lib/services/users";
+import { suiteGrantsCrm, suiteOn, verifySuiteToken } from "@/lib/suite";
 
 declare module "next-auth" {
   interface Session {
@@ -10,7 +11,24 @@ declare module "next-auth" {
   }
 }
 
-const providers: NextAuthConfig["providers"] = [Google];
+const providers: NextAuthConfig["providers"] = [
+  Google,
+  // Office Crew Suite: /suite/callback swaps the suite's one-time code for a signed token and
+  // passes it here. The token is the proof; the staff list still decides who gets in.
+  Credentials({
+    id: "suite",
+    name: "Office Crew Suite",
+    credentials: { token: {} },
+    async authorize(credentials) {
+      if (!suiteOn()) return null;
+      const t = verifySuiteToken(credentials?.token);
+      if (!t || !suiteGrantsCrm(t)) return null;
+      const email = t.email.trim().toLowerCase();
+      if (!(await isAllowedToSignIn(email))) return null;
+      return { email, name: t.name || email.split("@")[0] };
+    },
+  }),
+];
 
 // Password-less sign-in for Playwright. Only when E2E_AUTH=1 and never on Vercel production.
 if (e2eAuthEnabled()) {
