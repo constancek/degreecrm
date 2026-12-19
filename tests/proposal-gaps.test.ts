@@ -7,7 +7,7 @@ import { calculatedQty, calculatorOf } from "@/lib/quote-math";
 import { createChangeOrder, markChangeOrderSent, openChangeOrders, saveChangeOrderItem } from "@/lib/services/change-orders";
 import { addInvoiceFile, createInvoice, deleteDraftInvoice, deleteInvoiceFile, getInvoice, invoiceFile, invoiceFileByToken, markSent, saveInvoice, saveInvoiceNote, setInvoiceFileShared } from "@/lib/services/invoices";
 import { writeLineItem } from "@/lib/services/item-writer";
-import { addQuoteFile, approveWithoutSignature, changeRequestsFor, clientQuote, createQuote, deleteQuoteFile, getQuote, markQuoteSent, quoteFileByToken, reorderQuoteItems, requestQuoteChanges, saveQuoteItem, setItemFiles } from "@/lib/services/quotes";
+import { addQuoteFile, answerChangeRequest, approveWithoutSignature, changeRequestsFor, customerChangeRequests, resolveRequestsOnUpdate, waitingChangeRequests, clientQuote, createQuote, deleteQuoteFile, getQuote, markQuoteSent, quoteFileByToken, reorderQuoteItems, requestQuoteChanges, saveQuoteItem, setItemFiles } from "@/lib/services/quotes";
 import { makeUser, resetDb } from "./helpers";
 
 beforeAll(() => setBlobStore(createMemoryBlobStore()));
@@ -108,7 +108,8 @@ describe("after approval", () => {
     await requestQuoteChanges(q.token, "After: add a pot filler");
     const asked = await changeRequestsFor(owner, id);
     expect(asked).toHaveLength(1);
-    expect(asked[0].body).toContain("add a pot filler");
+    expect(asked[0].request).toBe("After: add a pot filler");
+    expect(asked[0].status).toBe("pending");
     expect((await getQuote(owner, id)).status).toBe("accepted");
 
     const co = await createChangeOrder(owner, id, { title: "Pot filler" });
@@ -116,6 +117,41 @@ describe("after approval", () => {
     expect(await openChangeOrders(id)).toEqual([]);
     await markChangeOrderSent(owner, co.id);
     expect((await openChangeOrders(id)).map((x) => x.c.number)).toEqual([co.number]);
+  });
+});
+
+describe("change requests (DripJobs Confirm / Resolve)", () => {
+  it("confirms, resolves with a reply the customer sees, and an updated proposal resolves the rest", async () => {
+    const { owner, id, q } = await proposal();
+    await markQuoteSent(owner, id);
+    await requestQuoteChanges(q.token, "A deeper sink");
+    await requestQuoteChanges(q.token, "Brushed brass handles");
+    const [brass, sink] = await waitingChangeRequests(owner, id);
+    expect(brass!.request).toBe("Brushed brass handles");
+
+    // No email on file: the answer still counts, and says why nobody was emailed.
+    expect(await answerChangeRequest(owner, sink!.id, { action: "confirm" })).toEqual({ notEmailed: "The customer has no email address" });
+    await expect(answerChangeRequest(owner, sink!.id, { action: "confirm" })).rejects.toThrow("already confirmed");
+    await answerChangeRequest(owner, sink!.id, { action: "resolve", reply: "Switched to the 10-inch sink." });
+    await expect(answerChangeRequest(owner, sink!.id, { action: "resolve" })).rejects.toThrow("already resolved");
+    expect((await waitingChangeRequests(owner, id)).map((r) => r.request)).toEqual(["Brushed brass handles"]);
+
+    const mine = await customerChangeRequests(id);
+    expect(mine.map((r) => [r.request, r.status, r.reply])).toEqual([
+      ["Brushed brass handles", "pending", ""],
+      ["A deeper sink", "resolved", "Switched to the 10-inch sink."],
+    ]);
+    await resolveRequestsOnUpdate(id);
+    expect(await waitingChangeRequests(owner, id)).toEqual([]);
+  });
+
+  it("is the company's own", async () => {
+    const { owner, id, q } = await proposal();
+    await markQuoteSent(owner, id);
+    await requestQuoteChanges(q.token, "A deeper sink");
+    const [r] = await waitingChangeRequests(owner, id);
+    const other = await makeUser("office", "deg@x.test", ["degree"]);
+    await expect(answerChangeRequest(other, r!.id, { action: "confirm" })).rejects.toThrow();
   });
 });
 

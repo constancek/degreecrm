@@ -9,7 +9,7 @@ import { db, type Tx } from "@/lib/db";
 import { randomToken } from "@/lib/crypto";
 import { clientUrl } from "@/lib/env";
 import { getBlobStore } from "@/lib/integrations/blob";
-import { blockedReason, sendTextAs, textClientFor } from "./messaging";
+import { blockedReason, sendEmailAs, sendTextAs, textClientFor } from "./messaging";
 import { proposalPageOf, videoEmbedUrl } from "@/lib/company-look";
 import { formatCents } from "@/lib/money";
 import { normalizeEmail } from "@/lib/phone";
@@ -851,24 +851,84 @@ export async function requestQuoteChanges(token: string, request: string) {
   if (!q.allowChanges) throw new ForbiddenError("Please contact us about this proposal");
   // Once approved, what they ask for becomes a change order the office writes; the proposal itself stays as signed.
   if (q.status !== "accepted") openForCustomer(q);
+  await db.quoteChangeRequest.create({ data: { quoteId: q.id, request: text, afterApproval: q.status === "accepted" } });
   const asked = await recordActivity(db, SYSTEM("Customer"), { type: "quote_change_request", jobId: q.jobId, quoteId: q.id, customerId: q.job.customerId, body: `Customer asked for ${q.status === "accepted" ? "an additional change on approved proposal" : "changes to"} ${q.number}: ${text}`, data: { request: text } });
   // "We got your comments" (Settings -> Automatic messages, off until the owner turns it on).
   await (await import("./reminders")).sendQuoteAuto(q.id, { kind: "change_request_replies", key: asked.id, feedback: text });
 }
 
-/** What the customer asked to change on a proposal that isn't approved yet, since we last told them it was updated. */
+const REQUEST_FIELDS = { id: true, request: true, status: true, reply: true, createdAt: true, confirmedAt: true, resolvedAt: true } as const;
+
+/** What the customer asked to change on a proposal that isn't approved yet and the office hasn't resolved. */
 export async function waitingChangeRequests(actor: Actor, quoteId: string) {
   const q = await load(actor, quoteId);
   if (q.acceptedAt) return [];
-  const told = await db.outboundMessage.findFirst({ where: { kind: "quote_updated", recordId: quoteId, status: "sent" }, orderBy: { sentAt: "desc" }, select: { sentAt: true } });
-  return db.activity.findMany({ where: { quoteId, type: "quote_change_request", ...(told?.sentAt ? { createdAt: { gt: told.sentAt } } : {}) }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, body: true, createdAt: true } });
+  return db.quoteChangeRequest.findMany({ where: { quoteId, afterApproval: false, status: { not: "resolved" } }, orderBy: { createdAt: "desc" }, take: 20, select: REQUEST_FIELDS });
 }
 
 /** What the customer asked for since approving, newest first (the builder's Change Orders card). */
 export async function changeRequestsFor(actor: Actor, quoteId: string) {
   const q = await load(actor, quoteId);
   if (!q.acceptedAt) return [];
-  return db.activity.findMany({ where: { quoteId, type: "quote_change_request", createdAt: { gte: q.acceptedAt } }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, body: true, createdAt: true } });
+  return db.quoteChangeRequest.findMany({ where: { quoteId, afterApproval: true }, orderBy: { createdAt: "desc" }, take: 20, select: REQUEST_FIELDS });
+}
+
+/** The customer's own list on /q ("See Your Change Requests"), newest first. */
+export async function customerChangeRequests(quoteId: string) {
+  return db.quoteChangeRequest.findMany({ where: { quoteId }, orderBy: { createdAt: "desc" }, take: 50, select: REQUEST_FIELDS });
+}
+
+/**
+ * DripJobs' Confirm ("we're working on it") and Resolve (done, with a message the customer sees on the proposal). Each emails
+ * the customer through messaging.ts (test mode and opt-outs apply); the email is a courtesy, so a blocked one doesn't undo
+ * the change. Returns why it wasn't emailed, if it wasn't.
+ */
+export async function answerChangeRequest(actor: Actor, requestId: string, raw: { action: "confirm" | "resolve"; reply?: string }) {
+  const r = await db.quoteChangeRequest.findUnique({ where: { id: requestId } });
+  if (!r) throw new NotFoundError("Change request not found");
+  const q = await load(actor, r.quoteId);
+  const reply = z.string().trim().max(2000).parse(raw.reply ?? "");
+  if (r.status === "resolved") throw new ValidationError("That change request is already resolved");
+  if (raw.action === "confirm" && r.status !== "pending") throw new ValidationError("That change request is already confirmed");
+  const now = new Date();
+  await db.quoteChangeRequest.update({
+    where: { id: r.id },
+    data: raw.action === "confirm" ? { status: "confirmed", confirmedAt: now } : { status: "resolved", resolvedAt: now, reply, ...(r.confirmedAt ? {} : { confirmedAt: now }) },
+  });
+  const notEmailed = await emailRequestAnswer(q, r.request, raw.action, reply);
+  await recordActivity(db, actor, { type: "quote_change_request_answered", jobId: q.jobId, quoteId: q.id, body: `Change request on ${q.number} ${raw.action === "confirm" ? "confirmed" : "resolved"}${reply ? `: ${reply}` : ""}${notEmailed ? ` (not emailed: ${notEmailed})` : " (customer emailed)"}` });
+  return { notEmailed };
+}
+
+async function emailRequestAnswer(q: Awaited<ReturnType<typeof load>>, request: string, action: "confirm" | "resolve", reply: string): Promise<string | null> {
+  const to = q.job.customer?.email;
+  if (!to) return "The customer has no email address";
+  const subjectLine = action === "confirm" ? `We're working on your change request (proposal ${q.number})` : `Your change request is resolved (proposal ${q.number})`;
+  const lines = [
+    `Hi ${q.job.customer?.name ?? ""},`.trim(),
+    "",
+    action === "confirm" ? `We got your change request for proposal ${q.number} and we're working on it.` : `Your change request for proposal ${q.number} is resolved.`,
+    ...(reply ? ["", reply] : []),
+    "",
+    `You asked: "${request}"`,
+    "",
+    `See your proposal: ${q.link}`,
+    "",
+    q.company.name,
+  ];
+  try {
+    await sendEmailAs(q.companyId, { to, subject: subjectLine, text: lines.join("\n") });
+    return null;
+  } catch (e) {
+    if (e instanceof ValidationError) return e.message;
+    console.error("[change request email]", e);
+    return "The email didn't go through";
+  }
+}
+
+/** Sending "Updated proposal" answers every open request made before approval (the proposal now has the changes). */
+export async function resolveRequestsOnUpdate(quoteId: string) {
+  await db.quoteChangeRequest.updateMany({ where: { quoteId, afterApproval: false, status: { not: "resolved" } }, data: { status: "resolved", resolvedAt: new Date() } });
 }
 
 export async function quoteFileByToken(token: string, fileId: string) {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { iconsFor } from "@/lib/app-icons";
 import { proposalChangeOrders } from "@/lib/services/change-orders";
 import { ChangeOrderCard } from "@/components/quotes/change-order-card";
-import { clientQuote, markQuoteViewed, quoteByToken } from "@/lib/services/quotes";
+import { clientQuote, customerChangeRequests, markQuoteViewed, quoteByToken } from "@/lib/services/quotes";
 import { proposalBrand } from "@/lib/company-look";
 import { companyLook, listCompanyDocuments } from "@/lib/services/company-look";
 import { PortalShell } from "@/components/portal/portal-shell";
@@ -35,13 +35,14 @@ export default async function CustomerQuotePage({ params, searchParams }: PagePr
   const depositIds = q.status === "accepted" ? await depositInvoiceIds(q.id) : [];
   const outcome = depositIds.length ? await checkoutOutcome(typeof checkout === "string" ? checkout : undefined, depositIds) : null;
   const deposit = q.status === "accepted" ? await depositChoices(q.id) : null;
-  const [financing, payOnline, changes, look, docs, frame] = await Promise.all([
+  const [financing, payOnline, changes, look, docs, frame, requests] = await Promise.all([
     quoteFinancing(q),
     q.status === "sent" ? quotePaysOnline(q) : Promise.resolve(false),
     q.status === "accepted" ? proposalChangeOrders(q.id) : Promise.resolve([]),
     companyLook(q.companyId),
     listCompanyDocuments(q.companyId),
     portalFrameFor(q.companyId, q.job.customerId),
+    customerChangeRequests(q.id),
   ]);
   const logo = q.company.logoPath ? `/brand/logo?company=${q.companyId}&v=${q.company.logoVersion}` : null;
   const brand = proposalBrand(look, logo, docs, (id) => `/q/${token}/documents/${id}`);
@@ -57,7 +58,7 @@ export default async function CustomerQuotePage({ params, searchParams }: PagePr
     <div className="space-y-4">
       {outcome && <CheckoutNote outcome={outcome} />}
       {deposit?.choices && deposit.choices.methods.length > 0 && <PayBox title="Pay your deposit" choices={deposit.choices} action={payDepositAction.bind(null, token)} fixedAmount />}
-      <CustomerQuote q={clientQuote(q)} token={token} brand={brand} above={above} payOnline={payOnline} financing={financing ? <FinancingWidget href={`/q/${token}/financing`} offer={financing} /> : undefined} />
+      <CustomerQuote q={{ ...clientQuote(q), changeRequests: requests.map((r) => ({ id: r.id, request: r.request, status: r.status, reply: r.reply, at: r.createdAt.toISOString() })) }} token={token} brand={brand} above={above} payOnline={payOnline} financing={financing ? <FinancingWidget href={`/q/${token}/financing`} offer={financing} /> : undefined} />
     </div>
   );
   if (frame) {

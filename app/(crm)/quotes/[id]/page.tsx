@@ -15,6 +15,7 @@ import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, formatPct, itemCents, optionalItems } from "@/lib/quote-math";
 import { NotFoundError } from "@/lib/services/actor";
+import { ChangeRequestList } from "./change-requests";
 import { changeRequestsFor, waitingChangeRequests, countersigners, quoteAddressChoices, getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
 import { changeOrdersForQuote } from "@/lib/services/change-orders";
 import { discountValue, listDiscounts } from "@/lib/services/discounts";
@@ -219,14 +220,8 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
       {q.status === "sent" && waiting.length > 0 && (
         <section aria-label="Changes requested" className="space-y-3 border border-amber-400 bg-amber-50 p-5 text-sm text-amber-950">
           <h2 className="text-xl font-semibold">Changes requested</h2>
-          <ul className="space-y-1">
-            {waiting.map((r) => (
-              <li key={r.id}>
-                {r.body} <span className="text-xs">({timeAgo(r.createdAt)})</span>
-              </li>
-            ))}
-          </ul>
-          <p>Make the changes below, then tell the customer the proposal is updated.</p>
+          <ChangeRequestList quoteId={id} requests={waiting} />
+          <p>Make the changes below, then tell the customer the proposal is updated (that resolves these requests), or answer each one.</p>
           <MessagePanel actor={user} kind="quote_updated" id={id} noun="updated proposal" path={`/quotes/${id}`} />
         </section>
       )}
@@ -470,13 +465,9 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
           {requests.length > 0 && (
             <div className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-950">
               <h3 className="font-semibold">The customer asked for</h3>
-              <ul className="mt-1 space-y-1">
-                {requests.map((r) => (
-                  <li key={r.id}>
-                    {r.body} <span className="text-amber-800">({formatDateTime(r.createdAt)})</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="mt-2">
+                <ChangeRequestList quoteId={id} requests={requests} />
+              </div>
             </div>
           )}
           {changeOrders.length > 0 && (

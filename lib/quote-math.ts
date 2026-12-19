@@ -146,6 +146,8 @@ export type ClientQuote = {
   /** Where the job is (an approved proposal shows Scheduled, In progress…). */
   jobStatus?: string;
   customer: { name: string; email: string; phone: string };
+  /** The customer's change requests, newest first (DripJobs' note at the top + "See Your Change Requests"). */
+  changeRequests?: { id: string; request: string; status: string; reply: string; at: string }[];
   address: string;
   taxRateBps: number;
   depositBps: number;

@@ -2127,6 +2127,7 @@ model Quote {
   sections     QuoteSection[]
   milestones   QuoteMilestone[]
   files        QuoteFile[]
+  changeRequests QuoteChangeRequest[]
   changeOrders ChangeOrder[]
 
   @@index([companyId, status])
@@ -3159,4 +3160,24 @@ model BooksSync {
   updatedAt DateTime  @updatedAt
 
   @@index([companyId, error])
+}
+
+/// A customer's "Request Changes" on a proposal (DripJobs): the office Confirms it ("we're on it") or Resolves it (with a reply).
+model QuoteChangeRequest {
+  id          String    @id @default(cuid())
+  quoteId     String
+  request     String
+  /// pending | confirmed | resolved
+  status      String    @default("pending")
+  /// What the office told the customer when resolving it (shown on the proposal).
+  reply       String    @default("")
+  /// After approval: asked for a change order instead of a change to the proposal.
+  afterApproval Boolean @default(false)
+  createdAt   DateTime  @default(now())
+  confirmedAt DateTime?
+  resolvedAt  DateTime?
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId, createdAt])
 }

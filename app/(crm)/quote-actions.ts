@@ -208,6 +208,15 @@ export async function recommendQuotePackageAction(id: string, packageId: string 
   const user = await requireOffice();
   return run(id, () => Q.recommendQuotePackage(user, id, packageId));
 }
+export async function answerChangeRequestAction(id: string, requestId: string, action: "confirm" | "resolve", _prev?: FormResult, fd?: FormData): Promise<FormResult> {
+  const user = await requireOffice();
+  let note = "";
+  const r = await run(id, async () => {
+    const { notEmailed } = await Q.answerChangeRequest(user, requestId, { action, reply: fd ? s(fd, "reply") : "" });
+    note = notEmailed ? ` Not emailed: ${notEmailed}` : " The customer was emailed.";
+  });
+  return r?.error ? r : { ok: `${action === "confirm" ? "Confirmed" : "Resolved"}.${note}` };
+}
 export async function deleteQuotePackageAction(id: string, packageId: string) {
   const user = await requireOffice();
   return run(id, () => Q.deleteQuotePackage(user, id, packageId));

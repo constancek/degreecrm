@@ -53,11 +53,22 @@ test("change requests answered and the updated proposal sent; the job's start da
   await customer.getByRole("dialog").getByRole("textbox").fill("Darker cabinets please");
   await customer.getByRole("dialog").getByRole("button", { name: /^Send/ }).click();
   await expect(customer.getByRole("dialog")).toBeHidden();
+  const note = customer.getByRole("region", { name: "Your change requests" });
+  await expect(note).toContainText("Change request sent");
 
-  // The office sees it at the top and sends the updated proposal, which clears it.
+  // The office sees it at the top, confirms it (DripJobs' Confirm), then sends the updated proposal, which resolves it.
   await page.goto(quoteUrl);
   const asked = page.getByRole("region", { name: "Changes requested" });
   await expect(asked).toContainText("Darker cabinets please");
+  await asked.getByRole("button", { name: /^Confirm change request/ }).click();
+  await expect(asked.getByRole("list", { name: "Change requests" })).toContainText("Confirmed");
+  await customer.reload();
+  await expect(note).toContainText("We're working on your change request");
+  await note.getByRole("button", { name: "See Your Change Requests" }).click();
+  await expect(customer.getByRole("dialog", { name: "Your Change Requests" })).toContainText("Darker cabinets please");
+  await expect(customer.getByRole("dialog").getByRole("button", { name: "Create Additional Change Request" })).toBeVisible();
+  if (shots) await customer.screenshot({ path: `${shots}/customer-change-requests.png`, fullPage: true });
+  await customer.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   if (shots) await page.screenshot({ path: `${shots}/msg-changes-requested.png`, fullPage: true });
   await asked.getByRole("button", { name: "Email updated proposal" }).click();
   await expect(d.getByLabel("Message")).toHaveValue(/We have updated the proposal/);
@@ -65,6 +76,8 @@ test("change requests answered and the updated proposal sent; the job's start da
   await d.getByRole("button", { name: "Send" }).click();
   await expect(d).toBeHidden();
   await expect(asked).toBeHidden();
+  await customer.reload();
+  await expect(note).toContainText("Your change request has been resolved");
 
   // Approved: the job gets a date and the customer is told; then a new date is offered.
   await page.getByRole("button", { name: "Approve without signature" }).click();

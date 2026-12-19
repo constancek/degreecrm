@@ -287,6 +287,7 @@ export async function deliverOutbound(id: string, actor: Actor = SYSTEM("Schedul
       await sendEmailAs(s.company, { to: m.to, cc: m.cc ? m.cc.split(", ") : undefined, bcc: bccTo, subject: subjectLine, text: emailText(body, s.link), html: emailHtml(body, s.link), attachments });
     }
     await db.outboundMessage.update({ where: { id }, data: { status: "sent", sentAt: new Date(), error: null } });
+    if (kind === "quote_updated") await (await import("./quotes")).resolveRequestsOnUpdate(m.recordId);
     await recordActivity(db, by, { ...on(kind, m.recordId, s.jobId, m.customerId ?? ("customerId" in s ? s.customerId : undefined)), type: m.channel === "email" ? "message_emailed" : "message_texted", body: `${KIND_NOUN[kind]} ${s.number} ${m.channel === "email" ? "emailed" : "texted"} to ${m.to}` });
     return null;
   } catch (e) {
