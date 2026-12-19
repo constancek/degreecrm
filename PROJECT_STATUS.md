@@ -194,7 +194,7 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   company logo, address, accent colour, line details, totals, payments, how to pay, terms and the approval. Logo + address per
   company in Settings -> Invoices. Invoice lines have optional details (scope text). The DripJobs copy fills them from the
   matching proposal / change order line. The owner still has to run Settings -> Copy from DripJobs (invoices + change orders
-  are in ~/Downloads/dripjobs-import.json; nothing was copied to production yet). Change orders have no PDF yet.
+  are in ~/Downloads/dripjobs-import.json; nothing was copied to production yet).
 - Hand test (2026-12-19): a new customer -> proposal with packages, add-on, tax -> change request answered -> approved and signed ->
   deposit invoice paid in part by card, plus a rejected copy, desktop and phone. Fixed what it found: picks lost on reload, $0.00 on
   the builder's package cards, no word to the office when a change-request answer wasn't emailed, card/ACH ticks that did nothing

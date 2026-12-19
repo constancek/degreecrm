@@ -38,7 +38,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | A17 | Salesperson | Per proposal | Per proposal | have |
 | A18 | Display name | Per proposal | Per proposal | have |
 | A19 | Project address | Change per proposal | Project address per proposal: any of the customer's addresses or a new one; shown on the page and PDF (2026-12-14) | have |
-| A20 | Language | Per proposal + company default (Google Translate) | None | missing **[decision: translation cost]** |
+| A20 | Language | Per proposal + company default (Google Translate) | Google Translate language picker on every customer page (2026-12-18, components/portal/language-picker.tsx); PDFs stay English, as in DripJobs. No per-company default language yet | partial |
 | A21 | Notes | Crew note, client note, company note | Same three | have |
 | A22 | Attachments | Attachments tab | Files, share with customer | have |
 | A23 | Video | Video tab | Video link (YouTube / Vimeo / Loom) in the builder; plays on the customer page; link on the PDF | have (2026-12-14) |
@@ -68,7 +68,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | B12 | Change orders on the proposal page | Pending + accepted change orders, approve change order, "Create additional change request" | Pending change orders can be approved and signed on the proposal page; accepted ones add to the project total; "Ask for an additional change" after approval, which the office sees in the proposal's Change Orders box (2026-12-15). Same tests as A1 | have |
 | B13 | Signed PDFs | Download signed proposal / signed change order PDF | Proposal PDF and change order PDF, both with signatures | have (2026-12-14) |
 | B14 | Financing "Check my rate" | Acorn | "Check my rate" on the proposal link opens the Acorn link and tells the office (bell / notification "Financing") (2026-12-14) | have (2026-12-14) |
-| B15 | Language picker | Customer picks language | None | missing **[decision]** |
+| B15 | Language picker | Customer picks language | Language picker at the top right of the portal (Google Translate, 2026-12-18) | have |
 | B16 | Portal menu | My proposals, My invoices, Request appointment, Email settings (unsubscribe), website, reviews, social links, call button | 2026-12-18: rebuilt from DripJobs' live portal. Every customer page (/q, /i, /co, /u, /portal/*) sits in the same frame (components/portal/portal-shell.tsx): top bar with company, Google Translate language picker and phone; left menu with logo, My Proposals, My Invoices, Request Appointment (prefilled booking form inside the portal), Email Settings (three switches), Visit Website, Reviews, Follow us. A customer's first opened document makes their portal link (`portalFrameFor`). `tests/booking-forms.test.ts`, `tests/portal-status.test.ts`, `e2e/portal-look.spec.ts` | have |
 | B17 | View tracking | Proposal viewed → notification | Activity + alert bell | have |
 
@@ -109,7 +109,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | E10 | Online pay | Card / ACH, convenience fee, waive fee per invoice, alternative payment instructions | "Pay this invoice" on the invoice link: any amount up to the balance, card / ACH through Stripe Checkout with the fee on top, alternative payment button; recorded once Stripe says paid (ACH after it clears), fee kept on the payment, receipt emailed; per-invoice choices on the office invoice page (2026-12-14) | have (2026-12-14; Stripe test keys needed) |
 | E11 | Mark as paid / void / delete / attachments | Yes | Record payment (also from the list), void, delete drafts; attachments (shown to the customer until hidden), company note (office only), "Line item quantity only" on the page and PDF (2026-12-15). Same tests as A1. Compared with DripJobs (screenshots, private) | have |
 | E12 | QuickBooks sync | Sync invoice | Degree only | not copying (owner, 2026-12-14: no QuickBooks for Bulldog) |
-| E13 | Customer invoice page | Items, payments, pay buttons, language | Items, payments, pay online, "I'll pay another way", attachments, PDF. Not built: language (translation cost, owner's decision) | partial |
+| E13 | Customer invoice page | Items, payments, pay buttons, language | Items, payments, pay online, "I'll pay another way", attachments, PDF. Language picker since 2026-12-18 | have |
 | E14 | Statements | Customer statement by email / text / PDF (Current = open invoices, or Date Range = all invoices in a period) | Customer page -> Statements: Current or Date range; Download PDF, Customer view (go.<host>/s/<token>, invoice numbers open each invoice), Email (PDF attached) / Text from the Statement Email / SMS templates. Tested (statements.test, statements.spec); compared with DripJobs | done |
 | E15 | Customer credit balance, late-fee exempt, auto-email invoices | Not found in DripJobs: checked the contact page, its tabs and Edit form (2026-12-14); its "Manage Billing" is DripJobs' own subscription billing | None | not in DripJobs (row was a guess) |
 | E16 | Invoice PDF | DripJobs layout + PDF options | Designed PDF with PDF options (Settings -> PDF options: columns, logo, footer), late fees / discounts / tax rate / deposit on it, Download PDF; open invoices on one PDF = the statement (E14) | have (2026-12-14) |
