@@ -331,6 +331,12 @@ e2e/                      Playwright happy paths (production build on :3100 agai
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`
   subtracts `jobTaxCents` (signed Degree package, or approved proposal + accepted change orders) when false.
 - Hosts: `CLIENT_HOST_OLD` (comma list) keeps earlier client hosts serving sent links; new links use `CLIENT_HOST`.
+- Address + sign-in (2026-12-18): the CRM lives at bulldog.officecrewsuite.com. `APP_HOST_OLD` (comma list) 308s pages on earlier
+  CRM hosts to `APP_HOST` but keeps serving /api, /mcp, /oauth, /.well-known there (`staysOnOldAppHost`); MCP tokens for the old
+  /mcp resource stay valid (`isOurMcpResource`). Office Crew Suite sign-in (lib/suite.ts, app/suite/callback): the suite's one-time
+  code is swapped for an Ed25519 token (`aud` "crm") that starts a normal Auth.js session (Credentials provider "suite"); needs the
+  suite's "crm" grant (or master) AND an active staff row. Sign out also signs out of the suite. Google is still used for Calendar
+  (/api/google/callback), not for sign-in, once SUITE_* is set.
 - Bulldog calendars: services/company-calendars.ts (`CompanyCalendar`, owner, archived not deleted; `calendarIdFor`),
   google-calendars.ts (`User.googleCalendarIds` = extra Google calendars read as busy; `personEvents` reads main + those; the
   CRM writes only to the main one), conflicts.ts (`findConflicts`, warn only: actions return `{ conflicts }` unless force=1 and

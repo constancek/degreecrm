@@ -1,4 +1,7 @@
+import { redirect } from "next/navigation";
 import { signOut } from "@/lib/auth";
+import { appUrl } from "@/lib/env";
+import { suiteOn, suiteSignOutUrl } from "@/lib/suite";
 import { seesJobCosting } from "@/lib/services/reports";
 import { companyScope } from "@/lib/company-scope";
 import { unreadTexts } from "@/lib/services/text-inbox";
@@ -172,7 +175,11 @@ export default async function CrmLayout({ children }: LayoutProps<"/">) {
 
   async function logout() {
     "use server";
-    await signOut({ redirectTo: "/login" });
+    if (!suiteOn()) return void (await signOut({ redirectTo: "/login" }));
+    // Signed in through the suite: sign out there too, or "Sign in" would let them straight back in.
+    // (Auth.js only redirects within this site, so leave its redirect off and go there ourselves.)
+    await signOut({ redirect: false });
+    redirect(suiteSignOutUrl(appUrl()));
   }
 
   return (

@@ -32,6 +32,13 @@ export function mcpResourceUrl() {
   return `${appUrl()}/mcp`;
 }
 
+/** The MCP address now, or on an earlier CRM host (APP_HOST_OLD): connectors set up before a move keep working. */
+export function isOurMcpResource(resource: string): boolean {
+  if (resource === mcpResourceUrl()) return true;
+  const old = (process.env.APP_HOST_OLD ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+  return old.some((h) => resource === `https://${h}/mcp`);
+}
+
 export function authorizationServerMetadata() {
   const base = appUrl();
   return {
@@ -138,7 +145,7 @@ export async function validateAuthorizeRequest(
   if (!q.code_challenge || q.code_challenge_method !== "S256") {
     return fail("invalid_request", "PKCE with code_challenge_method=S256 is required");
   }
-  if (q.resource && q.resource !== mcpResourceUrl()) return fail("invalid_target", "Unknown resource");
+  if (q.resource && !isOurMcpResource(q.resource)) return fail("invalid_target", "Unknown resource");
 
   return {
     ok: {
@@ -278,7 +285,7 @@ export async function verifyAccessToken(authorization: string | null): Promise<S
     include: { user: true },
   });
   if (!row || row.revokedAt || row.expiresAt < new Date() || !row.user.active) return null;
-  if (row.resource && row.resource !== mcpResourceUrl()) return null;
+  if (row.resource && !isOurMcpResource(row.resource)) return null;
   const u = row.user;
   return { kind: "user", id: u.id, role: u.role, name: u.name, email: u.email, companyIds: u.companyIds, via: "mcp" };
 }

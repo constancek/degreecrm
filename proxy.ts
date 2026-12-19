@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { classifySite, hostnameOf, isClientPath } from "@/lib/hosts";
+import { classifySite, hostnameOf, isClientPath, staysOnOldAppHost } from "@/lib/hosts";
 
 // Nothing on any host should be indexed: the CRM is behind login and client pages are private links.
 const NOINDEX = { "X-Robots-Tag": "noindex, nofollow, noarchive" };
@@ -17,8 +17,16 @@ const POLICY_ALIASES: Record<string, string> = {
 };
 
 export function proxy(request: NextRequest) {
-  const site = classifySite(hostnameOf(request.headers.get("host")));
+  let site = classifySite(hostnameOf(request.headers.get("host")));
   const { pathname } = request.nextUrl;
+
+  if (site === "app_old") {
+    // The CRM moved (APP_HOST); people's pages and bookmarks follow it, machines keep their address.
+    if (!staysOnOldAppHost(pathname, request.method) && process.env.APP_HOST) {
+      return NextResponse.redirect(`https://${process.env.APP_HOST}${pathname}${request.nextUrl.search}`, 308);
+    }
+    site = "app";
+  }
 
   const alias = site !== "unknown" ? POLICY_ALIASES[pathname.toLowerCase().replace(/\/+$/, "")] : undefined;
   if (alias && alias !== pathname) {

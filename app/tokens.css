@@ -70,6 +70,39 @@
   --rule-hair: 1px;
   --rule-bar: 2px;
   --display-weight: 700;
+  --ocs-fast: 140ms;
+  --ocs-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Buttons: a lit top edge, an eased same-hue gradient, a crisp edge and a tinted shadow (2.4, 2.6, 2.16).
+     Every app builds its buttons from these, never its own. */
+  --ocs-btn-h: 40px;
+  --ocs-btn-h-sm: 32px;
+  --ocs-btn-radius: 10px;
+  --ocs-btn-primary: linear-gradient(180deg, oklch(62% 0.185 255) 0%, oklch(57.5% 0.193 255) 40%, oklch(53.5% 0.2 255) 75%, oklch(51% 0.2 255) 100%);
+  --ocs-btn-primary-hover: linear-gradient(180deg, oklch(65% 0.18 255) 0%, oklch(60% 0.19 255) 40%, oklch(56% 0.197 255) 75%, oklch(53.5% 0.2 255) 100%);
+  --ocs-btn-primary-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.28), inset 0 -1px 0 oklch(28% 0.12 255 / 0.22), 0 0 0 1px oklch(46% 0.19 255), 0 1px 2px oklch(30% 0.1 255 / 0.18), 0 4px 12px -4px oklch(51% 0.2 255 / 0.5);
+  --ocs-btn-primary-shadow-hover: inset 0 1px 0 oklch(100% 0 0 / 0.32), inset 0 -1px 0 oklch(28% 0.12 255 / 0.22), 0 0 0 1px oklch(46% 0.19 255), 0 2px 4px oklch(30% 0.1 255 / 0.18), 0 10px 22px -8px oklch(51% 0.2 255 / 0.6);
+  --ocs-btn-primary-shadow-active: inset 0 1px 3px oklch(25% 0.12 255 / 0.4), 0 0 0 1px oklch(44% 0.18 255);
+  --ocs-btn-secondary: linear-gradient(180deg, oklch(100% 0 0) 0%, oklch(99.2% 0.002 255) 50%, oklch(97.6% 0.006 255) 100%);
+  --ocs-btn-secondary-hover: linear-gradient(180deg, oklch(100% 0 0) 0%, oklch(98.4% 0.005 255) 50%, oklch(96.6% 0.009 255) 100%);
+  --ocs-btn-secondary-shadow: inset 0 1px 0 oklch(100% 0 0), 0 0 0 1px oklch(22% 0.025 255 / 0.13), 0 1px 2px oklch(30% 0.06 255 / 0.08), 0 3px 8px -4px oklch(30% 0.08 255 / 0.12);
+  --ocs-btn-secondary-shadow-hover: inset 0 1px 0 oklch(100% 0 0), 0 0 0 1px oklch(22% 0.025 255 / 0.2), 0 2px 4px oklch(30% 0.06 255 / 0.1), 0 8px 18px -8px oklch(30% 0.08 255 / 0.2);
+  --ocs-btn-secondary-shadow-active: inset 0 1px 2px oklch(30% 0.06 255 / 0.14), 0 0 0 1px oklch(22% 0.025 255 / 0.18);
+  --ocs-btn-danger: linear-gradient(180deg, oklch(62% 0.18 27) 0%, oklch(57% 0.19 27) 45%, oklch(53% 0.19 27) 100%);
+  --ocs-btn-danger-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.25), 0 0 0 1px oklch(47% 0.18 27), 0 1px 2px oklch(30% 0.1 27 / 0.18), 0 4px 12px -4px oklch(53% 0.19 27 / 0.5);
+
+  /* Motion: smooth, short, eased; nothing runs when people ask for less motion. */
+  --ocs-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ocs-fast: 140ms;
+  --ocs-med: 240ms;
+  --ocs-slow: 520ms;
+
+  /* Eased gradient (2.6): many stops along an ease curve instead of a straight line. */
+  --ocs-gradient-hero: linear-gradient(160deg,
+    oklch(97.5% 0.012 255) 0%, oklch(96.8% 0.018 255) 19%, oklch(95.6% 0.027 255) 34%,
+    oklch(93.9% 0.04 255) 47%, oklch(91.6% 0.055 255) 58%, oklch(88.6% 0.072 255) 68%,
+    oklch(85% 0.09 255) 77%, oklch(81% 0.108 255) 85%, oklch(77% 0.124 255) 92%, oklch(74% 0.135 255) 100%);
+  /* Grain (1.7): a tiny SVG noise laid over gradients at low opacity. */
+  --ocs-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 @media (max-width: 60rem) { :root { --gutter: 24px; --section-gap-s: 80px; --section-gap: 96px; --section-gap-l: 120px; } }
 @media (max-width: 40rem) { :root { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; } }

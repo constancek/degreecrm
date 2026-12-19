@@ -351,7 +351,7 @@ export function AppShell({
               </div>
             </div>
           )}
-          <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+          <main data-enter className="flex min-w-0 flex-1 flex-col">{children}</main>
         </div>
       </div>
     );
@@ -417,7 +417,7 @@ export function AppShell({
           )}
           {alerts !== undefined && <AlertBell count={alerts} className="ml-auto" />}
         </header>
-        <main className="flex flex-1 flex-col">{children}</main>
+        <main data-enter className="flex flex-1 flex-col">{children}</main>
       </div>
     </div>
   );
@@ -472,7 +472,7 @@ function CreateMenu({
         aria-haspopup="menu"
         aria-label={narrow ? "Create" : undefined}
         onClick={() => setOpen(!open)}
-        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-brand text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark pointer-coarse:h-11"
+        className="btn-primary h-10 w-full gap-1.5 pointer-coarse:h-11"
       >
         <I.Plus className="size-4" />
         {!narrow && "Create"}
