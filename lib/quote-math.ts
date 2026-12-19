@@ -154,7 +154,7 @@ export type ClientQuote = {
   discountBps: number;
   discountLabel: string;
   flags: { showSchedule: boolean; showSchedulePct: boolean; quantityOnly: boolean; hideTotal: boolean; hideTopDeposit: boolean; hideBottomDeposit: boolean; allowReject: boolean; allowChanges: boolean; countersign: boolean };
-  packages: { id: string; name: string; description: string; priceCents: number | null; taxManual: boolean; hideNotIncluded: boolean }[];
+  packages: { id: string; name: string; description: string; priceCents: number | null; taxManual: boolean; hideNotIncluded: boolean; recommended?: boolean }[];
   /** `files` = the attachments shown with the line. */
   items: (QuoteMathItem & { name: string; description: string; unit: string; kind: string; measurements: Measurements; files: ClientFile[] })[];
   sections: { id: string; title: string; body: string }[];

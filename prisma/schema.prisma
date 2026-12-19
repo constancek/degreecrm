@@ -2217,6 +2217,8 @@ model QuotePackage {
   priceCents      Int?
   taxManual       Boolean  @default(true)
   hideNotIncluded Boolean  @default(false)
+  /// DripJobs' "Mark as Recommended": a badge on this package for the customer (one per proposal).
+  recommended     Boolean  @default(false)
   sortOrder       Int
   createdAt       DateTime @default(now())
 

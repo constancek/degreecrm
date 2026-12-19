@@ -23,6 +23,11 @@ async function buildSentProposal(page: Page, stamp: number) {
     await d.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("article", { name: `Package ${name}` })).toBeVisible();
   }
+  // DripJobs' "Mark as Recommended" (one package at a time).
+  await page.getByRole("article", { name: "Package Basic" }).getByRole("button", { name: "Mark as Recommended" }).click();
+  await page.getByRole("article", { name: "Package Essential" }).getByRole("button", { name: "Mark as Recommended" }).click();
+  await expect(page.getByRole("article", { name: "Package Essential" })).toContainText("Recommended");
+  await expect(page.getByRole("button", { name: "Remove recommendation" })).toHaveCount(1);
   await page.getByRole("button", { name: "Add Optional" }).click();
   await d.getByLabel("Name").fill("Pantry cabinet upgrade");
   await d.getByLabel("Price ($)").fill("489");
@@ -56,6 +61,7 @@ test("Bulldog customer side: portal frame on the proposal, lists, invoices and s
     await expect(c.getByRole("heading", { name: "Select Your Package" })).toBeVisible();
     await expect(c.getByRole("radiogroup", { name: "Packages" }).getByRole("radio")).toHaveCount(3);
     await expect(c.getByRole("button", { name: "Select Package" })).toHaveCount(2);
+    await expect(c.getByRole("radio", { name: /^Essential \(recommended\)/ })).toContainText("Recommended");
     await expect(c.getByText("Only $")).toBeVisible();
     await expect(c.getByRole("combobox", { name: "Language" })).toBeVisible();
     if (label === "desk") {

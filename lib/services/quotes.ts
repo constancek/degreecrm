@@ -80,7 +80,7 @@ export function clientQuote(q: QuoteView, opts: { preview?: boolean } = {}): Cli
     discountBps: q.discountBps,
     discountLabel: q.discountLabel,
     flags: { showSchedule: q.showSchedule, showSchedulePct: q.showSchedulePct, quantityOnly: q.quantityOnly, hideTotal: q.hideTotal, hideTopDeposit: q.hideTopDeposit, hideBottomDeposit: q.hideBottomDeposit, allowReject: q.allowReject, allowChanges: q.allowChanges, countersign: q.countersign },
-    packages: q.packages.map((x) => ({ id: x.id, name: x.name, description: x.description, priceCents: x.priceCents, taxManual: x.taxManual, hideNotIncluded: x.hideNotIncluded })),
+    packages: q.packages.map((x) => ({ id: x.id, name: x.name, description: x.description, priceCents: x.priceCents, taxManual: x.taxManual, hideNotIncluded: x.hideNotIncluded, recommended: x.recommended })),
     items: q.items.map((i) => ({ id: i.id, packageId: i.packageId, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, kind: i.kind, measurements: measurementsOf(i.measurements), files: q.files.filter((f) => i.fileIds.includes(f.id)).map(fileForClient) })),
     sections: q.sections.map((x) => ({ id: x.id, title: x.title, body: x.body })),
     milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps, cents: m.cents })),
@@ -153,7 +153,7 @@ const templateData = z.object({
   taxRateBps: z.number().int().optional(),
   clientNote: z.string().optional(),
   settings: z.record(z.string(), z.boolean()).optional(),
-  packages: z.array(z.object({ key: z.string(), name: z.string(), description: z.string(), priceCents: z.number().int().nullable(), taxManual: z.boolean(), hideNotIncluded: z.boolean() })).default([]),
+  packages: z.array(z.object({ key: z.string(), name: z.string(), description: z.string(), priceCents: z.number().int().nullable(), taxManual: z.boolean(), hideNotIncluded: z.boolean(), recommended: z.boolean().default(false) })).default([]),
   items: z.array(z.object({ packageKey: z.string().nullable(), name: z.string(), description: z.string(), qty: z.number(), unit: z.string(), unitCents: z.number().int(), taxable: z.boolean(), optional: z.boolean(), textOnly: z.boolean(), kind: z.string().optional(), measurements: z.record(z.string(), z.number()).optional() })).default([]),
   sections: z.array(z.object({ title: z.string(), body: z.string() })).default([]),
   milestones: z.array(z.object({ label: z.string(), percentBps: z.number().int(), cents: z.number().int().nullable().optional() })).default([]),
@@ -169,7 +169,7 @@ function snapshot(q: QuoteView): TemplateData {
     taxRateBps: q.taxRateBps,
     clientNote: q.clientNote,
     settings: Object.fromEntries(SETTING_KEYS.map((k) => [k, q[k]])),
-    packages: q.packages.map((p) => ({ key: p.id, name: p.name, description: p.description, priceCents: p.priceCents, taxManual: p.taxManual, hideNotIncluded: p.hideNotIncluded })),
+    packages: q.packages.map((p) => ({ key: p.id, name: p.name, description: p.description, priceCents: p.priceCents, taxManual: p.taxManual, hideNotIncluded: p.hideNotIncluded, recommended: p.recommended })),
     items: q.items.map((i) => ({ packageKey: i.packageId, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, kind: i.kind, measurements: measurementsOf(i.measurements) as Record<string, number> })),
     sections: q.sections.map((s) => ({ title: s.title, body: s.body })),
     milestones: q.milestones.map((m) => ({ label: m.label, percentBps: m.percentBps, cents: m.cents })),
@@ -179,7 +179,7 @@ function snapshot(q: QuoteView): TemplateData {
 async function fill(tx: Tx, quoteId: string, data: TemplateData) {
   const keys = new Map<string, string>();
   for (const [sortOrder, p] of data.packages.entries()) {
-    const row = await tx.quotePackage.create({ data: { quoteId, sortOrder, name: p.name, description: p.description, priceCents: p.priceCents, taxManual: p.taxManual, hideNotIncluded: p.hideNotIncluded } });
+    const row = await tx.quotePackage.create({ data: { quoteId, sortOrder, name: p.name, description: p.description, priceCents: p.priceCents, taxManual: p.taxManual, hideNotIncluded: p.hideNotIncluded, recommended: p.recommended } });
     keys.set(p.key, row.id);
   }
   await tx.quoteItem.createMany({ data: data.items.map((i, sortOrder) => ({ quoteId, sortOrder, packageId: i.packageKey ? (keys.get(i.packageKey) ?? null) : null, name: i.name, description: i.description, qty: i.qty, unit: i.unit, unitCents: i.unitCents, taxable: i.taxable, optional: i.optional, textOnly: i.textOnly, kind: i.kind === "product" ? "product" : "service", measurements: measurementsOf(i.measurements) })) });
@@ -419,6 +419,15 @@ export async function saveQuotePackage(actor: Actor, quoteId: string, packageId:
       if (q.packages.length >= 6) throw new ValidationError("A proposal can have up to 6 packages");
       await tx.quotePackage.create({ data: { ...input, quoteId, sortOrder: q.packages.length } });
     }
+  });
+}
+
+/** DripJobs' "Mark as Recommended": at most one package per proposal carries the badge; null takes it off. */
+export async function recommendQuotePackage(actor: Actor, quoteId: string, packageId: string | null) {
+  await edit(actor, quoteId, packageId ? "A package was marked as recommended" : "Recommendation removed", async (tx, q) => {
+    if (packageId && !q.packages.some((p) => p.id === packageId)) throw new NotFoundError("Package not found");
+    await tx.quotePackage.updateMany({ where: { quoteId }, data: { recommended: false } });
+    if (packageId) await tx.quotePackage.update({ where: { id: packageId }, data: { recommended: true } });
   });
 }
 

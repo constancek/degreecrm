@@ -204,6 +204,10 @@ export async function quotePackageAction(id: string, packageId: string | null, _
     }),
   );
 }
+export async function recommendQuotePackageAction(id: string, packageId: string | null) {
+  const user = await requireOffice();
+  return run(id, () => Q.recommendQuotePackage(user, id, packageId));
+}
 export async function deleteQuotePackageAction(id: string, packageId: string) {
   const user = await requireOffice();
   return run(id, () => Q.deleteQuotePackage(user, id, packageId));

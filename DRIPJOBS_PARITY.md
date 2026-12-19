@@ -24,7 +24,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | A3 | AI item description | "Generate with AI" writes the item description | "Write with AI" in the line dialog (proposals and change orders): rough notes in, a suggested name + description to use or discard; never prices (2026-12-15). Tests use a stand-in for the AI; DripJobs' own wording was not seen (Generate not pressed). Same tests as A1 | have |
 | A4 | Add Multiple | Add several catalog items at once | Add Multiple: search, tick, quantity each, package, optional (2026-12-14) | have |
 | A5 | Optional items | Add Optional; customer ticks them | Optional add-ons | have |
-| A6 | Packages | Name, description, manual price or summed, tax on manual price, tax preview, items per package, customer picks | Same | have |
+| A6 | Packages | Name, description, manual price or summed, tax on manual price, tax preview, items per package, customer picks, "Mark as Recommended" badge | Same; Mark as Recommended on the builder's package card (one per proposal, `QuotePackage.recommended`), badge on the customer's card (2026-12-18) | have |
 | A7 | Areas | "Areas + Optional Areas" (rooms/areas with their own items; tied to Production Rates) | Not needed: areas belong to Production Rates, DripJobs' $99/month painting add-on, which Bulldog doesn't have (checked 2026-12-15). Custom sections cover headings | not needed |
 | A8 | Discount | Quick 5/10/15/20%, amount, note | Saved or typed, $ or % | have |
 | A9 | Deposit | % or $ | % or a fixed $ amount, never more than the total (2026-12-14) | have |
@@ -54,7 +54,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 
 | # | Feature | DripJobs | We have | Status |
 |---|---|---|---|---|
-| B1 | Proposal page layout | Hero image, header facts, prepared for / location / company, trust builders, package cards with "View details", optional add-ons, Your Investment, terms | Banner picture, logo, header facts, prepared for / location / company, trust builders, about us, packages, add-ons, Your Investment, terms, website/social/review links | have (2026-12-14); "View details" popup and Approve & Pay still to come |
+| B1 | Proposal page layout | Hero image, header facts, prepared for / location / company, trust builders, package cards with "View details", optional add-ons, Your Investment, terms | Banner picture, logo, header facts, prepared for / location / company, trust builders, about us, packages, add-ons, Your Investment, terms, website/social/review links | have (2026-12-14; "View details", Approve & Pay and the DripJobs portal frame 2026-12-18) |
 | B2 | Section order | Owner drags sections (trust, notes, about, details, packages, line items, areas, media, custom, video) | Settings -> Proposal page: owner orders trust, note, about, packages, line items, photos, custom sections, video, documents | have (2026-12-14) |
 | B3 | Trust builders | 3 icons + title + text | Settings -> Proposal page: 3 icons + title + text | have (2026-12-14) |
 | B4 | About us | Heading, body, photo | Heading, text, photo | have (2026-12-14) |

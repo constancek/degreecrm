@@ -11,7 +11,7 @@ import { formatYmd } from "@/lib/format";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { TrustIcon } from "@/components/quotes/trust-icon";
-import { IconBuilding, IconCalculator, IconCheckCircle, IconChevron, IconClose, IconDoc, IconDownload, IconInfo, IconList, IconPin, IconSwap, IconTag, IconUser } from "@/components/portal/icons";
+import { IconBuilding, IconCalculator, IconCheckCircle, IconChevron, IconClose, IconDoc, IconDownload, IconInfo, IconList, IconPin, IconStar, IconSwap, IconTag, IconUser } from "@/components/portal/icons";
 import { proposalPill } from "@/lib/portal-status";
 import { DEFAULT_SECTION_ORDER, documentCategoryLabel, videoEmbedUrl, type ProposalBrand } from "@/lib/company-look";
 import { formatPct, includedItems, itemCents, optionalItems, quoteTotals, type ClientFile, type ClientQuote } from "@/lib/quote-math";
@@ -336,7 +336,7 @@ export function QuoteDocument({
                             type="button"
                             role="radio"
                             aria-checked={chosen}
-                            aria-label={`${p.name}${q.flags.hideTotal ? "" : `, ${usd(t.totalCents)}`}`}
+                            aria-label={`${p.name}${p.recommended ? " (recommended)" : ""}${q.flags.hideTotal ? "" : `, ${usd(t.totalCents)}`}`}
                             disabled={closed && !chosen}
                             onClick={() => !closed && setPackageId(p.id)}
                             className={`relative px-5 pt-6 pb-5 text-center ${chosen ? "bg-emerald-50" : "bg-gray-50"} ${closed ? "cursor-default" : "cursor-pointer"}`}
@@ -344,6 +344,11 @@ export function QuoteDocument({
                             <span aria-hidden className={`absolute top-3 left-3 flex size-5 items-center justify-center rounded-full border-2 ${chosen ? "border-emerald-500 bg-white" : "border-gray-300 bg-white"}`}>
                               {chosen && <span className="size-2.5 rounded-full bg-emerald-500" />}
                             </span>
+                            {p.recommended && (
+                              <span className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
+                                <IconStar className="size-3.5" /> Recommended
+                              </span>
+                            )}
                             <span className="block text-xl font-semibold text-gray-900">{p.name}</span>
                             {!q.flags.hideTotal && (
                               <span className="mt-3 block">

@@ -358,7 +358,10 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
               return (
                 <article key={pk.id} aria-label={`Package ${pk.name}`} className="rounded-lg border border-gray-200 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-semibold">{pk.name}</h3>
+                    <h3 className="flex items-center gap-2 font-semibold">
+                      {pk.name}
+                      {pk.recommended && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Recommended</span>}
+                    </h3>
                     <span className="text-sm font-semibold">{pk.priceCents !== null ? usd(pk.priceCents) : usd(lines.filter((l) => !l.optional).reduce((s, l) => s + itemCents(l), 0))}</span>
                   </div>
                   {pk.description && <p className="mt-1 text-sm text-gray-600">{pk.description}</p>}
@@ -372,6 +375,9 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                       <FormDialog button="Edit" className="btn-secondary px-2 py-1 text-xs" title={`Edit ${pk.name}`} action={A.quotePackageAction.bind(null, id, pk.id)}>
                         <PackageFields v={pk} />
                       </FormDialog>
+                      <ActionButton className="btn-secondary px-2 py-1 text-xs" action={A.recommendQuotePackageAction.bind(null, id, pk.recommended ? null : pk.id)}>
+                        {pk.recommended ? "Remove recommendation" : "Mark as Recommended"}
+                      </ActionButton>
                       <ActionButton className="btn-secondary px-2 py-1 text-xs text-red-700" ask={`Remove the package "${pk.name}"? Its lines stay, for every package.`} action={A.deleteQuotePackageAction.bind(null, id, pk.id)}>
                         Remove
                       </ActionButton>
