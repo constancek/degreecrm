@@ -64,7 +64,7 @@ Outside account / decision needed: marked **[account]** or **[decision]**.
 | B8 | Approve & sign | Drawn signature, "OK - I Agree" | Drawn or typed | have |
 | B9 | Approve & Pay | Pays deposit by card/ACH right after signing | After signing, "Pay your deposit" on the proposal link: Stripe Checkout by card / ACH (fee shown), or the alternative payment; the deposit invoice opens and the payment is recorded with a receipt (2026-12-14) | have (2026-12-14; Stripe test keys needed) |
 | B10 | Reject with reason | Yes | Yes | have |
-| B11 | Request changes | Message to the office | Yes | have |
+| B11 | Request changes | Message to the office; note at the top of the proposal; "See Your Change Requests" with status; office Confirm / Resolve (emails the customer) | Same (2026-12-18): `QuoteChangeRequest`, builder Confirm / Resolve with a reply, customer note + list + "Create Additional Change Request". `tests/proposal-gaps.test.ts`, `e2e/customer-messages.spec.ts` | have |
 | B12 | Change orders on the proposal page | Pending + accepted change orders, approve change order, "Create additional change request" | Pending change orders can be approved and signed on the proposal page; accepted ones add to the project total; "Ask for an additional change" after approval, which the office sees in the proposal's Change Orders box (2026-12-15). Same tests as A1 | have |
 | B13 | Signed PDFs | Download signed proposal / signed change order PDF | Proposal PDF and change order PDF, both with signatures | have (2026-12-14) |
 | B14 | Financing "Check my rate" | Acorn | "Check my rate" on the proposal link opens the Acorn link and tells the office (bell / notification "Financing") (2026-12-14) | have (2026-12-14) |
