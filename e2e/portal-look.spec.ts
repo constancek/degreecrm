@@ -49,6 +49,12 @@ test("Bulldog customer side: portal frame on the proposal, lists, invoices and s
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await switchCompany(page, "Bulldog", "/home");
+  // A company document to share (Company Documents in the portal menu).
+  await page.goto("/settings?section=proposal-page");
+  await page.getByLabel("Name (optional)").fill(`Certificate of insurance ${stamp}`);
+  await page.getByLabel("Document file").setInputFiles({ name: "coi.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 made-up test file") });
+  await page.getByRole("button", { name: "Add document" }).click();
+  await expect(page.getByRole("link", { name: `Certificate of insurance ${stamp}` })).toBeVisible();
   const link = await buildSentProposal(page, stamp);
 
   // The pending proposal, desk and phone: frame, header card, package cards, sticky Approve bar.
@@ -119,6 +125,13 @@ test("Bulldog customer side: portal frame on the proposal, lists, invoices and s
     await expect(c.getByRole("heading", { level: 1, name: "My Proposals" })).toBeVisible();
     await expect(c.getByRole("list", { name: "Proposals" })).toContainText("6172 Winding Way");
     await snap(c, `ours-proposals-${label}`);
+    await (await nav()).getByRole("link", { name: "Company Documents" }).click();
+    await expect(c.getByRole("heading", { level: 1, name: "Company Documents" })).toBeVisible();
+    const doc = c.getByRole("link", { name: `Certificate of insurance ${stamp}` });
+    await expect(doc).toBeVisible();
+    const file = await c.request.get(`http://localhost:3100${await doc.getAttribute("href")}`, { headers: { host: "go.localhost:3100" } });
+    expect(file.status()).toBe(200);
+    await snap(c, `ours-documents-${label}`);
     await (await nav()).getByRole("link", { name: "Email Settings" }).click();
     await expect(c.getByRole("heading", { name: "Do you want to unsubscribe?" })).toBeVisible();
     await snap(c, `ours-settings-${label}`);

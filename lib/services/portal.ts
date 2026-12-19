@@ -12,6 +12,7 @@ import { recordActivity } from "./activity";
 import { defaultBookingUrl, publicBookingForm } from "./booking-forms";
 import { formatPhone } from "@/lib/phone";
 import { portalChangeOrders } from "./change-orders";
+import { companyDocumentFile } from "./company-look";
 import { requireCompany } from "./companies";
 import { easternYmd } from "./dispatch";
 import { unsubscribeLink } from "./drips";
@@ -62,6 +63,8 @@ export type PortalFrame = {
     invoices: string | null;
     appointment: string | null;
     settings: string;
+    /** Company Documents (insurance, warranty, W-9...): only when the company shares some. */
+    documents: string | null;
     website: string;
     reviews: string;
   };
@@ -72,7 +75,7 @@ const portalPath = (token: string, page = "proposals") => `/portal/${token}/${pa
 
 async function frameOf(c: MenuCompany, customerId: string, token: string | null): Promise<PortalFrame> {
   const socials = socialsOf(c.socials);
-  const booking = await defaultBookingUrl(c.id);
+  const [booking, docCount] = await Promise.all([defaultBookingUrl(c.id), token ? db.companyDocument.count({ where: { companyId: c.id } }) : 0]);
   return {
     company: { name: c.name, phone: c.phone, logo: c.logoPath ? `/brand/logo?company=${c.id}&v=${c.logoVersion}` : null, color: c.color },
     links: {
@@ -80,6 +83,7 @@ async function frameOf(c: MenuCompany, customerId: string, token: string | null)
       invoices: token && portalPath(token, "invoices"),
       appointment: booking && (token ? portalPath(token, "appointment") : booking),
       settings: token ? portalPath(token, "settings") : unsubscribeLink(customerId, c.id).replace(clientUrl(), ""),
+      documents: token && docCount > 0 ? portalPath(token, "documents") : null,
       website: c.website,
       reviews: c.reviewUrl,
     },
@@ -155,4 +159,22 @@ export async function portalAppointment(token: string) {
     zip: home?.zip ?? "",
   };
   return { portal: p, slug: def?.slug ?? null, found, prefill };
+}
+
+/** Company Documents inside the portal: the company's shared files, grouped by category (DripJobs' tiles). */
+export async function portalDocuments(token: string) {
+  const p = await portalByToken(token);
+  if (!p) return null;
+  const docs = await db.companyDocument.findMany({ where: { companyId: p.companyId }, orderBy: [{ category: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, category: true } });
+  const groups = new Map<string, { id: string; name: string }[]>();
+  for (const d of docs) groups.set(d.category, [...(groups.get(d.category) ?? []), { id: d.id, name: d.name }]);
+  return { portal: p, groups: [...groups].map(([category, files]) => ({ category, files })) };
+}
+
+/** One shared company file, for a live portal link only. */
+export async function portalDocumentFile(token: string, docId: string) {
+  if (!/^[\w-]{20,64}$/.test(token)) return null;
+  const p = await db.customerPortal.findUnique({ where: { token }, select: { companyId: true, revokedAt: true } });
+  if (!p || p.revokedAt) return null;
+  return companyDocumentFile(docId, p.companyId);
 }

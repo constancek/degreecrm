@@ -2,11 +2,11 @@
 // with the customer's pages and the company's links; the page in the middle. Phones get a slide-in menu.
 
 import type { PortalFrame } from "@/lib/services/portal";
-import { IconCalendarPlus, IconDoc, IconGlobe, IconInvoice, IconMail, IconPhone, IconStar, SocialIcon } from "./icons";
+import { IconBuilding, IconCalendarPlus, IconDoc, IconGlobe, IconInvoice, IconMail, IconPhone, IconStar, SocialIcon } from "./icons";
 import { LanguagePicker } from "./language-picker";
 import { PortalDrawer } from "./portal-drawer";
 
-export type PortalPage = "proposals" | "invoices" | "appointment" | "settings" | null;
+export type PortalPage = "proposals" | "invoices" | "appointment" | "settings" | "documents" | null;
 
 /** The portal's navy: menu highlight and headings (the document cards use the company colour). */
 export const PORTAL_NAVY = "#1f2d4d";
@@ -48,6 +48,11 @@ function Nav({ frame, active }: { frame: PortalFrame; active: PortalPage }) {
         {l.reviews && (
           <a href={l.reviews} {...out} className={item(false)}>
             <IconStar /> Reviews
+          </a>
+        )}
+        {l.documents && (
+          <a href={l.documents} className={item(active === "documents")} style={style(active === "documents")} aria-current={active === "documents" ? "page" : undefined}>
+            <IconBuilding /> Company Documents
           </a>
         )}
       </nav>
