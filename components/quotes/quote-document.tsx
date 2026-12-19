@@ -230,12 +230,15 @@ export function QuoteDocument({
               )}
               <p className="text-xl font-semibold">{q.company.name}</p>
             </div>
-            <div className="text-right">
-              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase ${pill.solid}`}>
-                <span className="size-1.5 rounded-full bg-current" aria-hidden />
-                {pill.label}
-              </span>
-              <h1 className="mt-1 text-3xl font-bold sm:text-4xl">Proposal</h1>
+            <div className="sm:text-right">
+              {/* Phones: "Proposal" with the pill beside it (DripJobs); wider: the pill above, on the right. */}
+              <div className="flex items-center gap-3 sm:flex-col-reverse sm:items-end sm:gap-1">
+                <h1 className="text-3xl font-bold sm:text-4xl">Proposal</h1>
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase ${pill.solid}`}>
+                  <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                  {pill.label}
+                </span>
+              </div>
               <p className="mt-0.5 text-sm text-white/80">{q.title}</p>
             </div>
           </div>

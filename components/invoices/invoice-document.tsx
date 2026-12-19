@@ -50,15 +50,15 @@ export function InvoiceDocument({ inv, base, logo }: { inv: InvoiceView; base: s
               {inv.company.phone && <p className="text-white/80">{formatPhone(inv.company.phone)}</p>}
             </div>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right">
             <span className="inline-flex rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-gray-800 uppercase">{pill.label}</span>
-            <h1 className="mt-1 text-3xl font-bold">Invoice #{inv.number}</h1>
+            <h1 className="mt-1 text-2xl font-bold break-words sm:text-3xl">Invoice #{inv.number}</h1>
             <a href={`${base}/pdf`} className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-white/15 px-2.5 py-1 text-xs font-medium hover:bg-white/25">
               <IconDownload className="size-3.5" /> Download Invoice
             </a>
           </div>
         </div>
-        <dl className="relative mt-4 grid grid-cols-2 gap-4 border-t border-white/20 pt-4 text-sm sm:grid-cols-4">
+        <dl className="relative mt-4 grid grid-cols-1 gap-3 border-t border-white/20 pt-4 text-sm sm:grid-cols-4 sm:gap-4">
           <Fact label="Contact" dark>
             {c?.name ?? "—"}
           </Fact>
@@ -74,7 +74,7 @@ export function InvoiceDocument({ inv, base, logo }: { inv: InvoiceView; base: s
         </dl>
       </header>
 
-      <dl className="grid grid-cols-2 gap-4 border-b border-gray-200 bg-gray-50 px-5 py-4 text-sm sm:grid-cols-4 sm:px-6">
+      <dl className="grid grid-cols-1 gap-3 border-b border-gray-200 bg-gray-50 px-5 py-4 text-sm sm:grid-cols-4 sm:gap-4 sm:px-6">
         <div className="min-w-0">
           <dt className="text-[11px] tracking-wide text-gray-500 uppercase">Bill to</dt>
           <dd className="mt-0.5">
