@@ -195,6 +195,11 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   company in Settings -> Invoices. Invoice lines have optional details (scope text). The DripJobs copy fills them from the
   matching proposal / change order line. The owner still has to run Settings -> Copy from DripJobs (invoices + change orders
   are in ~/Downloads/dripjobs-import.json; nothing was copied to production yet). Change orders have no PDF yet.
+- Hand test (2026-12-19): a new customer -> proposal with packages, add-on, tax -> change request answered -> approved and signed ->
+  deposit invoice paid in part by card, plus a rejected copy, desktop and phone. Fixed what it found: picks lost on reload, $0.00 on
+  the builder's package cards, no word to the office when a change-request answer wasn't emailed, card/ACH ticks that did nothing
+  while off company-wide, the pay box accepting too much / $0, a promised receipt that wasn't sent, deposit payments not marked as
+  deposits, the deposit badge on rejected proposals, the preview's bottom bar over the CRM menu, and two out-of-date help texts.
 
 ## Next
 0. TODO (owner parked it 2026-12-14): deploy the status page (~/degreecrm-status/README.md checklist: Cloudflare account, DNS, Resend sender, secrets, Vercel STATUS_SYNC_*).

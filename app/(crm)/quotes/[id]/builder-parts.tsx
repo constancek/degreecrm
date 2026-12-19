@@ -150,11 +150,13 @@ export function ItemDialog({ button, className = "btn-secondary", title, action,
             </label>
           )}
           {write && <AiWriter name={v.name} write={write} onUse={(d) => set(d)} />}
-          <label className="block">
-            <span className="label">Description</span>
-            <textarea name="description" className="input" rows={8} value={v.description} onChange={(e) => set({ description: e.target.value })} maxLength={20_000} placeholder="Scope of work, what's included, warranty…" />
-            <span className="mt-1 block text-xs text-gray-500">Line breaks show as typed. **Bold** and numbered lists (1. 2. 3.) work too.</span>
-          </label>
+          <div>
+            <label className="block">
+              <span className="label">Description</span>
+              <textarea name="description" className="input" rows={8} value={v.description} onChange={(e) => set({ description: e.target.value })} maxLength={20_000} placeholder="Scope of work, what's included, warranty…" aria-describedby="item-description-help" />
+            </label>
+            <span id="item-description-help" className="mt-1 block text-xs text-gray-500">Line breaks show as typed. **Bold** and numbered lists (1. 2. 3.) work too.</span>
+          </div>
           {!v.textOnly && !simple && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="saveToCatalog" />
@@ -244,7 +246,7 @@ export function SettingsForm({ action, initial, disabled, people = [] }: { actio
           <p className="mt-3 rounded-md bg-blue-50 p-2 text-xs text-blue-900">The options below show to the customer once the proposal is sent.</p>
           <div className="mt-2">
             {toggle("allowReject", "Allow the customer to decline", "They give a reason; the deal moves to Proposal Rejected.")}
-            {toggle("allowChanges", "Allow change requests", "Their request shows in the activity log.")}
+            {toggle("allowChanges", "Allow change requests", "They see each request's status on the proposal; you Confirm or Resolve it here.")}
           </div>
         </section>
         <section className="rounded-lg border border-gray-200 p-4">
@@ -311,7 +313,7 @@ export function SendButtons({ send, text, status, canText, noun = "proposal" }: 
             })
           }
         >
-          {status === "draft" ? "Send: open link and copy it" : "Copy link"}
+          {status === "draft" ? "Send: copy the link" : "Copy link"}
         </button>
         {canText && (
           <button
@@ -342,7 +344,7 @@ export function SendButtons({ send, text, status, canText, noun = "proposal" }: 
           {err}
         </p>
       )}
-      {status === "draft" && !msg && <p className="text-xs text-gray-500">Sending opens the private link and copies it for you to paste in a text or email. Nothing goes out by itself.</p>}
+      {status === "draft" && !msg && <p className="text-xs text-gray-500">Sending makes the private link work and copies it, for you to paste in a text or email. Nothing goes out by itself; Email proposal and Text proposal send it for you.</p>}
     </div>
   );
 }

@@ -1,12 +1,12 @@
 import { formatCents } from "@/lib/money";
 
 /** The line the customer sees when they come back from Stripe. */
-export function CheckoutNote({ outcome }: { outcome: { status: string; amountCents: number; feeCents: number; method: string } }) {
+export function CheckoutNote({ outcome }: { outcome: { status: string; amountCents: number; feeCents: number; method: string; receiptSent?: boolean } }) {
   const amount = formatCents(outcome.amountCents + outcome.feeCents, { cents: true });
   if (outcome.status === "paid")
     return (
       <p role="status" className="rounded-md bg-emerald-50 p-3 font-medium text-emerald-900">
-        Thank you! Your payment of {amount} went through. A receipt is on its way by email.
+        Thank you! Your payment of {amount} went through.{outcome.receiptSent ? " A receipt is on its way by email." : ""}
       </p>
     );
   if (outcome.status === "processing" || outcome.status === "recording")

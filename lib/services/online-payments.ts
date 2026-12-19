@@ -221,7 +221,7 @@ export async function syncCheckout(sessionId: string, opts: { failed?: boolean }
     const amountCents = Math.min(row.amountCents, inv.balanceCents);
     let paymentId: string | null = null;
     if (amountCents > 0) {
-      const p = await recordInvoicePayment(by, row.invoiceId, { amountCents, paidOn: easternYmd(new Date()), method: row.method === "card" ? "card" : "bank", reference: `Online ${sessionId.slice(-8)}` });
+      const p = await recordInvoicePayment(by, row.invoiceId, { amountCents, paidOn: easternYmd(new Date()), method: row.method === "card" ? "card" : "bank", reference: `Online ${sessionId.slice(-8)}`, isDeposit: Boolean(inv.quoteId) });
       await db.invoicePayment.update({ where: { id: p.id }, data: { feeCents: row.feeCents, checkoutId: row.id } });
       paymentId = p.id;
     }
@@ -270,7 +270,9 @@ export async function checkoutOutcome(sessionId: string | undefined, invoiceIds:
     return db.paymentCheckout.findUnique({ where: { sessionId } });
   });
   if (!row || !invoiceIds.includes(row.invoiceId)) return null;
-  return { status: row.status, amountCents: row.amountCents, feeCents: row.feeCents, method: row.method as OnlineMethod };
+  // Promise a receipt only when one went out (a company in test mode or without an email sender sends none).
+  const receiptSent = row.paymentId ? Boolean(await db.outboundMessage.findFirst({ where: { kind: "receipt", recordId: row.paymentId, status: "sent" }, select: { id: true } })) : false;
+  return { status: row.status, amountCents: row.amountCents, feeCents: row.feeCents, method: row.method as OnlineMethod, receiptSent };
 }
 
 /** Office: the online attempts on an invoice, newest first. */

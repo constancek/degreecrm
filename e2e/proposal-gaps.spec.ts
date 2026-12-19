@@ -65,7 +65,7 @@ test("Bulldog proposal lines: calculator, AI text, attachments and dragging; app
   await expect(handles.first()).toHaveAccessibleName("Drag Glass door to reorder");
   if (shots) await page.screenshot({ path: `${shots}/gaps-builder.png`, fullPage: true });
 
-  await page.getByRole("button", { name: "Send: open link and copy it" }).click();
+  await page.getByRole("button", { name: "Send: copy the link" }).click();
   const link = (await page.getByText(/\/q\/[\w-]+$/).first().textContent())!.replace(/^Link( copied)?: /, "");
   await page.getByRole("button", { name: "Approve without signature" }).click();
   await d.getByRole("button", { name: "Approve" }).click();
@@ -94,7 +94,7 @@ test("Bulldog proposal lines: calculator, AI text, attachments and dragging; app
   await d.getByLabel("Price ($)").fill("250");
   await d.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("cell", { name: /^Shower niche/ })).toBeVisible();
-  await page.getByRole("button", { name: "Send: open link and copy it" }).click();
+  await page.getByRole("button", { name: "Send: copy the link" }).click();
   // Not just "Sent": that word is also a label on the page before anything is sent.
   await expect(page.getByText(/^Change order BRG-CO-\d+ sent for/)).toBeVisible();
 

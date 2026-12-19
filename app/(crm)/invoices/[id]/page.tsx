@@ -228,6 +228,16 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
               <p className="mb-2 text-gray-600">
                 {pay.stripe.connected ? `What the customer can use on their invoice link (Stripe ${pay.stripe.mode === "live" ? "live" : "test mode"}).` : "Stripe isn't connected yet, so the customer sees only the alternative payment instructions."}
               </p>
+              {pay.stripe.connected && (!settings.cardOn || !settings.achOn) && (
+                <p role="note" className="mb-2 rounded-md bg-amber-50 p-2 text-amber-950">
+                  {!settings.cardOn && !settings.achOn ? "Card and bank (ACH) payments are" : !settings.cardOn ? "Card payments are" : "Bank (ACH) payments are"} off for the whole company, so
+                  ticking {!settings.cardOn && !settings.achOn ? "them" : "it"} here does nothing until they&apos;re turned on in{" "}
+                  <Link href="/settings?section=payments" className="underline">
+                    Settings → Payments
+                  </Link>
+                  .
+                </p>
+              )}
               <PayOptionsForm what={{ invoiceId: id }} path={`/invoices/${id}`} value={pay.options} own={Boolean(inv.payOptions)} />
               {pay.checkouts.length > 0 && (
                 <ul aria-label="Online payment attempts" className="mt-3 divide-y border">

@@ -74,7 +74,7 @@ test("Bulldog proposal page: owner sets the look, the customer sees it, the offi
   await page.getByLabel(/Video link/).fill("https://youtu.be/dQw4w9WgXcQ");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
-  await page.getByRole("button", { name: "Send: open link and copy it" }).click();
+  await page.getByRole("button", { name: "Send: copy the link" }).click();
   const link = (await page.getByText(/\/q\/[\w-]+$/).textContent())!.replace(/^Link( copied)?: /, "");
 
   // The customer.

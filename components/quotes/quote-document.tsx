@@ -3,7 +3,7 @@
 // A Bulldog proposal as the customer sees it: pick a package and add-ons, read the scope and terms, approve and sign.
 // The office's "Customer view" draws the same thing without the approve buttons.
 
-import { Fragment, useCallback, useMemo, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import ReactMarkdown from "react-markdown";
 import { SignaturePad, type SignatureValue } from "@/app/p/[token]/signature-pad";
 import { Modal } from "@/lib/client/modal";
@@ -118,6 +118,28 @@ export function QuoteDocument({
   const [notice, setNotice] = useState("");
   const totals = useMemo(() => quoteTotals(q, { packageId, optionIds }), [q, packageId, optionIds]);
   const open = q.status === "sent" && !q.expired && Boolean(handlers);
+  // The customer's picks survive a reload or a later visit on this device (kept in the browser, per proposal link).
+  const choiceKey = `proposal-choice:${base}`;
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let saved: { packageId?: string | null; optionIds?: string[] } | null = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(choiceKey) ?? "null");
+    } catch {}
+    const pkgOk = Boolean(saved?.packageId && q.packages.some((p) => p.id === saved!.packageId));
+    const opts = Array.isArray(saved?.optionIds) ? saved!.optionIds.filter((id) => q.items.some((i) => i.id === id && i.optional)) : null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration (the server has no localStorage)
+    if (pkgOk) setPackageId(saved!.packageId!);
+    if (opts) setOptionIds(opts);
+    setRestored(true);
+  }, [open, choiceKey, q.packages, q.items]);
+  useEffect(() => {
+    if (!open || !restored) return;
+    try {
+      localStorage.setItem(choiceKey, JSON.stringify({ packageId, optionIds }));
+    } catch {}
+  }, [open, restored, choiceKey, packageId, optionIds]);
   const pkg = q.packages.find((p) => p.id === totals.packageId) ?? null;
   const hasPackages = q.packages.length > 0;
   // With packages, each package card lists its own lines; Line Items keeps the lines every package shares.
@@ -146,7 +168,7 @@ export function QuoteDocument({
   return (
     <div className="pb-28">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {!q.flags.hideTopDeposit && totals.depositCents > 0 && q.status !== "accepted" ? (
+        {!q.flags.hideTopDeposit && totals.depositCents > 0 && q.status !== "accepted" && q.status !== "rejected" && !q.expired ? (
           <p className="flex w-full items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 sm:w-auto">
             <IconTag /> Only {usd(totals.depositCents)} deposit
           </p>
@@ -617,7 +639,7 @@ export function QuoteDocument({
       </div>
 
       {(open || (!q.flags.hideTotal && q.status !== "accepted")) && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white shadow-[0_-6px_16px_rgba(0,0,0,0.08)]">
+        <div className={`${preview ? "sticky -mx-4 rounded-t-xl sm:mx-0" : "fixed inset-x-0"} bottom-0 z-30 border-t border-gray-200 bg-white shadow-[0_-6px_16px_rgba(0,0,0,0.08)]`}>
           <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
             {!q.flags.hideTotal ? (
               <div>

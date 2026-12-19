@@ -210,12 +210,14 @@ export async function recommendQuotePackageAction(id: string, packageId: string 
 }
 export async function answerChangeRequestAction(id: string, requestId: string, action: "confirm" | "resolve", _prev?: FormResult, fd?: FormData): Promise<FormResult> {
   const user = await requireOffice();
-  let note = "";
+  let mailed = true;
   const r = await run(id, async () => {
     const { notEmailed } = await Q.answerChangeRequest(user, requestId, { action, reply: fd ? s(fd, "reply") : "" });
-    note = notEmailed ? ` Not emailed: ${notEmailed}` : " The customer was emailed.";
+    mailed = !notEmailed;
   });
-  return r?.error ? r : { ok: `${action === "confirm" ? "Confirmed" : "Resolved"}.${note}` };
+  if (r?.error) return r;
+  // The button that was pressed is gone once the request moves on, so the outcome travels in the address.
+  redirect(`/quotes/${id}?answered=${action}&mailed=${mailed ? 1 : 0}`);
 }
 export async function deleteQuotePackageAction(id: string, packageId: string) {
   const user = await requireOffice();

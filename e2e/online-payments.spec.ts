@@ -49,6 +49,12 @@ test("online payments: the owner turns on card payments; the customer pays part 
   await c.getByRole("button", { name: "Pay with Card" }).click();
   const pay = c.getByRole("region", { name: "Pay this invoice" });
   await expect(pay.getByLabel("Card")).toBeChecked();
+  // Too much, or nothing, is caught while typing: no Pay button to press.
+  await pay.getByLabel("Amount to pay ($)").fill("5000");
+  await expect(pay.getByText("The most you can pay here is $1,000.00")).toBeVisible();
+  await expect(pay.getByRole("button", { name: /^Pay/ })).toBeDisabled();
+  await pay.getByLabel("Amount to pay ($)").fill("0");
+  await expect(pay.getByRole("button", { name: /^Pay/ })).toBeDisabled();
   await pay.getByLabel("Amount to pay ($)").fill("400");
   await expect(pay.getByTestId("pay-total")).toHaveText("$400.00 + $12.40 fee = $412.40");
   await pay.getByLabel("Bank account (ACH)").check();
@@ -60,6 +66,7 @@ test("online payments: the owner turns on card payments; the customer pays part 
   await expect(c.getByText("$412.40")).toBeVisible();
   await c.getByRole("button", { name: "Pay (test)" }).click();
   await expect(c.getByRole("status")).toContainText("Your payment of $412.40 went through");
+  await expect(c.getByRole("status")).not.toContainText("receipt is on its way");
   if (shots) await c.screenshot({ path: `${shots}/invoice-paid-online.png`, fullPage: true });
   expect(c.url()).toContain("/i/");
 
@@ -116,7 +123,7 @@ test("Approve & Pay: the customer signs the proposal and pays the deposit by car
   await dep.getByLabel(/Use the Settings/).uncheck();
   await dep.getByRole("button", { name: "Save" }).click();
   await expect(dep.getByRole("status")).toHaveText("Saved");
-  await page.getByRole("button", { name: "Send: open link and copy it" }).click();
+  await page.getByRole("button", { name: "Send: copy the link" }).click();
   const link = (await page.getByText(/\/q\/[\w-]+$/).textContent())!.replace(/^Link( copied)?: /, "");
 
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -166,7 +173,7 @@ test("financing: the widget shows on a sent proposal; Check my rate is logged an
   await page.getByRole("dialog").getByLabel("Price ($)").fill("10000");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("cell", { name: /^Finish basement/ })).toBeVisible();
-  await page.getByRole("button", { name: "Send: open link and copy it" }).click();
+  await page.getByRole("button", { name: "Send: copy the link" }).click();
   const link = (await page.getByText(/\/q\/[\w-]+$/).textContent())!.replace(/^Link( copied)?: /, "");
 
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });

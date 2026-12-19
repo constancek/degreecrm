@@ -53,7 +53,7 @@ test("Bulldog change order: from an approved proposal, add a declined option and
   await expect(page.getByText("Pantry upgrade").first()).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/change-order-builder.png`, fullPage: true });
 
-  await page.getByRole("button", { name: "Send: open link and copy it" }).click();
+  await page.getByRole("button", { name: "Send: copy the link" }).click();
   const link = (await page.getByText(/\/co\/[\w-]+$/).textContent())!.replace(/^Link( copied)?: /, "");
   await expect(page.getByText(/^Change order BRG-CO-\d+ sent for/)).toBeVisible();
   expect((await page.request.get(link.replace("go.localhost", "localhost"), { maxRedirects: 0 })).status()).toBe(404);

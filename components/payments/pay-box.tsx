@@ -27,7 +27,18 @@ export function PayBox({ title, choices, action, fixedAmount = false, method: fi
   useEffect(() => {
     if (state?.ok) window.location.assign(state.ok);
   }, [state]);
-  const cents = parseDollars(amount) ?? 0;
+  const parsed = parseDollars(amount);
+  // Say what's wrong while they type, before Stripe is ever asked.
+  const problem = fixedAmount
+    ? ""
+    : parsed === null || parsed <= 0
+      ? amount.trim()
+        ? "Enter an amount above $0"
+        : ""
+      : parsed > choices.balanceCents
+        ? `The most you can pay here is ${formatCents(choices.balanceCents, { cents: true })}`
+        : "";
+  const cents = problem ? 0 : (parsed ?? 0);
   const picked = choices.methods.find((m) => m.method === method);
   const extra = picked && cents > 0 ? fee(cents, picked) : 0;
   return (
@@ -38,8 +49,10 @@ export function PayBox({ title, choices, action, fixedAmount = false, method: fi
           {!fixedAmount && (
             <label className="block">
               <span className="label">Amount to pay ($)</span>
-              <input name="amount" className="input w-44" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
-              <span className="mt-1 block text-xs text-gray-500">Up to {formatCents(choices.balanceCents, { cents: true })}</span>
+              <input name="amount" className="input w-44" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required aria-invalid={problem ? true : undefined} aria-describedby="pay-amount-help" />
+              <span id="pay-amount-help" className={`mt-1 block text-xs ${problem ? "text-red-700" : "text-gray-500"}`}>
+                {problem || `Up to ${formatCents(choices.balanceCents, { cents: true })}`}
+              </span>
             </label>
           )}
           {fixedAmount && <input type="hidden" name="amount" value={amount} />}
@@ -58,7 +71,7 @@ export function PayBox({ title, choices, action, fixedAmount = false, method: fi
               {extra > 0 ? `${formatCents(cents, { cents: true })} + ${formatCents(extra, { cents: true })} fee = ${formatCents(cents + extra, { cents: true })}` : `${formatCents(cents, { cents: true })}, no fee`}
             </p>
           )}
-          <button className="btn-primary" disabled={pending || !method}>
+          <button className="btn-primary" disabled={pending || !method || cents <= 0}>
             {pending ? "Opening secure payment…" : `Pay ${cents > 0 ? formatCents(cents + extra, { cents: true }) : ""}`}
           </button>
           <ErrorText text={state?.error} />

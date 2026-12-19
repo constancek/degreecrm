@@ -43,7 +43,7 @@ test("change requests answered and the updated proposal sent; the job's start da
   await d.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("cell", { name: /^Cabinets/ })).toBeVisible();
   const quoteUrl = page.url();
-  await page.getByRole("button", { name: "Send: open link and copy it" }).click();
+  await page.getByRole("button", { name: "Send: copy the link" }).click();
   const link = (await page.getByText(/^Link(?: copied)?: http/).textContent())!.replace(/^Link(?: copied)?: /, "");
 
   // The customer asks for a change.
@@ -62,6 +62,8 @@ test("change requests answered and the updated proposal sent; the job's start da
   await expect(asked).toContainText("Darker cabinets please");
   await asked.getByRole("button", { name: /^Confirm change request/ }).click();
   await expect(asked.getByRole("list", { name: "Change requests" })).toContainText("Confirmed");
+  // The office is told straight away whether the customer got an email.
+  await expect(page.getByRole("status").filter({ hasText: "Change request confirmed." })).toContainText(/The customer was (emailed|not emailed)/);
   await customer.reload();
   await expect(note).toContainText("We're working on your change request");
   await note.getByRole("button", { name: "See Your Change Requests" }).click();

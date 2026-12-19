@@ -68,7 +68,7 @@ test("Bulldog proposal: build it, customer picks a package and an add-on, signs;
   await expect(page.getByText(/Customer view of BRG-P-/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
   await page.getByRole("link", { name: "Back to the builder" }).click();
-  await page.getByRole("button", { name: "Send: open link and copy it" }).click();
+  await page.getByRole("button", { name: "Send: copy the link" }).click();
   const link = (await page.getByText(/\/q\/[\w-]+$/).textContent())!.replace(/^Link( copied)?: /, "");
   await expect(page.getByText("Pending").first()).toBeVisible();
   expect((await page.request.get(link.replace("go.localhost", "localhost"), { maxRedirects: 0 })).status()).toBe(404);

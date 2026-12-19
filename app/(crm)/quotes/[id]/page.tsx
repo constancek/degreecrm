@@ -13,7 +13,7 @@ import { DEAL_STAGE_LABEL } from "@/lib/deal-stages";
 import { formatDateTime, formatYmd, initials, timeAgo } from "@/lib/format";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
-import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, formatPct, itemCents, optionalItems } from "@/lib/quote-math";
+import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, formatPct, itemCents, optionalItems, quoteTotals } from "@/lib/quote-math";
 import { NotFoundError } from "@/lib/services/actor";
 import { ChangeRequestList } from "./change-requests";
 import { changeRequestsFor, waitingChangeRequests, countersigners, quoteAddressChoices, getQuote, listCatalog, listSectionTemplates, quoteActivity } from "@/lib/services/quotes";
@@ -217,6 +217,19 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
         )}
       </section>
 
+      {(sp.answered === "confirm" || sp.answered === "resolve") && (
+        <p role="status" className={`rounded-lg border p-3 text-sm ${sp.mailed === "1" ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-amber-400 bg-amber-50 text-amber-950"}`}>
+          Change request {sp.answered === "confirm" ? "confirmed" : "resolved"}.{" "}
+          {sp.mailed === "1" ? (
+            "The customer was emailed."
+          ) : (
+            <>
+              The customer was <strong>not</strong> emailed; they see it on the proposal. <Link href={`/quotes/${id}?tab=activity`} className="underline">The activity log says why.</Link>
+            </>
+          )}
+        </p>
+      )}
+
       {q.status === "sent" && waiting.length > 0 && (
         <section aria-label="Changes requested" className="space-y-3 border border-amber-400 bg-amber-50 p-5 text-sm text-amber-950">
           <h2 className="text-xl font-semibold">Changes requested</h2>
@@ -357,12 +370,16 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
                       {pk.name}
                       {pk.recommended && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Recommended</span>}
                     </h3>
-                    <span className="text-sm font-semibold">{pk.priceCents !== null ? usd(pk.priceCents) : usd(lines.filter((l) => !l.optional).reduce((s, l) => s + itemCents(l), 0))}</span>
+                    <span className="text-right text-sm font-semibold">
+                      {usd(quoteTotals(q, { packageId: pk.id }).totalCents)}
+                      <span className="block text-xs font-normal text-gray-500">customer sees, with tax</span>
+                    </span>
                   </div>
                   {pk.description && <p className="mt-1 text-sm text-gray-600">{pk.description}</p>}
                   <p className="mt-2 text-xs text-gray-500">
                     {lines.length} line{lines.length === 1 ? "" : "s"}
-                    {pk.priceCents !== null ? ", typed price" : ", price adds up its lines"}
+                    {pk.priceCents !== null ? `, typed price ${usd(pk.priceCents)}` : ", price adds up its lines"}
+                    {q.items.some((i) => i.packageId === null && !i.optional && !i.textOnly) ? " + the lines in every package" : ""}
                     {pk.priceCents !== null && !pk.taxManual ? ", no tax on the price" : ""}
                   </p>
                   {!ro && (
@@ -441,6 +458,19 @@ export default async function QuotePage({ params, searchParams }: PageProps<"/qu
           <details className="mt-3 border-t pt-3">
             <summary className="cursor-pointer text-sm font-medium">How the customer can pay the deposit</summary>
             <p className="mt-2 text-sm text-gray-600">After approving, the customer sees a Pay your deposit box with these choices (Settings -&gt; Payments sets the fees).</p>
+            {(() => {
+              const ps = paymentSettingsOf(q.company.payments);
+              if (ps.cardOn && ps.achOn) return null;
+              return (
+                <p role="note" className="mt-2 rounded-md bg-amber-50 p-2 text-sm text-amber-950">
+                  {!ps.cardOn && !ps.achOn ? "Card and bank (ACH) payments are" : !ps.cardOn ? "Card payments are" : "Bank (ACH) payments are"} off for the whole company; turn them on in{" "}
+                  <Link href="/settings?section=payments" className="underline">
+                    Settings → Payments
+                  </Link>{" "}
+                  first.
+                </p>
+              );
+            })()}
             <div className="mt-2">
               <PayOptionsForm what={{ quoteId: id }} path={`/quotes/${id}`} value={payOptionsOf(q.payOptions, paymentSettingsOf(q.company.payments).deposit)} own={Boolean(q.payOptions)} deposit />
             </div>

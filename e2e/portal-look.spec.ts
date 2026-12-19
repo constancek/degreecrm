@@ -35,7 +35,7 @@ async function buildSentProposal(page: Page, stamp: number) {
   await page.getByLabel("Tax rate (%)").fill("6.75");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
-  await page.getByRole("button", { name: "Send: open link and copy it" }).click();
+  await page.getByRole("button", { name: "Send: copy the link" }).click();
   return (await page.getByText(/\/q\/[\w-]+$/).textContent())!.replace(/^Link( copied)?: /, "");
 }
 
@@ -82,6 +82,10 @@ test("Bulldog customer side: portal frame on the proposal, lists, invoices and s
     await c.getByRole("button", { name: "Select Package" }).last().click();
     await c.getByLabel("Add Pantry cabinet upgrade").check();
     await expect(c.getByText("Included", { exact: true })).toBeVisible();
+    // Found by hand: a reload used to drop the picks. They're kept now.
+    await c.reload();
+    await expect(c.getByLabel("Add Pantry cabinet upgrade")).toBeChecked();
+    await expect(c.getByRole("radiogroup", { name: "Packages" }).getByRole("radio").last()).toBeChecked();
     await snap(c, `ours-proposal-${label}`);
     await ctx.close();
   }
