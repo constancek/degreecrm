@@ -328,6 +328,11 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   `otherOpenInvoices` lists the customer's other unpaid invoices on the invoice PDF.
 - Proposal terms: Settings -> Proposals for every proposal; `setQuoteTerms` gives one proposal its own (`Quote.customTerms`,
   kept when sent and copied by Duplicate); `effectiveTerms` on the view is what applies.
+- Kathy job costs (2026-12-20): books-sync.ts also sends every job (`jobsFor`, ref `job:<id>`, before invoices; sales carry `job`). After each send
+  `pullCosts` reads Kathy's cost lines (bills, card/bank, payroll hours) into `BooksCost` (read-only, replaced per job; nightly at most every 12 h;
+  `refreshJobCosts` = the job's "Get costs from Kathy now"). `Company.costsFromBooks` (on while a key is saved): `costSums` counts BooksCost
+  (materials / labor / rest), purchase orders ordered-not-received show as "on order", `addExpense` refuses, money report uses BooksCost.
+  Customer payments stay entered only in the CRM. Seed and test reset clear the flag.
 - Job costing: `Company.costingIncludesTax` (Settings -> Job costing, owner; Bulldog true, Degree false by migration). `costSums`
   subtracts `jobTaxCents` (signed Degree package, or approved proposal + accepted change orders) when false.
 - Hosts: `CLIENT_HOST_OLD` (comma list) keeps earlier client hosts serving sent links; new links use `CLIENT_HOST`.

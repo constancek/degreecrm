@@ -11,7 +11,9 @@ export function BooksPanel({ rows, notice }: { rows: Row[]; notice: string | nul
       <h2 className="font-semibold">Books (Admin Kathy)</h2>
       <p className="mt-1 text-sm text-gray-600">
         Every sent invoice and every payment goes to Admin Kathy, past ones too. Changes go once a night, around 3 am. Payments land in Kathy&apos;s Undeposited
-        Funds until you record the bank deposit there. Make each company&apos;s key in Kathy under Company → Connected CRM.
+        Funds until you record the bank deposit there. Jobs go too: once connected, a company&apos;s job costs are entered in Kathy (bills, card and bank
+        transactions, payroll hours put on the job) and read back onto each job here every night; the CRM&apos;s own Add cost is turned off. Make each
+        company&apos;s key in Kathy under Company → Connected CRM.
       </p>
       {notice && <p className="mt-2 bg-blue-50 p-2 text-sm text-blue-800">{notice}</p>}
       <ul className="mt-3 divide-y text-sm">

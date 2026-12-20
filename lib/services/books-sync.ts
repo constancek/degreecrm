@@ -161,7 +161,7 @@ export async function salesFor(companyId: string) {
   return [...(await olderPayments(companyId)), ...(await invoiceSales(companyId))];
 }
 
-const KATHY_STATUS = { estimating: "planned", unscheduled: "planned", scheduled: "planned", on_hold: "planned", in_progress: "active", completed: "done", cancelled: "cancelled" } as const;
+const KATHY_STATUS = { estimating: "planned", unscheduled: "planned", scheduled: "planned", on_hold: "planned", in_progress: "active", completed: "done", invoiced: "done", paid: "done", cancelled: "cancelled" } as const;
 const ymdOrNull = (d: string | null | undefined) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null);
 
 /** Every job of the company, as Kathy gets it. */
@@ -243,8 +243,7 @@ export async function syncBooks(now = new Date(), limit = 500, onlyCompanyId?: s
         if (r?.ok) took++;
       }
     }
-  }
-  try {
+    try {
       await pullCosts(client, key, companyId, now);
     } catch (e) {
       console.error("books: reading job costs failed", companyId, e);

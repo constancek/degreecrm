@@ -200,6 +200,10 @@ Run every check first; never push `feature/master-crm` on its own (a preview bui
   the builder's package cards, no word to the office when a change-request answer wasn't emailed, card/ACH ticks that did nothing
   while off company-wide, the pay box accepting too much / $0, a promised receipt that wasn't sent, deposit payments not marked as
   deposits, the deposit badge on rejected proposals, the preview's bottom bar over the CRM menu, and two out-of-date help texts.
+- Job attachments up to 10 MB (2026-12-20, as DripJobs): on Vercel the browser sends each file straight to private Blob.
+- Kathy job costs (2026-12-20, owner's plan): money out is entered only in Admin Kathy with the job; the CRM sends its jobs to Kathy and
+  reads each job's costs back nightly (plus "Get costs from Kathy now" on the job). Customer payments stay in the CRM only. With a key
+  saved, the CRM's Add cost is off and its purchase orders show as "on order".
 
 ## Next
 0. TODO (owner parked it 2026-12-14): deploy the status page (~/degreecrm-status/README.md checklist: Cloudflare account, DNS, Resend sender, secrets, Vercel STATUS_SYNC_*).
