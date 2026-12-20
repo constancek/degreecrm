@@ -5,6 +5,8 @@ import { CustomFieldsCard } from "@/components/records/custom-fields-card";
 import { recordFields } from "@/lib/services/custom-fields";
 import { notFound } from "next/navigation";
 import { JobCostCard } from "@/components/ops/job-costs";
+import { BooksCostCard } from "@/components/ops/books-costs";
+import { kathyUrl } from "@/lib/integrations/kathy";
 import { JobInvoices } from "@/components/ops/job-invoices";
 import { JobPoList, MissingMaterials } from "@/components/ops/job-pos";
 import { ChecklistCard, ExpenseCard, WorkCard } from "@/components/ops/job-work";
@@ -144,7 +146,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
     ["pos", `Purchase orders (${pos.length})`, "bg-emerald-50"],
     ["checklist", `Checklist (${tasksDone}/${tasks.length})`, "bg-sky-50"],
     ["crew", `Crew work (${costs.work.length})`, "bg-violet-50"],
-    ["costs", `Other costs (${costs.expenses.length})`, "bg-lime-50"],
+    ["costs", costs.fromBooks ? `Costs from Kathy (${costs.books.length})` : `Other costs (${costs.expenses.length})`, "bg-lime-50"],
     ["notes", `Notes (${log.length})`, "bg-rose-50"],
   ];
 
@@ -350,7 +352,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
           </dl>
         </section>
 
-        <JobCostCard costs={costs} priceLabel="Contract price" />
+        <JobCostCard jobId={job.id} costs={costs} priceLabel="Contract price" budgetCents={job.materialsBudgetCents} />
         {user.role === "owner" && <DeleteJobButton jobId={job.id} name={job.title} poCount={pos.length} />}
         <CustomFieldsCard record="job" id={id} fields={moreFields} canEdit={user.role !== "tech"} />
         <DripPanel user={user} card={{ jobId: id }} />
@@ -575,8 +577,9 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
         {tab === "checklist" && (
           <ChecklistCard jobId={job.id} tasks={tasks.map((t) => ({ id: t.id, title: t.title, dueOn: t.dueOn, done: Boolean(t.doneAt), doneByName: t.doneByName }))} templates={templates.map(({ id, name }) => ({ id, name }))} today={today} />
         )}
-        {tab === "crew" && <WorkCard jobId={job.id} work={costs.work} crew={crew} today={today} />}
-        {tab === "costs" && <ExpenseCard jobId={job.id} expenses={costs.expenses} today={today} />}
+        {tab === "crew" && <WorkCard jobId={job.id} work={costs.work} crew={crew} today={today} fromBooks={costs.fromBooks} />}
+        {tab === "costs" && costs.fromBooks && <BooksCostCard jobId={job.id} costs={costs} kathyJobUrl={costs.booksJobId ? `${kathyUrl()}/jobs/${costs.booksJobId}` : null} />}
+        {tab === "costs" && <ExpenseCard jobId={job.id} expenses={costs.expenses} today={today} locked={costs.fromBooks} />}
         {tab === "notes" && (
           <>
             {job.notes && (

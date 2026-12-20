@@ -42,10 +42,11 @@ function FormButtons({ pending, onClose, submit }: { pending: boolean; onClose: 
 
 // ---- Work ---------------------------------------------------------------------------------
 
-export function WorkCard({ jobId, work, crew, today }: { jobId: string; work: JobCosts["work"]; crew: CrewOption[]; today: string }) {
+export function WorkCard({ jobId, work, crew, today, fromBooks }: { jobId: string; work: JobCosts["work"]; crew: CrewOption[]; today: string; fromBooks?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <section className="card p-4">
+      {fromBooks && <p className="mb-2 text-sm text-gray-600">Crew work here is for the Pay page and 1099s. It isn&apos;t counted in the job&apos;s costs: those come from Admin Kathy (payroll hours, bills).</p>}
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold">Crew work</h2>
         {crew.length > 0 && (
@@ -147,16 +148,21 @@ function LogWorkDialog({ jobId, crew, today, onClose }: { jobId: string; crew: C
 
 // ---- Other costs ------------------------------------------------------------------------------
 
-export function ExpenseCard({ jobId, expenses, today }: { jobId: string; expenses: JobCosts["expenses"]; today: string }) {
+/** `locked`: the company's costs come from Admin Kathy, so older ones entered here are only listed (not counted, not added to). */
+export function ExpenseCard({ jobId, expenses, today, locked }: { jobId: string; expenses: JobCosts["expenses"]; today: string; locked?: boolean }) {
   const [open, setOpen] = useState(false);
+  if (locked && expenses.length === 0) return null;
   return (
     <section className="card p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-semibold">Other costs</h2>
-        <button type="button" className="btn-secondary" onClick={() => setOpen(true)}>
-          Add cost
-        </button>
+        <h2 className="font-semibold">{locked ? "Costs entered here before Kathy" : "Other costs"}</h2>
+        {!locked && (
+          <button type="button" className="btn-secondary" onClick={() => setOpen(true)}>
+            Add cost
+          </button>
+        )}
       </div>
+      {locked && <p className="mt-1 text-sm text-gray-600">Not counted: this company&apos;s job costs come from Admin Kathy.</p>}
       {expenses.length === 0 ? (
         <p className="mt-2 text-sm text-gray-600">None yet. Permits, dumpsters, rentals and receipts that aren&apos;t on a purchase order go here.</p>
       ) : (
@@ -169,9 +175,11 @@ export function ExpenseCard({ jobId, expenses, today }: { jobId: string; expense
                 {(e.vendor || e.note) && <span className="block text-xs text-gray-500">{[e.vendor, e.note].filter(Boolean).join(", ")}</span>}
               </span>
               <span className="ml-auto tabular-nums">{money(e.amountCents)}</span>
-              <span className="w-14 text-right">
-                <DeleteLink ask="Delete this cost?" label={`Delete ${e.label}`} action={() => deleteExpenseAction(jobId, e.id)} />
-              </span>
+              {!locked && (
+                <span className="w-14 text-right">
+                  <DeleteLink ask="Delete this cost?" label={`Delete ${e.label}`} action={() => deleteExpenseAction(jobId, e.id)} />
+                </span>
+              )}
             </li>
           ))}
         </ul>

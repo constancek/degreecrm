@@ -13,6 +13,8 @@ import { formatPhone } from "@/lib/phone";
 import { formatAddress } from "@/lib/notifications/discord-embeds";
 import { RecordFinalPaymentForm, ScheduleVisitForm, VisitList } from "@/components/ops/ops-forms";
 import { JobCostCard } from "@/components/ops/job-costs";
+import { BooksCostCard } from "@/components/ops/books-costs";
+import { kathyUrl } from "@/lib/integrations/kathy";
 import { ChecklistCard, ExpenseCard, WorkCard } from "@/components/ops/job-work";
 import { easternYmd } from "@/lib/services/dispatch";
 import { crewOptions, jobCosts, listChecklistTemplates, listTasks } from "@/lib/services/work";
@@ -163,8 +165,9 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
         )}
         {office && <ChecklistCard jobId={job.id} tasks={office.tasks.map((t) => ({ id: t.id, title: t.title, dueOn: t.dueOn, done: Boolean(t.doneAt), doneByName: t.doneByName }))} templates={office.templates.map(({ id, name }) => ({ id, name }))} today={today} />}
         {canRun && <JobPoList pos={pos} action={<NewPoButton jobId={job.id} />} />}
-        {office && <WorkCard jobId={job.id} work={office.costs.work} crew={office.crew} today={today} />}
-        {office && <ExpenseCard jobId={job.id} expenses={office.costs.expenses} today={today} />}
+        {office && <WorkCard jobId={job.id} work={office.costs.work} crew={office.crew} today={today} fromBooks={office.costs.fromBooks} />}
+        {office?.costs.fromBooks && <BooksCostCard jobId={job.id} costs={office.costs} kathyJobUrl={office.costs.booksJobId ? `${kathyUrl()}/jobs/${office.costs.booksJobId}` : null} />}
+        {office && <ExpenseCard jobId={job.id} expenses={office.costs.expenses} today={today} locked={office.costs.fromBooks} />}
       </div>
 
       <aside className="space-y-4">
@@ -184,7 +187,7 @@ export async function ServiceJob({ user, id }: { user: StaffActor; id: string })
             </a>
           )}
         </section>
-        {office && <JobCostCard costs={office.costs} priceLabel="Price before tax" />}
+        {office && <JobCostCard jobId={job.id} costs={office.costs} priceLabel="Price before tax" />}
         {job.proposal.milestones.length > 0 && (
           <section className="card p-4 text-sm">
             <h2 className="font-semibold">Payment schedule</h2>

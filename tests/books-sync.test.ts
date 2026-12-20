@@ -3,7 +3,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { createMockKathyClient, setKathyClient } from "@/lib/integrations/kathy";
-import { booksHour, booksStatus, removeKathyKey, saveKathyKey, salesFor, sendBooksNow, syncBooks } from "@/lib/services/books-sync";
+import { booksHour, booksStatus, refreshJobCosts, removeKathyKey, saveKathyKey, salesFor, sendBooksNow, syncBooks } from "@/lib/services/books-sync";
+import { addExpense, jobCosts } from "@/lib/services/work";
 import { applyAdjustment, createInvoice, markSent, recordInvoicePayment, saveInvoice, voidInvoice, deleteInvoicePayment } from "@/lib/services/invoices";
 import { createRemodelJob } from "@/lib/services/remodel-jobs";
 import { makeUser, resetDb } from "./helpers";
@@ -46,8 +47,11 @@ describe("books sync", () => {
     expect(await syncBooks()).toBe(0); // nothing connected
     await saveKathyKey(owner, "bulldog", "kathy_abc");
     await recordInvoicePayment(owner, id, { amountCents: 100_000, paidOn: "2026-12-02", method: "check", reference: "1042" });
-    expect(await syncBooks()).toBe(1);
+    expect(await syncBooks()).toBe(2); // the job, then its invoice
+    const inv = await db.invoice.findUniqueOrThrow({ where: { id } });
+    expect(kathy.jobs).toMatchObject([{ ref: `job:${inv.jobId}`, name: "Maple kitchen", status: "active", contract: 1_000_000, customer: { name: "Pat Doe" } }]);
     const [s] = kathy.sent;
+    expect(s.job).toBe(`job:${inv.jobId}`);
     expect(s).toMatchObject({
       ref: `inv:${id}`, number, status: "open", date: "2026-12-01", due: "2026-12-08", tax: 700, total: 300_700,
       customer: { name: "Pat Doe", email: "pat@example.com", address: "1 Main St, Cincinnati, OH 45202" },
@@ -71,7 +75,7 @@ describe("books sync", () => {
     await createInvoice(owner, job.jobId); // a draft
     await saveKathyKey(owner, "bulldog", "kathy_abc");
     kathy.fail.add(`inv:${id}`);
-    expect(await syncBooks()).toBe(0);
+    expect(await syncBooks()).toBe(1); // the job went
     expect(kathy.sent.map((s) => s.ref)).toEqual([`inv:${id}`]);
     expect((await booksStatus("bulldog")).problems.map((p) => p.error)).toEqual(["Refused in test"]);
     // Not sent again until it changes, or the next night.
@@ -90,7 +94,7 @@ describe("books sync", () => {
     const { owner } = await sentInvoice();
     await expect(sendBooksNow(owner, "bulldog")).rejects.toThrow(/Connect/);
     await saveKathyKey(owner, "bulldog", "kathy_abc");
-    expect(await sendBooksNow(owner, "bulldog")).toEqual({ took: 1, left: 0 });
+    expect(await sendBooksNow(owner, "bulldog")).toEqual({ took: 2, left: 0 });
     const office = await makeUser("office", "off@x.test", ["bulldog"]);
     await expect(sendBooksNow(office, "bulldog")).rejects.toThrow(/owner/);
   });
@@ -99,5 +103,40 @@ describe("books sync", () => {
     await sentInvoice();
     expect(await salesFor("degree")).toEqual([]);
     expect(await salesFor("bulldog")).toHaveLength(1);
+  });
+
+  it("reads each job's costs back from Kathy; they replace the CRM's own in job costing", async () => {
+    const { owner, id } = await sentInvoice();
+    const { jobId } = await db.invoice.findUniqueOrThrow({ where: { id } });
+    await addExpense(owner, jobId, { date: "2026-12-01", category: "permit", vendor: "City", note: "", amountCents: 20_000 });
+    expect((await jobCosts(owner, jobId)).costCents).toBe(20_000);
+    await saveKathyKey(owner, "bulldog", "kathy_abc");
+    await expect(addExpense(owner, jobId, { date: "2026-12-01", category: "permit", vendor: "City", note: "", amountCents: 1 })).rejects.toThrow(/Admin Kathy/);
+    kathy.costLines.set(`job:${jobId}`, [
+      { key: "d12", date: "2026-12-03", what: "Bill 12, Lumber Yard", account: "Materials", type: "materials", code: "", amount: 45_000 },
+      { key: "h7", date: "2026-12-04", what: "Sam, 2.5 hours", account: "Labor hours", type: "labor", code: "", amount: 10_000 },
+      { key: "b3.0", date: "2026-12-05", what: "Tile Pros", account: "Subcontractors", type: "subs", code: "T1", amount: 80_000 },
+      { key: "b3.0", date: "2026-12-05", what: "duplicate", account: "", type: null, code: "", amount: 1 },
+      { key: "bad", date: "soon", what: "no date", account: "", type: null, code: "", amount: 5 },
+    ]);
+    await syncBooks();
+    let c = await jobCosts(owner, jobId);
+    expect([c.fromBooks, c.materialsCents, c.laborCents, c.otherCents, c.costCents]).toEqual([true, 45_000, 10_000, 80_000, 135_000]);
+    expect(c.books.map((b) => b.what)).toEqual(["Tile Pros", "Sam, 2.5 hours", "Bill 12, Lumber Yard"]);
+    expect(c.booksJobId).toBe(100);
+    // Kathy changes: a cost removed, one added. Read again only by the button (the nightly read waits 12 hours).
+    kathy.costLines.set(`job:${jobId}`, [{ key: "d12", date: "2026-12-03", what: "Bill 12, Lumber Yard", account: "Materials", type: "materials", code: "", amount: 50_000 }]);
+    await syncBooks();
+    expect((await jobCosts(owner, jobId)).costCents).toBe(135_000);
+    expect(await refreshJobCosts(owner, jobId)).toBe(1);
+    c = await jobCosts(owner, jobId);
+    expect([c.materialsCents, c.costCents]).toEqual([50_000, 50_000]);
+    const other = await makeUser("office", "deg@x.test", ["degree"]);
+    await expect(refreshJobCosts(other, jobId)).rejects.toThrow(/not found/);
+    // Disconnected: back to the CRM's own costs.
+    await removeKathyKey(owner, "bulldog");
+    c = await jobCosts(owner, jobId);
+    expect([c.fromBooks, c.costCents]).toEqual([false, 20_000]);
+    await expect(refreshJobCosts(owner, jobId)).rejects.toThrow(/isn't connected/);
   });
 });

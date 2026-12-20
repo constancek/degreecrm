@@ -109,6 +109,9 @@ model Company {
   quoteExpiresDays    Int                  @default(30)
   /// Job costing (cost cards, reports): true = a job's price includes the sales tax the customer pays; false = measured before tax.
   costingIncludesTax  Boolean              @default(false)
+  /// Job costing comes from Admin Kathy (set while a Kathy key is saved): costs are entered there and read back (BooksCost);
+  /// the CRM's own purchase orders, work logs and other costs are then shown but not counted.
+  costsFromBooks      Boolean              @default(false)
   /// Job costing: added to employees' wages (payroll taxes, insurance), basis points.
   laborBurdenBps      Int                  @default(0)
   /// Monthly goals the owner sets (Home): money collected and work sold. Null = no goal.
@@ -138,6 +141,7 @@ model Company {
   workEntries      WorkEntry[]
   crewPayments     CrewPayment[]
   jobExpenses      JobExpense[]
+  booksCosts       BooksCost[]
   checklists       ChecklistTemplate[]
   invoices         Invoice[]
   portals          CustomerPortal[]
@@ -889,6 +893,10 @@ model Job {
   purchaseOrders PurchaseOrder[]
   workEntries    WorkEntry[]
   expenses       JobExpense[]
+  booksCosts     BooksCost[]
+  /// Admin Kathy's id for this job (for "Open in Kathy") and when its costs were last read from there.
+  booksJobId     Int?
+  booksCostsAt   DateTime?
   tasks          JobTask[]
   invoices       Invoice[]
   deal           Deal?
@@ -3147,6 +3155,31 @@ model AppointmentRequest {
 }
 
 /// What was last sent to Admin Kathy (the books) for one invoice, or one older Degree payment (services/books-sync.ts).
+/// One cost Admin Kathy has on a job (a bill, a card or bank transaction, payroll hours), read back each night. Read-only here:
+/// it changes or goes away when Kathy's does.
+model BooksCost {
+  id          String   @id @default(cuid())
+  companyId   String
+  jobId       String
+  /// Kathy's own key for the line, such as d12.0 or h7.
+  key         String
+  /// YYYY-MM-DD
+  date        String
+  what        String
+  /// Kathy's category, such as Materials.
+  account     String   @default("")
+  /// materials | labor | subs | equipment | other, or null when not set in Kathy.
+  type        String?
+  code        String   @default("")
+  amountCents Int
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  job     Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, key])
+  @@index([companyId, date])
+}
+
 model BooksSync {
   /// "inv:<Invoice.id>" or "pay:<Payment.id>"
   ref       String    @id

@@ -85,6 +85,8 @@ export type ExpenseInput = z.input<typeof expenseInput>;
 export async function addExpense(actor: Actor, jobId: string, raw: ExpenseInput) {
   const input = expenseInput.parse(raw);
   const job = await findJob(actor, jobId);
+  const company = await db.company.findUniqueOrThrow({ where: { id: job.companyId }, select: { costsFromBooks: true } });
+  if (company.costsFromBooks) throw new ValidationError("This company's job costs are entered in Admin Kathy. Put the bill or transaction on this job there.");
   const category = input.category as (typeof EXPENSE_CATEGORIES)[number];
   return db.$transaction(async (tx) => {
     const row = await tx.jobExpense.create({ data: { ...input, category, jobId, companyId: job.companyId, addedByName: nameOf(actor) } });
@@ -109,7 +111,8 @@ export const costInclude = {
   expenses: { orderBy: [{ date: "desc" }, { createdAt: "desc" }] },
   workEntries: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], include: { worker: { select: { firstName: true, lastName: true, kind: true } } } },
   proposal: { select: { signedOptionId: true, selectedOptionId: true, options: { select: { id: true, subtotalCents: true, taxCents: true } } } },
-  company: { select: { costingIncludesTax: true } },
+  company: { select: { costingIncludesTax: true, costsFromBooks: true } },
+  booksCosts: { orderBy: [{ date: "desc" }, { key: "asc" }] },
   // Bulldog: the sales tax inside the job total comes from its approved proposal and accepted change orders.
   quotes: {
     where: { status: "accepted" },
@@ -127,13 +130,27 @@ export function jobTaxCents(job: Prisma.JobGetPayload<{ include: typeof costIncl
 }
 
 /** A job's price against its costs. The company chooses whether the price counts sales tax (Settings -> Job costing). */
+/**
+ * What a job has cost against its price. With Admin Kathy connected (`costsFromBooks`) the costs are Kathy's (BooksCost: bills,
+ * card and bank transactions, payroll hours) and the CRM's purchase orders are only "on order"; otherwise purchase orders, work
+ * logs and other costs entered here.
+ */
 export function costSums(job: Prisma.JobGetPayload<{ include: typeof costInclude }>) {
   const priceCents = Math.max(0, job.totalCents - (job.company.costingIncludesTax ? 0 : jobTaxCents(job)));
-  const materialsCents = job.purchaseOrders.reduce((s, p) => s + poTotalCents(p), 0);
-  const laborCents = job.workEntries.reduce((s, w) => s + w.amountCents, 0);
-  const otherCents = job.expenses.reduce((s, e) => s + e.amountCents, 0);
+  const poCents = job.purchaseOrders.reduce((s, p) => s + poTotalCents(p), 0);
+  const fromBooks = job.company.costsFromBooks;
+  const books = (pick: (type: string | null) => boolean) => job.booksCosts.filter((c) => pick(c.type)).reduce((s, c) => s + c.amountCents, 0);
+  const materialsCents = fromBooks ? books((t) => t === "materials") : poCents;
+  const laborCents = fromBooks ? books((t) => t === "labor") : job.workEntries.reduce((s, w) => s + w.amountCents, 0);
+  const otherCents = fromBooks ? books((t) => t !== "materials" && t !== "labor") : job.expenses.reduce((s, e) => s + e.amountCents, 0);
   const costCents = materialsCents + laborCents + otherCents;
-  return { priceCents, materialsCents, laborCents, otherCents, costCents, profitCents: priceCents - costCents, marginPercent: priceCents > 0 ? Math.round(((priceCents - costCents) / priceCents) * 100) : null };
+  return {
+    priceCents, materialsCents, laborCents, otherCents, costCents, profitCents: priceCents - costCents,
+    marginPercent: priceCents > 0 ? Math.round(((priceCents - costCents) / priceCents) * 100) : null,
+    fromBooks,
+    /** Ordered on purchase orders, not received yet: coming, not counted (only when the costs come from Kathy, where the bill lands). */
+    onOrderCents: fromBooks ? job.purchaseOrders.filter((p) => p.status === "ordered" || p.status === "partial").reduce((s, p) => s + poTotalCents(p), 0) : 0,
+  };
 }
 
 /** Everything the job has cost so far against its price (with or without sales tax, per the company's setting). */
@@ -149,6 +166,9 @@ export async function jobCosts(actor: Actor, jobId: string) {
     unpaidLaborCents: job.workEntries.filter((w) => !w.paymentId && w.worker.kind !== "employee").reduce((s, w) => s + w.amountCents, 0),
     work: job.workEntries.map((w) => ({ id: w.id, date: w.date, who: `${w.worker.firstName} ${w.worker.lastName}`, workerId: w.workerId, line: workLine(w), amountCents: w.amountCents, note: w.note, paid: Boolean(w.paymentId), payroll: w.worker.kind === "employee" })),
     expenses: job.expenses.map((e) => ({ id: e.id, date: e.date, label: EXPENSE_LABEL[e.category], vendor: e.vendor, note: e.note, amountCents: e.amountCents })),
+    books: job.booksCosts.map((c) => ({ id: c.id, date: c.date, what: c.what, account: c.account, type: c.type, code: c.code, amountCents: c.amountCents })),
+    booksJobId: job.booksJobId,
+    booksCostsAt: job.booksCostsAt,
   };
 }
 export type JobCosts = Awaited<ReturnType<typeof jobCosts>>;

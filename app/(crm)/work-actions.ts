@@ -7,6 +7,7 @@ import { dollars, message, type FormResult } from "@/lib/server/form";
 import { ValidationError } from "@/lib/services/actor";
 import { addExpense, addTask, applyChecklist, deleteChecklistTemplate, deleteCrewPayment, deleteExpense, deleteTask, deleteWork, logWork, recordCrewPayment, saveChecklistTemplate, setTaskDone, type ExpenseInput, type PaymentInput, type WorkInput } from "@/lib/services/work";
 import { requireOffice, type StaffActor } from "@/lib/session";
+import { refreshJobCosts } from "@/lib/services/books-sync";
 
 /** Runs a change, refreshes the pages that show it, and turns our own errors into messages. */
 async function run(fn: (user: StaffActor) => Promise<unknown>, jobId?: string): Promise<{ error?: string; ok?: string }> {
@@ -36,6 +37,16 @@ export async function deleteWorkAction(jobId: string, id: string) {
 }
 export async function addExpenseAction(jobId: string, _prev: FormResult, fd: FormData): Promise<FormResult> {
   return run((u) => addExpense(u, jobId, { date: s(fd, "date"), category: s(fd, "category") as ExpenseInput["category"], vendor: s(fd, "vendor"), note: s(fd, "note"), amountCents: dollars(fd, "amount", "The amount") }), jobId);
+}
+export async function refreshJobCostsAction(jobId: string) {
+  const user = await requireOffice();
+  try {
+    const n = await refreshJobCosts(user, jobId);
+    revalidatePath(`/jobs/${jobId}`);
+    return { ok: n === 1 ? "Kathy has 1 cost on this job." : `Kathy has ${n} costs on this job.` };
+  } catch (e) {
+    return { error: message(e) };
+  }
 }
 export async function deleteExpenseAction(jobId: string, id: string) {
   return run((u) => deleteExpense(u, id), jobId);

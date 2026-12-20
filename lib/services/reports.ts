@@ -44,8 +44,13 @@ export async function moneyIn(actor: Actor, companyId: string, d: Dates) {
   return rows.sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** Costs recorded as paid: purchase orders, crew, other job costs. Overhead isn't in this app. */
+/** Costs recorded as paid: purchase orders, crew, other job costs; or, with Admin Kathy connected, the job costs read from Kathy. Overhead isn't in this app. */
 async function moneyOut(companyId: string, d: Dates) {
+  const company = await db.company.findUnique({ where: { id: companyId }, select: { costsFromBooks: true } });
+  if (company?.costsFromBooks) {
+    const rows = await db.booksCost.findMany({ where: { companyId, date: between(d) } });
+    return rows.map((c) => ({ date: c.date, kind: c.type === "materials" ? ("materials" as const) : c.type === "labor" ? ("crew" as const) : ("other" as const), amountCents: c.amountCents }));
+  }
   const [pos, crew, expenses] = await Promise.all([
     db.purchaseOrder.findMany({ where: { companyId, paid: true, paidOn: between(d) }, include: { items: true } }),
     db.crewPayment.findMany({ where: { companyId, paidOn: between(d) } }),
