@@ -88,27 +88,69 @@ export async function addJobNote(actor: Actor, jobId: string, text: string) {
 
 // ---------- files ----------
 
-/** Server actions accept up to 4 MB (next.config.ts). */
-export const MAX_JOB_FILE = 4 * 1024 * 1024;
-const FILE_TYPES = /^(image\/(png|jpeg|gif|webp|heic|heif)|application\/pdf)$/;
+/** 10 MB, as DripJobs. On Vercel the browser sends files straight to Blob (directUploads); locally they come through the server. */
+export const MAX_JOB_FILE = 10 * 1024 * 1024;
+export const JOB_FILE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/heic", "image/heif", "application/pdf"];
+
+function checkJobFile(size: number, type: string) {
+  if (!size) throw new ValidationError("Pick a file");
+  if (size > MAX_JOB_FILE) throw new ValidationError("Files can be up to 10 MB");
+  if (!JOB_FILE_TYPES.includes(type)) throw new ValidationError("Photos and PDFs only");
+}
+
+const safeName = (name: string) => name.replace(/[^\w.-]+/g, "_").slice(-80);
+/** Where a job's files live in the store; direct uploads must land under it. */
+const jobFilePrefix = (jobId: string) => `jobs/${jobId}/`;
 
 export async function jobFiles(actor: Actor, jobId: string) {
   await remodelJob(actor, jobId);
   return db.jobFile.findMany({ where: { jobId }, orderBy: { createdAt: "desc" } });
 }
 
-export async function addJobFile(actor: Actor, jobId: string, file: { name: string; type: string; bytes: Buffer }) {
-  if (!file.bytes.length) throw new ValidationError("Pick a file");
-  if (file.bytes.length > MAX_JOB_FILE) throw new ValidationError("Files can be up to 4 MB");
-  if (!FILE_TYPES.test(file.type)) throw new ValidationError("Photos and PDFs only");
-  const job = await remodelJob(actor, jobId);
-  const blobPath = `jobs/${job.id}/${randomToken(8)}-${file.name.replace(/[^\w.-]+/g, "_").slice(-80)}`;
-  await getBlobStore().put(blobPath, file.bytes, file.type);
+async function saveJobFileRow(actor: Actor, job: { id: string; customerId: string | null }, file: { name: string; blobPath: string; contentType: string; size: number }) {
   await db.$transaction(async (tx) => {
-    await tx.jobFile.create({ data: { jobId, name: file.name.slice(0, 200), blobPath, contentType: file.type, size: file.bytes.length, uploadedByName: nameOf(actor) } });
-    await recordActivity(tx, actor, { type: "job_file", jobId, customerId: job.customerId, body: `File added: ${file.name}` });
+    await tx.jobFile.create({ data: { jobId: job.id, name: file.name.slice(0, 200), blobPath: file.blobPath, contentType: file.contentType, size: file.size, uploadedByName: nameOf(actor) } });
+    await recordActivity(tx, actor, { type: "job_file", jobId: job.id, customerId: job.customerId, body: `File added: ${file.name}` });
   });
 }
+
+export async function addJobFile(actor: Actor, jobId: string, file: { name: string; type: string; bytes: Buffer }) {
+  checkJobFile(file.bytes.length, file.type);
+  const job = await remodelJob(actor, jobId);
+  const blobPath = `${jobFilePrefix(job.id)}${randomToken(8)}-${safeName(file.name)}`;
+  await getBlobStore().put(blobPath, file.bytes, file.type);
+  await saveJobFileRow(actor, job, { name: file.name, blobPath, contentType: file.type, size: file.bytes.length });
+}
+
+/** Before the browser sends a file straight to the store: may this person add it to this job, and under what path? */
+export async function startDirectJobUpload(actor: Actor, jobId: string, pathname: string) {
+  const job = await remodelJob(actor, jobId);
+  const prefix = jobFilePrefix(job.id);
+  if (!pathname.startsWith(prefix) || pathname.includes("..") || pathname.length > 200) throw new ValidationError("That file can't go there");
+  return { allowedContentTypes: JOB_FILE_TYPES, maximumSizeInBytes: MAX_JOB_FILE };
+}
+
+/** After a direct upload: check what actually arrived (size, type) and list it on the job. Anything wrong is deleted. */
+export async function finishDirectJobUpload(actor: Actor, jobId: string, raw: { pathname: string; name: string }) {
+  const job = await remodelJob(actor, jobId);
+  const pathname = String(raw.pathname ?? "");
+  if (!pathname.startsWith(jobFilePrefix(job.id)) || pathname.includes("..")) throw new ValidationError("That file can't go there");
+  if (await db.jobFile.findFirst({ where: { blobPath: pathname }, select: { id: true } })) return; // pressed twice
+  const store = getBlobStore();
+  const st = await store.stat(pathname);
+  if (!st) throw new ValidationError("The upload didn't arrive. Try again.");
+  const type = st.contentType.split(";")[0]!.trim();
+  try {
+    checkJobFile(st.size, type);
+  } catch (e) {
+    await store.del(pathname);
+    throw e;
+  }
+  await saveJobFileRow(actor, job, { name: String(raw.name ?? "").trim() || pathname.split("/").pop()!, blobPath: pathname, contentType: type, size: st.size });
+}
+
+/** A fresh store path for a file the browser is about to send. */
+export const newJobFilePath = (jobId: string, name: string) => `${jobFilePrefix(jobId)}${randomToken(8)}-${safeName(name)}`;
 
 export async function setJobFileOnWorkOrder(actor: Actor, jobId: string, fileId: string, on: boolean) {
   await remodelJob(actor, jobId);

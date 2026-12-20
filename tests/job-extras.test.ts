@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { createMemoryBlobStore, setBlobStore } from "@/lib/integrations/blob";
 import { USUAL_LABELS } from "@/lib/job-label-colors";
-import { addJobFile, addUsualLabels, deleteJobFile, deleteJobLabel, jobFile, jobFiles, listJobLabels, saveJobLabel, setDealLabel, setJobFileOnWorkOrder, setJobLabel, startCrewLink, stopCrewLink, workOrder, workOrderByToken, workOrderFileByToken } from "@/lib/services/job-extras";
+import { addJobFile, addUsualLabels, deleteJobFile, finishDirectJobUpload, newJobFilePath, startDirectJobUpload, deleteJobLabel, jobFile, jobFiles, listJobLabels, saveJobLabel, setDealLabel, setJobFileOnWorkOrder, setJobLabel, startCrewLink, stopCrewLink, workOrder, workOrderByToken, workOrderFileByToken } from "@/lib/services/job-extras";
 import { deleteRemodelJob } from "@/lib/services/remodel-jobs";
 import { approveWithoutSignature, createQuote, saveQuoteItem } from "@/lib/services/quotes";
 import { acceptChangeOrderWithoutSignature, createChangeOrder, saveChangeOrderItem } from "@/lib/services/change-orders";
@@ -75,10 +75,38 @@ describe("deal labels", () => {
 });
 
 describe("job files", () => {
+  it("direct uploads: only under the job's folder; checks what arrived; lists it once", async () => {
+    const { owner, job } = await setup();
+    await expect(startDirectJobUpload(owner, job.id, "jobs/other/x.png")).rejects.toThrow(/can't go there/);
+    await expect(startDirectJobUpload(owner, job.id, `jobs/${job.id}/../x.png`)).rejects.toThrow(/can't go there/);
+    const path = newJobFilePath(job.id, "plan set.pdf");
+    expect(path.startsWith(`jobs/${job.id}/`)).toBe(true);
+    expect((await startDirectJobUpload(owner, job.id, path)).maximumSizeInBytes).toBe(10 * 1024 * 1024);
+
+    await expect(finishDirectJobUpload(owner, job.id, { pathname: path, name: "plan set.pdf" })).rejects.toThrow(/didn't arrive/);
+    await blobs.put(path, Buffer.alloc(9 * 1024 * 1024), "application/pdf");
+    await finishDirectJobUpload(owner, job.id, { pathname: path, name: "plan set.pdf" });
+    await finishDirectJobUpload(owner, job.id, { pathname: path, name: "plan set.pdf" });
+    const files = await jobFiles(owner, job.id);
+    expect(files.map((f) => [f.name, f.size, f.contentType])).toEqual([["plan set.pdf", 9 * 1024 * 1024, "application/pdf"]]);
+
+    const bad = newJobFilePath(job.id, "page.html");
+    await blobs.put(bad, Buffer.from("<html>"), "text/html");
+    await expect(finishDirectJobUpload(owner, job.id, { pathname: bad, name: "page.html" })).rejects.toThrow(/Photos and PDFs/);
+    expect(await blobs.stat(bad)).toBeNull();
+    const huge = newJobFilePath(job.id, "huge.png");
+    await blobs.put(huge, Buffer.alloc(10 * 1024 * 1024 + 1), "image/png");
+    await expect(finishDirectJobUpload(owner, job.id, { pathname: huge, name: "huge.png" })).rejects.toThrow(/10 MB/);
+    expect(await blobs.stat(huge)).toBeNull();
+  });
+
   it("keeps photos and PDFs on the job; checks type and size; cleans up", async () => {
     const { owner, job } = await setup();
     await expect(addJobFile(owner, job.id, { ...png, type: "text/html" })).rejects.toThrow(/Photos and PDFs/);
-    await expect(addJobFile(owner, job.id, { ...png, bytes: Buffer.alloc(4 * 1024 * 1024 + 1) })).rejects.toThrow(/4 MB/);
+    await expect(addJobFile(owner, job.id, { ...png, bytes: Buffer.alloc(10 * 1024 * 1024 + 1) })).rejects.toThrow(/10 MB/);
+    await addJobFile(owner, job.id, { ...png, name: "big.png", bytes: Buffer.alloc(5 * 1024 * 1024) });
+    expect((await jobFiles(owner, job.id)).map((f) => f.name)).toEqual(["big.png"]);
+    await deleteJobFile(owner, job.id, (await jobFiles(owner, job.id))[0]!.id);
     await addJobFile(owner, job.id, png);
     await addJobFile(owner, job.id, { name: "permit.pdf", type: "application/pdf", bytes: Buffer.from("%PDF") });
     const files = await jobFiles(owner, job.id);

@@ -61,6 +61,23 @@ export async function jobFileAction(jobId: string, _prev: FormResult, fd: FormDa
   }, "Added");
 }
 
+/** After the browser sent a file straight to the store: check it and list it on the job. */
+export async function finishJobUploadAction(jobId: string, pathname: string, name: string): Promise<FormResult> {
+  const user = await requireOffice();
+  return run(jobPaths(jobId), () => X.finishDirectJobUpload(user, jobId, { pathname, name }), "Added");
+}
+
+/** A fresh store path for one file (the browser can't make the random part itself in a way we trust). */
+export async function newJobFilePathAction(jobId: string, name: string): Promise<{ path?: string; error?: string }> {
+  const user = await requireOffice();
+  try {
+    await X.startDirectJobUpload(user, jobId, `jobs/${jobId}/x`);
+    return { path: X.newJobFilePath(jobId, name) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't start the upload" };
+  }
+}
+
 export async function jobFileWorkOrderAction(jobId: string, fileId: string, on: boolean) {
   const user = await requireOffice();
   return run(jobPaths(jobId), () => X.setJobFileOnWorkOrder(user, jobId, fileId, on));

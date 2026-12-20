@@ -11,8 +11,8 @@ const nextConfig: NextConfig = {
     "/proposals/[id]/pdf": ["./node_modules/@sparticuz/chromium/bin/**/*"],
   },
   experimental: {
-    // Photos for proposal drafting are resized in the browser first; this leaves room for six.
-    serverActions: { bodySizeLimit: "4mb" },
+    // Job files up to 10 MB go through a server action when there is no Blob token (local); on Vercel they go straight to Blob.
+    serverActions: { bodySizeLimit: "11mb" },
   },
   turbopack: {
     rules: {

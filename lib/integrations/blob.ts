@@ -9,6 +9,8 @@ export interface BlobStore {
   /** Null when the file doesn't exist. */
   get(pathname: string): Promise<{ body: Buffer; contentType: string } | null>;
   del(pathname: string): Promise<void>;
+  /** Size and type without reading the file; null when it doesn't exist. */
+  stat(pathname: string): Promise<{ size: number; contentType: string } | null>;
 }
 
 function vercelBlobStore(): BlobStore {
@@ -27,6 +29,11 @@ function vercelBlobStore(): BlobStore {
     async del(pathname) {
       const { del } = await import("@vercel/blob");
       await del(pathname).catch(() => undefined);
+    },
+    async stat(pathname) {
+      const { head } = await import("@vercel/blob");
+      const h = await head(pathname).catch(() => null);
+      return h ? { size: h.size, contentType: h.contentType } : null;
     },
   };
 }
@@ -57,6 +64,15 @@ export function localBlobStore(root = path.join(/* turbopackIgnore: true */ proc
       await rm(file(pathname), { force: true });
       await rm(file(pathname) + ".type", { force: true });
     },
+    async stat(pathname) {
+      try {
+        const body = await readFile(file(pathname));
+        const contentType = await readFile(file(pathname) + ".type", "utf8").catch(() => "application/octet-stream");
+        return { size: body.length, contentType };
+      } catch {
+        return null;
+      }
+    },
   };
 }
 
@@ -73,6 +89,10 @@ export function createMemoryBlobStore(): BlobStore & { files: Map<string, { body
     async del(p) {
       files.delete(p);
     },
+    async stat(p) {
+      const f = files.get(p);
+      return f ? { size: f.body.length, contentType: f.contentType } : null;
+    },
   };
 }
 
@@ -84,4 +104,12 @@ export function setBlobStore(store: BlobStore | null) {
 export function getBlobStore(): BlobStore {
   if (override) return override;
   return process.env.BLOB_READ_WRITE_TOKEN ? vercelBlobStore() : localBlobStore();
+}
+
+/**
+ * True when big files go from the browser straight to Vercel Blob (Vercel refuses request bodies over 4.5 MB, so a 10 MB
+ * file can't pass through a server action there). Locally and in tests files still go through the server.
+ */
+export function directUploads(): boolean {
+  return !override && Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 }

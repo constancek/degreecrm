@@ -23,13 +23,15 @@ import { quotesForJob } from "@/lib/services/quotes";
 import { changeOrdersForJob } from "@/lib/services/change-orders";
 import { JOB_EVENT_LABEL, jobEvents, scheduleCrew, scheduleUsers } from "@/lib/services/job-schedule";
 import { FormDialog } from "@/components/ui/form-dialog";
+import { JobUpload } from "./job-upload";
+import { directUploads } from "@/lib/integrations/blob";
 import { SendPanel as MessagePanel } from "@/components/messages/send-panel";
 import { LabelPicker } from "@/components/ops/label-picker";
 import { jobFiles, listJobLabels } from "@/lib/services/job-extras";
 import { tasksFor } from "@/lib/services/tasks";
 import { saveTaskAction } from "../../task-actions";
 import { TaskFields, TaskList } from "../../tasks/task-list";
-import { deleteJobFileAction, jobFileAction, jobFileWorkOrderAction, setJobLabelAction } from "../../job-extras-actions";
+import { deleteJobFileAction, jobFileWorkOrderAction, setJobLabelAction } from "../../job-extras-actions";
 import { listCompanyCalendars } from "@/lib/services/company-calendars";
 import { appSettingsOf } from "@/lib/services/app-settings";
 import { EventFields } from "../../schedule/event-fields";
@@ -520,10 +522,7 @@ export async function RemodelJob({ user, id, tab }: { user: StaffActor; id: stri
           <section aria-label="Attachments" className="card space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">Attachments</h2>
-              <FormDialog button="+ Add photos or PDFs" className="btn-primary" title="Add photos or PDFs" submit="Upload" action={jobFileAction.bind(null, job.id)}>
-                <input type="file" name="file" multiple accept="image/*,application/pdf" aria-label="Files" className="block text-sm" required />
-                <p className="text-xs text-gray-500">Up to 4 MB each. Kept in the office; nothing is sent to the customer.</p>
-              </FormDialog>
+              <JobUpload jobId={job.id} direct={directUploads()} />
             </div>
             {files.length === 0 ? (
               <p className="text-sm text-gray-500">No files yet. Before and after photos, permits, drawings and spec sheets go here.</p>

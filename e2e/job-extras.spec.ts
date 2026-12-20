@@ -82,6 +82,13 @@ test("Bulldog job labels, attachments and the crew work order", async ({ page, b
   await page.getByRole("dialog").getByRole("button", { name: "Upload" }).click();
   await expect(files.getByRole("img", { name: "before.png" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Attachments (1)" })).toBeVisible();
+  // Over 10 MB is turned down in the browser, before anything is sent.
+  await page.getByRole("button", { name: "+ Add photos or PDFs" }).click();
+  await page.getByRole("dialog").getByLabel("Files").setInputFiles({ name: "huge.png", mimeType: "image/png", buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
+  await page.getByRole("dialog").getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("huge.png: files can be up to 10 MB");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("link", { name: "Attachments (1)" })).toBeVisible();
   await files.getByRole("button", { name: "Put on the work order: before.png" }).click();
   await expect(files.getByRole("button", { name: "Take off the work order: before.png" })).toBeVisible();
 
