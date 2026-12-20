@@ -1,6 +1,6 @@
 // Bulldog change orders (DripJobs-style): work added to, or taken off, an approved proposal. The office writes one,
 // sends the customer a private link (go.<host>/co/<token>) or marks it accepted, and an accepted one raises the job's
-// total. Nothing is charged; nothing is texted unless the office presses "Text link". An accepted change order never
+// total and drafts its invoice. Nothing is charged; nothing is texted unless the office presses "Text link". An accepted change order never
 // changes again: a further change is a new change order.
 
 import { createHash } from "node:crypto";
@@ -244,6 +244,8 @@ async function accept(tx: Tx, actor: Actor, c: ChangeOrderView, signature: Prism
     customerId: c.job.customerId,
     body: `Change order ${c.number} accepted for ${formatCents(c.totals.totalCents, { cents: true })}; the job total is now ${formatCents(c.job.totalCents + c.totals.totalCents, { cents: true })}`,
   });
+  // As with a proposal's deposit invoice: a draft for the office to check and send. A credit has none (it comes off the next invoice).
+  if (c.totals.totalCents > 0 && !c.invoiceId) await draftInvoiceFor(tx, actor, c, "Change order approval");
   return c.totals;
 }
 
@@ -359,26 +361,31 @@ export async function draftChangeOrderInvoice(actor: Actor, id: string) {
     if (c.status !== "accepted") throw new ValidationError("Invoice a change order once it's accepted");
     if (c.invoiceId) throw new ValidationError("This change order already has an invoice");
     if (c.totals.totalCents <= 0) throw new ValidationError("This change order is a credit. Take it off the next invoice instead.");
-    const number = `${c.company.jobPrefix}-INV-${await nextNumber(tx, `invoice_${c.companyId}`)}`;
-    const issuedOn = easternYmd(new Date());
-    const inv = await tx.invoice.create({
-      data: {
-        companyId: c.companyId,
-        jobId: c.jobId,
-        number,
-        token: randomToken(),
-        title: `Change order ${c.number}${c.title ? `: ${c.title}` : ""}`,
-        issuedOn,
-        dueOn: issuedOn,
-        taxCents: c.totals.taxCents,
-        createdByName: nameOf(actor),
-        items: { create: c.items.map((i, n) => ({ sortOrder: n, description: i.name, qty: i.qty, unitCents: i.unitCents })) },
-      },
-    });
-    await tx.changeOrder.update({ where: { id }, data: { invoiceId: inv.id } });
-    await recordActivity(tx, actor, { type: "invoice_created", jobId: c.jobId, changeOrderId: id, body: `Draft invoice ${number} for change order ${c.number} (check it and send it)` });
-    return inv;
+    return draftInvoiceFor(tx, actor, c);
   });
+}
+
+/** The change order's draft invoice (its lines and tax). Nothing goes to the customer from here. */
+async function draftInvoiceFor(tx: Tx, actor: Actor, c: ChangeOrderView, createdByName = nameOf(actor)) {
+  const number = `${c.company.jobPrefix}-INV-${await nextNumber(tx, `invoice_${c.companyId}`)}`;
+  const issuedOn = easternYmd(new Date());
+  const inv = await tx.invoice.create({
+    data: {
+      companyId: c.companyId,
+      jobId: c.jobId,
+      number,
+      token: randomToken(),
+      title: `Change order ${c.number}${c.title ? `: ${c.title}` : ""}`,
+      issuedOn,
+      dueOn: issuedOn,
+      taxCents: c.totals.taxCents,
+      createdByName,
+      items: { create: c.items.map((i, n) => ({ sortOrder: n, description: i.name, qty: i.qty, unitCents: i.unitCents })) },
+    },
+  });
+  await tx.changeOrder.update({ where: { id: c.id }, data: { invoiceId: inv.id } });
+  await recordActivity(tx, actor, { type: "invoice_created", jobId: c.jobId, changeOrderId: c.id, body: `Draft invoice ${number} for change order ${c.number} (check it and send it)` });
+  return inv;
 }
 
 // ---------- lists ----------

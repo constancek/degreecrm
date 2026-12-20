@@ -208,7 +208,7 @@ export default async function ChangeOrderPage({ params }: PageProps<"/change-ord
         <div className="flex flex-wrap gap-2">
           {c.editable && (
             <FormDialog button="Mark as accepted" title="Mark as accepted" submit="Mark accepted" action={A.acceptChangeOrderAction.bind(null, id)}>
-              <p className="text-sm text-gray-600">For a customer who said yes on paper, by phone or on site. The job total goes up by {usd(c.totals.totalCents)}.</p>
+              <p className="text-sm text-gray-600">For a customer who said yes on paper, by phone or on site. The job total goes up by {usd(c.totals.totalCents)}{c.totals.totalCents > 0 ? " and a draft invoice is made for it (nothing is sent)" : ""}.</p>
               <label className="block">
                 <span className="label">Approved by</span>
                 <input name="signerName" className="input" defaultValue={cust?.name ?? ""} required maxLength={200} />

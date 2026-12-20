@@ -166,7 +166,7 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   `quoteTotals` (lib/quote-math.ts; pure, shared by builder, customer page, PDF and signature hash). Only draft/sent
   proposals change (`edit`); approval locks the row, sets the job Scheduled + its total, wins the deal, drafts a deposit invoice.
 - services/change-orders.ts (Bulldog only): changes to an approved proposal, customer link go.<host>/co/<token>. Accepting adds
-  its total to the job's total; an accepted one never changes (a further change is a new change order).
+  its total to the job's total and drafts its invoice (positive totals; staff or customer accept alike); an accepted one never changes (a further change is a new change order).
 - services/job-schedule.ts (Bulldog only): the Job Schedule (/schedule, Month / 3 Days) and each job's Schedule tab. A `JobEvent`
   is a plan for the office (crew days, inspections, deliveries, meetings); it never texts anyone. Saving one widens the job's
   start/end dates to cover it, never shrinks them. Degree keeps using /calendar.

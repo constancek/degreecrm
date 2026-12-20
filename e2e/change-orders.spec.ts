@@ -86,10 +86,10 @@ test("Bulldog change order: from an approved proposal, add a declined option and
   await expect(card.getByRole("link", { name: "Download Signed Change Order PDF" })).toBeVisible();
   await ctx.close();
 
-  // The office sees it accepted, the job total up, and can draft its invoice.
+  // The office sees it accepted, the job total up, and its invoice already drafted.
   await page.reload();
   await expect(page.getByRole("status").filter({ hasText: /^Accepted by Jordan .* for \$250\.00 with an electronic signature/ })).toBeVisible();
-  await page.getByRole("button", { name: "Draft an invoice for it" }).click();
+  await expect(page.getByRole("button", { name: "Draft an invoice for it" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "See its invoice" })).toBeVisible();
   await page.getByRole("link", { name: /^Job BRG-/ }).click();
   await expect(page.getByText("$10,250.00").first()).toBeVisible();

@@ -78,9 +78,10 @@ describe("change orders", () => {
     await expect(cancelChangeOrder(owner, co.id)).rejects.toThrow(/can't be cancelled/);
     await expect(acceptChangeOrder(co.token, { name: "Jay", esignConsent: true, signature: { type: "typed", text: "Jay" } }, { ip: null, userAgent: null })).rejects.toThrow(/already approved/);
 
-    // A draft invoice, once.
-    const inv = await draftChangeOrderInvoice(owner, co.id);
-    expect(inv).toMatchObject({ status: "draft", taxCents: 13_414 });
+    // Accepting drafted its invoice (lines + tax), once; nothing was sent.
+    const inv = await db.invoice.findUniqueOrThrow({ where: { id: done.invoiceId! }, include: { items: true } });
+    expect(inv).toMatchObject({ status: "draft", taxCents: 13_414, createdByName: "Change order approval", sentAt: null });
+    expect(inv.items.map((i) => i.unitCents)).toEqual([198_720, -10_000]);
     await expect(draftChangeOrderInvoice(owner, co.id)).rejects.toThrow(/already has an invoice/);
     expect(await listChangeOrders(owner, { companyId: "bulldog", filter: "accepted" })).toHaveLength(1);
   });
