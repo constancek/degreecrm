@@ -50,14 +50,14 @@ skills/                   Claude skills to upload to the org (proposal, my-day)
 worker/index.ts           `npm run worker`: same tick on a 60 s loop (local / non-Vercel hosts)
 lib/services/*            business rules. UI, MCP and intake all call these; never put rules in routes/components
 lib/integrations/<svc>.ts typed client + mock per external service: discord, google-maps (geocode, routes), claude,
-                          claude-text, quo, blob, email (Resend), quickbooks, google-calendar
+                          claude-text, quo, blob, email (SES / Resend), quickbooks, google-calendar
 lib/services/signing.ts   built-in e-signature + signed copy; booking.ts requests/confirm; stage-moves.ts pipeline
                           drag actions; payments.ts deposits + QBO; jobs.ts completion/invoice/review;
                           visits.ts scheduling + calendar sync; dispatch.ts board + slot finder; messages.ts +
                           sequences.ts texting; financing.ts Acorn emails; quickbooks-auth.ts OAuth tokens
 lib/jobs/tick.ts          every-minute scheduler (Vercel Cron / npm run worker); each step fails independently
 app/(crm)/ops-actions.ts  server actions for visits, payments, invoices, texts, sequences, slot finder
-app/api/webhooks/*        quo (openphone-signature HMAC), financing (?secret=)
+app/api/webhooks/*        quo (openphone-signature HMAC), financing (?secret=), stripe, ses (SNS signature)
 app/(crm)/calendar        Month/Week/3 Days/Day calendar: CRM visits + each person's Google events (lib/services/calendar.ts),
                           holidays (lib/holidays.ts), "New appointment" (existing lead or new customer → scheduleVisit)
 app/privacy, app/terms-of-service   public policy pages (both hosts; linked from login, booking form, client pages)
@@ -167,6 +167,10 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   proposals change (`edit`); approval locks the row, sets the job Scheduled + its total, wins the deal, makes the deposit invoice.
 - services/change-orders.ts (Bulldog only): changes to an approved proposal, customer link go.<host>/co/<token>. Accepting adds
   its total to the job's total and makes its invoice (positive totals; staff or customer accept alike); an accepted one never changes (a further change is a new change order).
+- Email services (2026-12-20): lib/integrations/email.ts picks by the sender's domain: `SES_DOMAINS` -> Amazon SES (ses.ts; no keys, Vercel OIDC ->
+  `SES_ROLE_ARN`, production only), any other -> Resend. infra/aws-email.yaml = the CloudFormation stack for the CRM and Mailhub (~/mailhub).
+  Permanent bounces / spam complaints -> /api/webhooks/ses (SNS signature + `SES_EVENTS_TOPIC_ARN`) -> `handleSesEvent` sets
+  `Customer.emailSuppressed` and logs `email_bounced` (an alert).
 - Approval invoices (owner, 2026-12-20): a proposal's deposit invoice and an accepted change order's invoice start `sent` (payments can go on at
   once) and are emailed to the customer after the response (`emailApprovalInvoiceSoon` -> `emailApprovalInvoice`, outbound.ts: same template,
   PDF, test mode and sender rules as Send). When it can't go, an `invoice_not_emailed` activity on the job says why.

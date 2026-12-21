@@ -1,3 +1,4 @@
+import { emailServiceFor } from "@/lib/integrations/email";
 import { autoSettings } from "@/lib/services/auto-settings";
 import { AutoSettings } from "./auto-settings";
 import { PaymentSettingsForm } from "@/components/payments/payment-settings";
@@ -518,7 +519,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           }}
           statuses={[
             { label: "Claude", ok: Boolean(process.env.ANTHROPIC_API_KEY), detail: "proposal drafting" },
-            { label: "Email (Resend)", ok: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM), detail: process.env.EMAIL_FROM ? `signed copies from ${process.env.EMAIL_FROM}` : "signed copies to customers" },
+            { label: `Email (${{ ses: "Amazon SES", resend: "Resend" }[emailServiceFor(process.env.EMAIL_FROM ?? "") ?? "resend"]})`, ok: Boolean(emailServiceFor(process.env.EMAIL_FROM ?? "")), detail: process.env.EMAIL_FROM ? `signed copies from ${process.env.EMAIL_FROM}` : "signed copies to customers" },
             { label: "Quo texting", ok: Boolean(process.env.QUO_API_KEY && process.env.QUO_INBOX_ID), detail: "" },
             { label: "Quo webhook secret", ok: Boolean(process.env.QUO_WEBHOOK_SECRET), detail: "for incoming texts" },
             { label: "Discord", ok: Boolean(process.env.DISCORD_SERVICE_WEBHOOK_URL), detail: "#degree-service-call" },

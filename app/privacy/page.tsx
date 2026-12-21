@@ -129,7 +129,7 @@ export default async function PrivacyPage() {
             <li>Vercel (hosting) and Neon (database), which store the CRM and its data in the United States.</li>
             <li>Google (staff sign-in, Calendar, and Maps for addresses, directions and drive times).</li>
             <li>Intuit QuickBooks (accounting and card payments).</li>
-            <li>Quo (business phone and text messages) and Resend (email delivery).</li>
+            <li>Quo (business phone and text messages) and Amazon Web Services and Resend (email delivery).</li>
             <li>
               Anthropic (an artificial intelligence service that helps our staff draft proposals from their job notes and photos). Anthropic
               processes this information to provide that service to us.

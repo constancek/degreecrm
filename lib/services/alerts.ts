@@ -38,6 +38,7 @@ export const ALERT_TYPES: Record<string, string> = {
   online_overpaid: "Paid more than owed online",
   // Either company
   automation_alert: "Automation alert",
+  email_bounced: "Email didn't reach the customer",
 };
 
 /** What this person may see: Degree leads if they run the service side, jobs and deals of the companies they work in. */

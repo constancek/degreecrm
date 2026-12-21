@@ -1,0 +1,219 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Email for the CRM and Mailhub with Amazon SES. The CRM may only send from the two company domains. Mailhub may send,
+  add its own domains and read the mail it receives. No access keys are made: AWS trusts the two Vercel projects.
+Parameters:
+  BulldogDomain: { Type: String, Default: bulldogremodelgroup.com }
+  DegreeDomain: { Type: String, Default: cincydegreeofcomfort.com }
+  AddVercelSignIn:
+    Type: String
+    Default: "yes"
+    AllowedValues: ["yes", "no"]
+    Description: Choose "no" only if this AWS account already has the identity provider oidc.vercel.com/constance-and-companies.
+  VercelTeam: { Type: String, Default: constance-and-companies }
+  CrmProject: { Type: String, Default: degreecrm }
+  CrmWebhook: { Type: String, Default: "https://bulldog.officecrewsuite.com/api/webhooks/ses" }
+  MailhubProject: { Type: String, Default: mailhub }
+  MailhubWebhook: { Type: String, Default: "https://mailhub.flyingpigpm.com/inbound/ses" }
+Conditions:
+  MakeVercel: !Equals [!Ref AddVercelSignIn, "yes"]
+Resources:
+  Vercel:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeVercel
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Url: !Sub "https://oidc.vercel.com/${VercelTeam}"
+      ClientIdList: [!Sub "https://vercel.com/${VercelTeam}"]
+
+  # ---- CRM: sending
+  Bulldog:
+    Type: AWS::SES::EmailIdentity
+    Properties: { EmailIdentity: !Ref BulldogDomain }
+  Degree:
+    Type: AWS::SES::EmailIdentity
+    Properties: { EmailIdentity: !Ref DegreeDomain }
+  CrmConfigSet:
+    Type: AWS::SES::ConfigurationSet
+    Properties:
+      Name: crm
+      SuppressionOptions: { SuppressedReasons: [BOUNCE, COMPLAINT] }
+      ReputationOptions: { ReputationMetricsEnabled: true }
+  CrmTopic:
+    Type: AWS::SNS::Topic
+    Properties: { TopicName: crm-email-events, SignatureVersion: "2" }
+  CrmTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref CrmTopic]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ses.amazonaws.com }
+            Action: sns:Publish
+            Resource: !Ref CrmTopic
+            Condition: { StringEquals: { "AWS:SourceAccount": !Ref AWS::AccountId } }
+  CrmSubscription:
+    Type: AWS::SNS::Subscription
+    Properties: { TopicArn: !Ref CrmTopic, Protocol: https, Endpoint: !Ref CrmWebhook }
+  CrmEvents:
+    Type: AWS::SES::ConfigurationSetEventDestination
+    DependsOn: CrmTopicPolicy
+    Properties:
+      ConfigurationSetName: !Ref CrmConfigSet
+      EventDestination:
+        Name: bounces
+        Enabled: true
+        MatchingEventTypes: [bounce, complaint]
+        SnsDestination: { TopicARN: !Ref CrmTopic }
+  CrmRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: crm-email
+      AssumeRolePolicyDocument: !Sub |
+        {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Federated": "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/oidc.vercel.com/${VercelTeam}"},
+          "Action": "sts:AssumeRoleWithWebIdentity", "Condition": {"StringEquals": {
+            "oidc.vercel.com/${VercelTeam}:aud": "https://vercel.com/${VercelTeam}",
+            "oidc.vercel.com/${VercelTeam}:sub": "owner:${VercelTeam}:project:${CrmProject}:environment:production"}}}]}
+      Policies:
+        - PolicyName: send
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["ses:SendEmail", "ses:SendRawEmail"]
+                Resource: "*"
+                Condition: { StringLike: { "ses:FromAddress": [!Sub "*@${BulldogDomain}", !Sub "*@${DegreeDomain}"] } }
+
+  # ---- Mailhub: sending, its domains, and receiving
+  MailBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "mailhub-inbound-${AWS::AccountId}"
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      LifecycleConfiguration:
+        Rules: [{ Id: month, Status: Enabled, ExpirationInDays: 30 }]
+  MailBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MailBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ses.amazonaws.com }
+            Action: s3:PutObject
+            Resource: !Sub "${MailBucket.Arn}/mail/*"
+            Condition: { StringEquals: { "AWS:SourceAccount": !Ref AWS::AccountId } }
+  MailTopic:
+    Type: AWS::SNS::Topic
+    Properties: { TopicName: mailhub-inbound, SignatureVersion: "2" }
+  MailTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref MailTopic]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ses.amazonaws.com }
+            Action: sns:Publish
+            Resource: !Ref MailTopic
+            Condition: { StringEquals: { "AWS:SourceAccount": !Ref AWS::AccountId } }
+  MailSubscription:
+    Type: AWS::SNS::Subscription
+    Properties: { TopicArn: !Ref MailTopic, Protocol: https, Endpoint: !Ref MailhubWebhook }
+  RuleSet:
+    Type: AWS::SES::ReceiptRuleSet
+    Properties: { RuleSetName: company-mail }
+  # No recipients = every verified domain whose MX record points to SES. Domains hosted at Zoho or Hostinger aren't affected.
+  MailRule:
+    Type: AWS::SES::ReceiptRule
+    DependsOn: [MailBucketPolicy, MailTopicPolicy]
+    Properties:
+      RuleSetName: !Ref RuleSet
+      Rule:
+        Name: mailhub
+        Enabled: true
+        ScanEnabled: true
+        TlsPolicy: Optional
+        Actions:
+          - S3Action: { BucketName: !Ref MailBucket, ObjectKeyPrefix: mail/, TopicArn: !Ref MailTopic }
+  MailhubRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: mailhub-email
+      AssumeRolePolicyDocument: !Sub |
+        {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Federated": "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/oidc.vercel.com/${VercelTeam}"},
+          "Action": "sts:AssumeRoleWithWebIdentity", "Condition": {"StringEquals": {
+            "oidc.vercel.com/${VercelTeam}:aud": "https://vercel.com/${VercelTeam}",
+            "oidc.vercel.com/${VercelTeam}:sub": "owner:${VercelTeam}:project:${MailhubProject}:environment:production"}}}]}
+      Policies:
+        - PolicyName: mail
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - { Effect: Allow, Action: ["ses:SendEmail", "ses:SendRawEmail", "ses:CreateEmailIdentity", "ses:GetEmailIdentity"], Resource: "*" }
+              - { Effect: Allow, Action: "s3:GetObject", Resource: !Sub "${MailBucket.Arn}/mail/*" }
+
+  # Receiving only works for the account's one active rule set, which CloudFormation can't choose by itself.
+  # This turns ours on only when no other rule set is active.
+  ActivateRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: "sts:AssumeRole" }]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
+      Policies:
+        - PolicyName: rule-set
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{ Effect: Allow, Action: ["ses:DescribeActiveReceiptRuleSet", "ses:SetActiveReceiptRuleSet"], Resource: "*" }]
+  ActivateFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Timeout: 60
+      Role: !GetAtt ActivateRole.Arn
+      Code:
+        ZipFile: |
+          import boto3, cfnresponse
+          def handler(event, context):
+              try:
+                  ses, name = boto3.client("ses"), event["ResourceProperties"]["RuleSet"]
+                  active = ses.describe_active_receipt_rule_set().get("Metadata", {}).get("Name")
+                  if event["RequestType"] == "Delete":
+                      if active == name:
+                          ses.set_active_receipt_rule_set()
+                  elif not active:
+                      ses.set_active_receipt_rule_set(RuleSetName=name)
+                      active = name
+                  cfnresponse.send(event, context, cfnresponse.SUCCESS, {"Active": active or "none"}, "activate-" + name)
+              except Exception as e:
+                  print(e)
+                  cfnresponse.send(event, context, cfnresponse.FAILED, {}, "activate", reason=str(e))
+  Activate:
+    Type: Custom::ActivateRuleSet
+    DependsOn: MailRule
+    Properties:
+      ServiceToken: !GetAtt ActivateFunction.Arn
+      RuleSet: !Ref RuleSet
+Outputs:
+  Region: { Value: !Ref AWS::Region }
+  CrmRoleArn: { Value: !GetAtt CrmRole.Arn }
+  CrmTopicArn: { Value: !Ref CrmTopic }
+  MailhubRoleArn: { Value: !GetAtt MailhubRole.Arn }
+  MailhubTopicArn: { Value: !Ref MailTopic }
+  ActiveRuleSet: { Value: !GetAtt Activate.Active }
+  BulldogDns1: { Value: !Sub "${Bulldog.DkimDNSTokenName1} ${Bulldog.DkimDNSTokenValue1}" }
+  BulldogDns2: { Value: !Sub "${Bulldog.DkimDNSTokenName2} ${Bulldog.DkimDNSTokenValue2}" }
+  BulldogDns3: { Value: !Sub "${Bulldog.DkimDNSTokenName3} ${Bulldog.DkimDNSTokenValue3}" }
+  DegreeDns1: { Value: !Sub "${Degree.DkimDNSTokenName1} ${Degree.DkimDNSTokenValue1}" }
+  DegreeDns2: { Value: !Sub "${Degree.DkimDNSTokenName2} ${Degree.DkimDNSTokenValue2}" }
+  DegreeDns3: { Value: !Sub "${Degree.DkimDNSTokenName3} ${Degree.DkimDNSTokenValue3}" }

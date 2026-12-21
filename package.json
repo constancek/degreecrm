@@ -25,6 +25,8 @@
     "@prisma/client": "^7.10.0",
     "@sparticuz/chromium": "^153.0.0",
     "@vercel/blob": "^2.8.1",
+    "@vercel/oidc": "^6.0.6",
+    "aws4fetch": "^1.0.20",
     "next": "16.5.1",
     "next-auth": "^5.0.0-beta.32",
     "pdf-lib": "^1.17.1",

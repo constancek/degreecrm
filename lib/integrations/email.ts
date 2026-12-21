@@ -1,8 +1,11 @@
-// Outbound email through Resend (RESEND_API_KEY, EMAIL_FROM). https://resend.com/docs/api-reference/emails/send-email
+// Outbound email. Senders on a domain in SES_DOMAINS go through Amazon SES (./ses.ts); any other sender goes through Resend
+// (RESEND_API_KEY). EMAIL_FROM is the sender when a company has none of its own.
+
+import { createSesClient, sesConfig } from "./ses";
 
 export type EmailInput = {
   to: string;
-  /// Sender ("Name <address>"); defaults to EMAIL_FROM. Its domain must be verified with Resend.
+  /// Sender ("Name <address>"); defaults to EMAIL_FROM. Its domain must be verified with the service that sends it.
   from?: string;
   cc?: string[];
   bcc?: string[];
@@ -58,11 +61,30 @@ export function setEmailClient(c: EmailClient | null) {
   override = c;
 }
 
+const sesDomains = () => (process.env.SES_DOMAINS ?? "").split(/[\s,]+/).map((d) => d.trim().toLowerCase()).filter(Boolean);
+
+/** Which service sends for this sender ("Name <a@b.c>" or "a@b.c"), or null when none can. */
+export function emailServiceFor(from: string): "ses" | "resend" | null {
+  const domain = /@([^\s@<>]+)>?\s*$/.exec(from)?.[1]?.toLowerCase() ?? "";
+  if (domain && sesConfig() && sesDomains().includes(domain)) return "ses";
+  return domain && process.env.RESEND_API_KEY ? "resend" : null;
+}
+
 /** Null when email isn't configured. */
 export function getEmailClient(): EmailClient | null {
   if (override) return override;
   if (process.env.MOCK_INTEGRATIONS === "1" && process.env.VERCEL_ENV !== "production") return createMockEmailClient();
-  const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
-  return key && from ? createResendClient(key, from) : null;
+  const key = process.env.RESEND_API_KEY;
+  const ses = sesConfig();
+  if (!from || (!key && !(ses && sesDomains().length))) return null;
+  return {
+    async send(input) {
+      const sender = input.from || from;
+      const service = emailServiceFor(sender);
+      if (service === "ses") return createSesClient(ses!, from).send(input);
+      if (service === "resend") return createResendClient(key!, from).send(input);
+      throw new Error(`No email service is set up for ${sender}`);
+    },
+  };
 }
