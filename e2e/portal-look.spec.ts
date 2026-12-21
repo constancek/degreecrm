@@ -90,13 +90,13 @@ test("Bulldog customer side: portal frame on the proposal, lists, invoices and s
     await ctx.close();
   }
 
-  // The office approves it without a signature and sends the deposit invoice.
+  // The office approves it without a signature; the deposit invoice is open (sent) at once.
   await page.getByRole("button", { name: "Approve without signature" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Approved by Morgan/ })).toBeVisible();
   await page.getByRole("link", { name: /^Job BRG-\d+$/ }).click();
   await page.getByRole("link", { name: /^BRG-INV-\d+/ }).first().click();
-  await page.getByRole("button", { name: "Get a link to send" }).click();
+  await expect(page.getByRole("button", { name: "Get a link to send" })).toHaveCount(0);
   const invoiceLink = (await page.getByText(/\/i\/[\w-]+$/).textContent())!;
 
   for (const [label, viewport] of [["desk", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]] as const) {

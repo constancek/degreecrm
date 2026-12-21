@@ -99,12 +99,12 @@ test("Bulldog proposal: build it, customer picks a package and an add-on, signs;
   expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
   await ctx.close();
 
-  // Back in the office: approved, the job is Scheduled at the approved price, a draft deposit invoice waits.
+  // Back in the office: approved, the job is Scheduled at the approved price, its deposit invoice is open (sent).
   await page.reload();
   await expect(page.getByText(/Approved by Casey .* for \$10,888\.50 with an electronic signature/)).toBeVisible();
   await page.getByRole("link", { name: /^Job BRG-\d+$/ }).click();
   await expect(page.locator("h1 + span").first()).toHaveText("Scheduled");
-  await expect(page.getByRole("listitem").filter({ hasText: /BRG-INV-/ })).toContainText(/Draft.*\$5,444\.25/);
+  await expect(page.getByRole("listitem").filter({ hasText: /BRG-INV-/ })).toContainText(/Sent.*\$5,444\.25/);
   await page.getByRole("navigation", { name: "Job sections" }).getByRole("link", { name: /^Proposals \(1\)/ }).click();
   await expect(page.getByRole("region", { name: "Proposals" })).toContainText("$10,888.50");
 });

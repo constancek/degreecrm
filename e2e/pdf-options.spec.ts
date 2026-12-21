@@ -23,7 +23,7 @@ test("PDF options: color, other open invoices on the invoice PDF, and what the w
   await expect(page.getByLabel("Customer address")).not.toBeChecked();
   if (shots) await page.screenshot({ path: `${shots}/pdf-options.png`, fullPage: true });
 
-  // An approved proposal: its deposit invoice is a draft on the job; send it and print it.
+  // An approved proposal: its deposit invoice is already open on the job; print it.
   await page.goto("/quotes?new=1");
   await d.getByLabel("New customer").check();
   await d.getByLabel("Customer name").fill(`Lane ${stamp}`);
@@ -44,7 +44,6 @@ test("PDF options: color, other open invoices on the invoice PDF, and what the w
   await page.goto(`${jobUrl}?tab=invoices`);
   await page.getByRole("link", { name: /^BRG-INV-/ }).first().click();
   await page.waitForURL(/\/invoices\//);
-  await page.getByRole("button", { name: "Get a link to send" }).click();
   const link = page.getByText(/\/i\/[\w-]+/).first();
   await expect(link.or(page.locator('input[value*="/i/"]')).first()).toBeVisible();
   const res = await page.request.get(`${page.url().split("?")[0]}/pdf`);

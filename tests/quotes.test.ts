@@ -73,7 +73,7 @@ describe("proposal math", () => {
 });
 
 describe("Bulldog proposals", () => {
-  it("goes from the sales pipeline to an approved, scheduled job with a draft deposit invoice", async () => {
+  it("goes from the sales pipeline to an approved, scheduled job with a sent deposit invoice", async () => {
     const owner = await makeUser("owner", "o@x.test");
     await saveProposalSettings(owner, "bulldog", { quoteTerms: "1. Scope of work.", quoteTaxBps: 675, quoteDepositBps: 5000, quoteExpiresDays: 30 });
     const deal = await createDeal(owner, "bulldog", lead);
@@ -109,7 +109,8 @@ describe("Bulldog proposals", () => {
     const job = await db.job.findUniqueOrThrow({ where: { id: q.jobId }, include: { invoices: { include: { items: true } } } });
     expect(job).toMatchObject({ status: "scheduled", totalCents: 920_440, depositCents: 460_220 });
     expect(job.invoices).toHaveLength(1);
-    expect(job.invoices[0]).toMatchObject({ status: "draft" });
+    expect(job.invoices[0]).toMatchObject({ status: "sent", createdByName: "Proposal approval" });
+    expect(job.invoices[0]!.sentAt).not.toBeNull();
     expect(job.invoices[0]!.items[0]).toMatchObject({ unitCents: 460_220 });
     expect((await db.deal.findUniqueOrThrow({ where: { id: deal.id } })).stage).toBe("won");
     const log = await db.activity.findMany({ where: { quoteId: q.id }, select: { type: true } });

@@ -359,7 +359,7 @@ export function StaffApprove({ action, packages, optional, customerName }: { act
       </button>
       {open && (
         <DialogShell title="Approve without signature" submit="Approve" onClose={() => setOpen(false)} action={action}>
-          <p className="text-sm text-gray-600">For a customer who approved on paper, by phone or in person. The job moves to Scheduled, the deal is won and a draft deposit invoice is made.</p>
+          <p className="text-sm text-gray-600">For a customer who approved on paper, by phone or in person. The job moves to Scheduled, the deal is won and the deposit invoice is opened and emailed to the customer.</p>
           {packages.length > 0 && (
             <label className="block">
               <span className="label">Package they chose</span>

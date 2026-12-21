@@ -156,7 +156,7 @@ export async function startInvoiceCheckout(token: string, raw: z.input<typeof st
   return startCheckout(inv, raw, { success: `${base}?checkout={CHECKOUT_SESSION_ID}`, cancel: base });
 }
 
-/** The deposit invoice an approved proposal drafted. */
+/** The deposit invoice an approved proposal made. */
 async function depositInvoice(quoteId: string) {
   return db.invoice.findFirst({ where: { quoteId, status: { not: "void" } }, orderBy: { createdAt: "asc" }, select: { id: true, token: true, status: true } });
 }

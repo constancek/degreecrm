@@ -164,9 +164,12 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   moves or QuickBooks. "Create estimate" makes a linked Estimating job; "Won" turns it (or a new job) into a Scheduled job.
 - services/quotes.ts (Bulldog only): proposals at /quotes, customer link go.<host>/q/<token>. Totals only from
   `quoteTotals` (lib/quote-math.ts; pure, shared by builder, customer page, PDF and signature hash). Only draft/sent
-  proposals change (`edit`); approval locks the row, sets the job Scheduled + its total, wins the deal, drafts a deposit invoice.
+  proposals change (`edit`); approval locks the row, sets the job Scheduled + its total, wins the deal, makes the deposit invoice.
 - services/change-orders.ts (Bulldog only): changes to an approved proposal, customer link go.<host>/co/<token>. Accepting adds
-  its total to the job's total and drafts its invoice (positive totals; staff or customer accept alike); an accepted one never changes (a further change is a new change order).
+  its total to the job's total and makes its invoice (positive totals; staff or customer accept alike); an accepted one never changes (a further change is a new change order).
+- Approval invoices (owner, 2026-12-20): a proposal's deposit invoice and an accepted change order's invoice start `sent` (payments can go on at
+  once) and are emailed to the customer after the response (`emailApprovalInvoiceSoon` -> `emailApprovalInvoice`, outbound.ts: same template,
+  PDF, test mode and sender rules as Send). When it can't go, an `invoice_not_emailed` activity on the job says why.
 - services/job-schedule.ts (Bulldog only): the Job Schedule (/schedule, Month / 3 Days) and each job's Schedule tab. A `JobEvent`
   is a plan for the office (crew days, inspections, deliveries, meetings); it never texts anyone. Saving one widens the job's
   start/end dates to cover it, never shrinks them. Degree keeps using /calendar.

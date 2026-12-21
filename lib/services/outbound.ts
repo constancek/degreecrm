@@ -298,6 +298,36 @@ export async function deliverOutbound(id: string, actor: Actor = SYSTEM("Schedul
   }
 }
 
+/** An invoice an approval made (a proposal's deposit, an accepted change order) is emailed to the customer at once, as if the
+ *  office pressed Send (template, PDF, test mode and the sender all count). When it can't go, the job's history says why; the
+ *  invoice stays sent either way, so the office can send it by hand. */
+export async function emailApprovalInvoice(invoiceId: string): Promise<string | null> {
+  const auto = SYSTEM("Automatic (approval)");
+  try {
+    const m = await composeMessage(auto, "invoice", invoiceId, "email");
+    if (!m.to) throw new ValidationError("the customer has no email address");
+    await sendMessage(auto, "invoice", invoiceId, { channel: "email", to: m.to, subject: m.subject, body: m.body, attachPdf: m.pdf });
+    return null;
+  } catch (e) {
+    const reason = e instanceof ValidationError || e instanceof NotFoundError ? e.message : "it didn't go through";
+    if (!(e instanceof ValidationError || e instanceof NotFoundError)) console.error("[approval invoice]", e);
+    const inv = await db.invoice.findUnique({ where: { id: invoiceId }, select: { number: true, jobId: true } });
+    if (inv) await recordActivity(db, auto, { type: "invoice_not_emailed", jobId: inv.jobId, body: `Invoice ${inv.number} wasn't emailed to the customer: ${reason}. Send it from the invoice page.` });
+    return reason;
+  }
+}
+
+/** emailApprovalInvoice after the response (inside a Next.js request); elsewhere the office sends it from the invoice page. */
+export async function emailApprovalInvoiceSoon(invoiceId: string | null | undefined) {
+  if (!invoiceId) return;
+  try {
+    const { after } = await import("next/server");
+    after(() => emailApprovalInvoice(invoiceId).then(() => undefined));
+  } catch {
+    // Outside a request (tests, seed): nothing is sent.
+  }
+}
+
 /** The tick: sends what is due. */
 export async function sendDueMessages(now = new Date(), limit = 20) {
   const due = await db.outboundMessage.findMany({ where: { status: "scheduled", sendAt: { lte: now } }, orderBy: { sendAt: "asc" }, take: limit, select: { id: true } });

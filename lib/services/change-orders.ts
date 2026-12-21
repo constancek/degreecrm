@@ -1,6 +1,6 @@
 // Bulldog change orders (DripJobs-style): work added to, or taken off, an approved proposal. The office writes one,
 // sends the customer a private link (go.<host>/co/<token>) or marks it accepted, and an accepted one raises the job's
-// total and drafts its invoice. Nothing is charged; nothing is texted unless the office presses "Text link". An accepted change order never
+// total and opens its invoice (emailed to the customer). Nothing is charged; nothing is texted unless the office presses "Text link". An accepted change order never
 // changes again: a further change is a new change order.
 
 import { createHash } from "node:crypto";
@@ -244,21 +244,24 @@ async function accept(tx: Tx, actor: Actor, c: ChangeOrderView, signature: Prism
     customerId: c.job.customerId,
     body: `Change order ${c.number} accepted for ${formatCents(c.totals.totalCents, { cents: true })}; the job total is now ${formatCents(c.job.totalCents + c.totals.totalCents, { cents: true })}`,
   });
-  // As with a proposal's deposit invoice: a draft for the office to check and send. A credit has none (it comes off the next invoice).
-  if (c.totals.totalCents > 0 && !c.invoiceId) await draftInvoiceFor(tx, actor, c, "Change order approval");
-  return c.totals;
+  // Its invoice, already sent (open on the customer's link, payments can be entered); emailed after the transaction
+  // (emailApprovalInvoiceSoon). A credit has none: it comes off the next invoice.
+  const inv = c.totals.totalCents > 0 && !c.invoiceId ? await draftInvoiceFor(tx, actor, c, "Change order approval", true) : null;
+  return { ...c.totals, invoiceId: inv?.id ?? null };
 }
 
 export async function acceptChangeOrderWithoutSignature(actor: Actor, id: string, raw: { signerName: string; note?: string }) {
   const name = z.string().trim().min(2, "Who approved it?").max(200).parse(raw.signerName);
   const note = z.string().trim().max(300).parse(raw.note ?? "");
   await load(actor, id);
-  return db.$transaction(async (tx) => {
+  const r = await db.$transaction(async (tx) => {
     const c = await lock(tx, id);
     checkReady(c);
     if (!c.sentAt) await tx.changeOrder.update({ where: { id }, data: { sentAt: new Date() } });
     return accept(tx, actor, c, { signatureMethod: "staff", signerName: name, typedSignature: `Marked accepted by ${nameOf(actor)}${note ? `: ${note}` : ""}` });
   });
+  await (await import("./outbound")).emailApprovalInvoiceSoon(r.invoiceId);
+  return r;
 }
 
 const signInput = z.object({
@@ -309,7 +312,7 @@ export async function acceptChangeOrder(token: string, raw: ChangeOrderSignInput
     signatureImagePath = `change-orders/${c0.id}/signature-${randomToken(6)}.png`;
     await getBlobStore().put(signatureImagePath, signatureImage(input.signature.dataUrl), "image/png");
   }
-  return db.$transaction(async (tx) => {
+  const r = await db.$transaction(async (tx) => {
     const c = await lock(tx, c0.id);
     openForCustomer(c);
     return accept(tx, SYSTEM("Customer"), c, {
@@ -322,6 +325,8 @@ export async function acceptChangeOrder(token: string, raw: ChangeOrderSignInput
       signerAgent: meta.userAgent?.slice(0, 500) ?? null,
     });
   });
+  await (await import("./outbound")).emailApprovalInvoiceSoon(r.invoiceId);
+  return r;
 }
 
 export async function changeOrderSignatureImage(actor: Actor | null, idOrToken: { id?: string; token?: string }) {
@@ -366,7 +371,7 @@ export async function draftChangeOrderInvoice(actor: Actor, id: string) {
 }
 
 /** The change order's draft invoice (its lines and tax). Nothing goes to the customer from here. */
-async function draftInvoiceFor(tx: Tx, actor: Actor, c: ChangeOrderView, createdByName = nameOf(actor)) {
+async function draftInvoiceFor(tx: Tx, actor: Actor, c: ChangeOrderView, createdByName = nameOf(actor), sent = false) {
   const number = `${c.company.jobPrefix}-INV-${await nextNumber(tx, `invoice_${c.companyId}`)}`;
   const issuedOn = easternYmd(new Date());
   const inv = await tx.invoice.create({
@@ -380,11 +385,12 @@ async function draftInvoiceFor(tx: Tx, actor: Actor, c: ChangeOrderView, created
       dueOn: issuedOn,
       taxCents: c.totals.taxCents,
       createdByName,
+      ...(sent ? { status: "sent" as const, sentAt: new Date() } : {}),
       items: { create: c.items.map((i, n) => ({ sortOrder: n, description: i.name, qty: i.qty, unitCents: i.unitCents })) },
     },
   });
   await tx.changeOrder.update({ where: { id: c.id }, data: { invoiceId: inv.id } });
-  await recordActivity(tx, actor, { type: "invoice_created", jobId: c.jobId, changeOrderId: c.id, body: `Draft invoice ${number} for change order ${c.number} (check it and send it)` });
+  await recordActivity(tx, actor, { type: sent ? "invoice_sent" : "invoice_created", jobId: c.jobId, changeOrderId: c.id, body: sent ? `Invoice ${number} for change order ${c.number} is open for the customer` : `Draft invoice ${number} for change order ${c.number} (check it and send it)` });
   return inv;
 }
 

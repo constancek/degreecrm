@@ -709,11 +709,13 @@ async function approve(tx: Tx, actor: Actor, q: QuoteView, choice: { packageId: 
     await tx.deal.update({ where: { id: deal.id }, data: { stage: "won", wonAt: new Date(), customStageId: null } }); await noteCardMoved(tx, { kind: "deal", id: deal.id });
     await recordActivity(tx, actor, { type: "deal_stage", dealId: deal.id, customerId: deal.customerId, body: "Stage changed to Won (proposal approved)" });
   }
-  // A draft deposit invoice for the office to check and send. Nothing goes to the customer from here.
+  // The deposit invoice, already sent (open on the customer's link, payments can be entered); the entry points email it
+  // after the transaction (emailApprovalInvoiceSoon).
+  let invoiceId: string | null = null;
   if (totals.depositCents > 0) {
     const number = `${q.company.jobPrefix}-INV-${await nextNumber(tx, `invoice_${q.companyId}`)}`;
     const issuedOn = today();
-    await tx.invoice.create({
+    ({ id: invoiceId } = await tx.invoice.create({
       data: {
         companyId: q.companyId,
         jobId: q.jobId,
@@ -723,13 +725,16 @@ async function approve(tx: Tx, actor: Actor, q: QuoteView, choice: { packageId: 
         issuedOn,
         dueOn: issuedOn,
         createdByName: "Proposal approval",
+        status: "sent",
+        sentAt: new Date(),
         quoteId: q.id,
         items: { create: [{ sortOrder: 0, description: q.depositCents !== null ? `Deposit on proposal ${q.number}` : `Deposit (${formatPct(q.depositBps)}) on proposal ${q.number}`, qty: 1, unitCents: totals.depositCents }] },
       },
-    });
-    await recordActivity(tx, actor, { type: "invoice_created", jobId: q.jobId, body: `Draft deposit invoice ${number} for ${formatCents(totals.depositCents)} (check it and send it)` });
+      select: { id: true },
+    }));
+    await recordActivity(tx, actor, { type: "invoice_sent", jobId: q.jobId, body: `Deposit invoice ${number} for ${formatCents(totals.depositCents)} is open for the customer` });
   }
-  return totals;
+  return { ...totals, invoiceId };
 }
 
 const choiceInput = z.object({ packageId: z.string().nullable().optional(), optionIds: z.array(z.string()).max(200).default([]) });
@@ -743,7 +748,7 @@ export async function approveWithoutSignature(actor: Actor, id: string, raw: { p
   const choice = choiceInput.parse(raw);
   const name = z.string().trim().min(2, "Who approved it?").max(200).parse(raw.signerName);
   await load(actor, id);
-  return db.$transaction(async (tx) => {
+  const r = await db.$transaction(async (tx) => {
     const q = await lock(tx, id);
     if (q.status !== "draft" && q.status !== "sent") throw new ValidationError(`This proposal is ${q.status}`);
     checkReady(q);
@@ -751,6 +756,8 @@ export async function approveWithoutSignature(actor: Actor, id: string, raw: { p
     const fresh = await lock(tx, id);
     return approve(tx, actor, fresh, checkChoice(fresh, choice), { signatureMethod: "staff", signerName: name, typedSignature: `Approved without signature by ${nameOf(actor)}${raw.note ? `: ${raw.note.slice(0, 300)}` : ""}` });
   });
+  await (await import("./outbound")).emailApprovalInvoiceSoon(r.invoiceId);
+  return r;
 }
 
 const signInput = choiceInput.extend({
@@ -807,7 +814,7 @@ export async function acceptQuote(token: string, raw: QuoteSignInput, meta: { ip
     await getBlobStore().put(signatureImagePath, signatureImage(input.signature.dataUrl), "image/png");
   }
   const customer = SYSTEM("Customer");
-  return db.$transaction(async (tx) => {
+  const r = await db.$transaction(async (tx) => {
     const q = await lock(tx, q0.id);
     openForCustomer(q);
     // The customer saw the version they loaded; if the office changed it since, they must look again.
@@ -823,6 +830,8 @@ export async function acceptQuote(token: string, raw: QuoteSignInput, meta: { ip
       signerAgent: meta.userAgent?.slice(0, 500) ?? null,
     });
   });
+  await (await import("./outbound")).emailApprovalInvoiceSoon(r.invoiceId);
+  return r;
 }
 
 export async function rejectQuote(token: string, reason: string) {

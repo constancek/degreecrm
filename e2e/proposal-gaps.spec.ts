@@ -110,7 +110,7 @@ test("Bulldog proposal lines: calculator, AI text, attachments and dragging; app
   await expect(c.getByRole("button", { name: /^Approve change order BRG-CO-/ })).toBeHidden();
   if (shots) await c.screenshot({ path: `${shots}/gaps-customer.png`, fullPage: true });
 
-  // An invoice with an attachment, hidden line prices and a note only the office sees.
+  // The approved change order's invoice, with an attachment, hidden line prices and a note only the office sees.
   await page.goto("/invoices");
   await page.getByRole("link", { name: /^BRG-INV-/ }).first().click();
   const files = page.getByRole("region", { name: "Attachments" });
@@ -122,7 +122,8 @@ test("Bulldog proposal lines: calculator, AI text, attachments and dragging; app
   await d.getByLabel(/^Line item quantity only/).check();
   await d.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Hidden from the customer")).toBeVisible();
-  await page.getByRole("button", { name: "Get a link to send" }).click();
+  // The change order's invoice opened (sent) when it was approved: its link is there already.
+  await expect(page.getByRole("button", { name: "Get a link to send" })).toHaveCount(0);
   const invoiceLink = (await page.getByText(/\/i\/[\w-]+$/).textContent())!;
   await c.goto(invoiceLink);
   await expect(c.getByRole("link", { name: "plan.pdf" })).toBeVisible();

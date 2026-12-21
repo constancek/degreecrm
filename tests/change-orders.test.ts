@@ -21,6 +21,11 @@ import {
 } from "@/lib/services/change-orders";
 import { approveWithoutSignature, createQuote, saveQuoteItem } from "@/lib/services/quotes";
 import { makeUser, resetDb } from "./helpers";
+import { createMockEmailClient, setEmailClient } from "@/lib/integrations/email";
+import { setPdfRenderer } from "@/lib/pdf";
+import { emailApprovalInvoice } from "@/lib/services/outbound";
+
+setPdfRenderer(async () => Buffer.from("%PDF-1.4"));
 
 beforeAll(() => setBlobStore(createMemoryBlobStore()));
 beforeEach(resetDb);
@@ -78,12 +83,40 @@ describe("change orders", () => {
     await expect(cancelChangeOrder(owner, co.id)).rejects.toThrow(/can't be cancelled/);
     await expect(acceptChangeOrder(co.token, { name: "Jay", esignConsent: true, signature: { type: "typed", text: "Jay" } }, { ip: null, userAgent: null })).rejects.toThrow(/already approved/);
 
-    // Accepting drafted its invoice (lines + tax), once; nothing was sent.
+    // Accepting made its invoice (lines + tax), once, already sent so payments can go on it.
     const inv = await db.invoice.findUniqueOrThrow({ where: { id: done.invoiceId! }, include: { items: true } });
-    expect(inv).toMatchObject({ status: "draft", taxCents: 13_414, createdByName: "Change order approval", sentAt: null });
+    expect(inv).toMatchObject({ status: "sent", taxCents: 13_414, createdByName: "Change order approval" });
+    expect(inv.sentAt).not.toBeNull();
     expect(inv.items.map((i) => i.unitCents)).toEqual([198_720, -10_000]);
     await expect(draftChangeOrderInvoice(owner, co.id)).rejects.toThrow(/already has an invoice/);
     expect(await listChangeOrders(owner, { companyId: "bulldog", filter: "accepted" })).toHaveLength(1);
+  });
+
+  it("emails the approval's invoice to the customer, or says in the job's history why it couldn't", async () => {
+    const { owner, q } = await approvedJob();
+    const co = await createChangeOrder(owner, q.id, { title: "Pantry" });
+    await saveChangeOrderItem(owner, co.id, null, line());
+    const r = await acceptChangeOrderWithoutSignature(owner, co.id, { signerName: "Jay Sample" });
+    expect(r.invoiceId).toBeTruthy();
+    const mail = createMockEmailClient();
+    mail.sent.length = 0;
+    setEmailClient(mail);
+    try {
+      // No email address on the customer: not sent, and the office is told.
+      expect(await emailApprovalInvoice(r.invoiceId!)).toMatch(/no email address/);
+      expect(await db.activity.count({ where: { jobId: q.jobId, type: "invoice_not_emailed" } })).toBe(1);
+      // With an address and a sender (Bulldog is in test mode, so only a test address gets it): emailed, with its PDF.
+      await db.customer.update({ where: { id: (await db.job.findUniqueOrThrow({ where: { id: q.jobId } })).customerId! }, data: { email: "jay@example.test" } });
+      await db.company.update({ where: { id: "bulldog" }, data: { emailFrom: "office@bulldog.test", testEmails: ["jay@example.test"] } });
+      expect(await emailApprovalInvoice(r.invoiceId!)).toBeNull();
+      expect(mail.sent).toHaveLength(1);
+      expect(mail.sent[0]).toMatchObject({ to: "jay@example.test" });
+      expect(mail.sent[0]!.attachments?.[0]?.filename).toMatch(/^Invoice BRG-INV-/);
+      expect(await db.outboundMessage.count({ where: { kind: "invoice", recordId: r.invoiceId!, status: "sent" } })).toBe(1);
+    } finally {
+      setEmailClient(null);
+      await db.company.update({ where: { id: "bulldog" }, data: { emailFrom: "", testEmails: [] } });
+    }
   });
 
   it("only for approved proposals; add-ons the customer passed on go on a pending change order", async () => {
