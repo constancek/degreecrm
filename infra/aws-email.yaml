@@ -104,6 +104,7 @@ Resources:
   MailSubscription:
     Type: AWS::SNS::Subscription
     Properties: { TopicArn: !Ref MailTopic, Protocol: https, Endpoint: !Ref MailhubWebhook }
+  # After creating the stack: SES -> Email receiving -> company-mail -> Set as active (CloudFormation can't, and only one can be active).
   RuleSet:
     Type: AWS::SES::ReceiptRuleSet
     Properties: { RuleSetName: company-mail }
@@ -132,57 +133,12 @@ Resources:
               - { Effect: Allow, Action: ["ses:SendEmail", "ses:SendRawEmail", "ses:CreateEmailIdentity", "ses:GetEmailIdentity"], Resource: "*" }
               - { Effect: Allow, Action: "s3:GetObject", Resource: !Sub "${MailBucket.Arn}/mail/*" }
 
-  # Receiving only works for the account's one active rule set, which CloudFormation can't choose by itself.
-  # This turns ours on only when no other rule set is active.
-  ActivateRole:
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: "2012-10-17"
-        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: "sts:AssumeRole" }]
-      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
-      Policies:
-        - PolicyName: rule-set
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement: [{ Effect: Allow, Action: ["ses:DescribeActiveReceiptRuleSet", "ses:SetActiveReceiptRuleSet"], Resource: "*" }]
-  ActivateFunction:
-    Type: AWS::Lambda::Function
-    Properties:
-      Runtime: python3.13
-      Handler: index.handler
-      Timeout: 60
-      Role: !GetAtt ActivateRole.Arn
-      Code:
-        ZipFile: |
-          import boto3, cfnresponse
-          def handler(event, context):
-              try:
-                  ses, name = boto3.client("ses"), event["ResourceProperties"]["RuleSet"]
-                  active = ses.describe_active_receipt_rule_set().get("Metadata", {}).get("Name")
-                  if event["RequestType"] == "Delete":
-                      if active == name:
-                          ses.set_active_receipt_rule_set()
-                  elif not active:
-                      ses.set_active_receipt_rule_set(RuleSetName=name)
-                      active = name
-                  cfnresponse.send(event, context, cfnresponse.SUCCESS, {"Active": active or "none"}, "activate-" + name)
-              except Exception as e:
-                  print(e)
-                  cfnresponse.send(event, context, cfnresponse.FAILED, {}, "activate", reason=str(e))
-  Activate:
-    Type: Custom::ActivateRuleSet
-    DependsOn: MailRule
-    Properties:
-      ServiceToken: !GetAtt ActivateFunction.Arn
-      RuleSet: !Ref RuleSet
 Outputs:
   Region: { Value: !Ref AWS::Region }
   CrmUser: { Value: !Ref CrmUser }
   CrmTopicArn: { Value: !Ref CrmTopic }
   MailhubUser: { Value: !Ref MailhubUser }
   MailhubTopicArn: { Value: !Ref MailTopic }
-  ActiveRuleSet: { Value: !GetAtt Activate.Active }
   BulldogDns1: { Value: !Sub "${Bulldog.DkimDNSTokenName1} ${Bulldog.DkimDNSTokenValue1}" }
   BulldogDns2: { Value: !Sub "${Bulldog.DkimDNSTokenName2} ${Bulldog.DkimDNSTokenValue2}" }
   BulldogDns3: { Value: !Sub "${Bulldog.DkimDNSTokenName3} ${Bulldog.DkimDNSTokenValue3}" }
