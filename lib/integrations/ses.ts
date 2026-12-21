@@ -1,26 +1,31 @@
-// Amazon SES (v2 API) without stored keys: Vercel signs each request's identity (OIDC), AWS trades it for an hour's access to
-// the role SES_ROLE_ARN, and that role may only send from our domains. infra/aws-email.yaml makes the role, the domains, the
+// Amazon SES (v2 API). Access is a key for the "crm-email" sign-in, which may only send from our domains (SES_ACCESS_KEY_ID /
+// SES_SECRET_ACCESS_KEY). SES_ROLE_ARN wins when set: no stored key, Vercel's identity (OIDC) is traded for an hour's access; our
+// AWS account can't add Vercel as an identity provider today. infra/aws-email.yaml makes the sign-in, the domains, the
 // configuration set and the bounce topic. Bounces and complaints come back to /api/webhooks/ses (services/email-events.ts).
 
 import { createVerify, X509Certificate } from "node:crypto";
 import { AwsClient } from "aws4fetch";
 import type { EmailClient, EmailInput } from "./email";
 
-export type SesConfig = { roleArn: string; region: string; configSet: string };
-type Creds = { accessKeyId: string; secretAccessKey: string; sessionToken: string; expires: number };
+export type SesConfig = { roleArn: string; key?: { accessKeyId: string; secretAccessKey: string }; region: string; configSet: string };
+type Creds = { accessKeyId: string; secretAccessKey: string; sessionToken?: string; expires: number };
 
 const env = (k: string) => (process.env[k] ?? "").trim();
 
-/** Null until the role is set. */
+/** Null until a role or a whole key is set. */
 export function sesConfig(): SesConfig | null {
   const roleArn = env("SES_ROLE_ARN");
-  return roleArn ? { roleArn, region: env("SES_REGION") || "us-east-1", configSet: env("SES_CONFIG_SET") } : null;
+  const accessKeyId = env("SES_ACCESS_KEY_ID");
+  const secretAccessKey = env("SES_SECRET_ACCESS_KEY");
+  const key = !roleArn && accessKeyId && secretAccessKey ? { accessKeyId, secretAccessKey } : undefined;
+  return roleArn || key ? { roleArn, key, region: env("SES_REGION") || "us-east-2", configSet: env("SES_CONFIG_SET") } : null;
 }
 
 const tag = (xml: string, name: string) => new RegExp(`<${name}>([^<]+)</${name}>`).exec(xml)?.[1] ?? "";
 let cached: { role: string; creds: Creds } | null = null;
 
 async function credentials(c: SesConfig, identity: () => Promise<string>): Promise<Creds> {
+  if (c.key) return { ...c.key, expires: Infinity };
   if (cached?.role === c.roleArn && cached.creds.expires - Date.now() > 5 * 60_000) return cached.creds;
   const res = await fetch(`https://sts.${c.region}.amazonaws.com/`, {
     method: "POST",

@@ -167,8 +167,8 @@ e2e/                      Playwright happy paths (production build on :3100 agai
   proposals change (`edit`); approval locks the row, sets the job Scheduled + its total, wins the deal, makes the deposit invoice.
 - services/change-orders.ts (Bulldog only): changes to an approved proposal, customer link go.<host>/co/<token>. Accepting adds
   its total to the job's total and makes its invoice (positive totals; staff or customer accept alike); an accepted one never changes (a further change is a new change order).
-- Email services (2026-12-20): lib/integrations/email.ts picks by the sender's domain: `SES_DOMAINS` -> Amazon SES (ses.ts; no keys, Vercel OIDC ->
-  `SES_ROLE_ARN`, production only), any other -> Resend. infra/aws-email.yaml = the CloudFormation stack for the CRM and Mailhub (~/mailhub).
+- Email services (2026-12-20): lib/integrations/email.ts picks by the sender's domain: `SES_DOMAINS` -> Amazon SES (ses.ts; the send-only `SES_ACCESS_KEY_ID` key, or
+  `SES_ROLE_ARN` via Vercel OIDC; region us-east-2, production only), any other -> Resend. infra/aws-email.yaml = the CloudFormation stack for the CRM and Mailhub (~/mailhub).
   Permanent bounces / spam complaints -> /api/webhooks/ses (SNS signature + `SES_EVENTS_TOPIC_ARN`) -> `handleSesEvent` sets
   `Customer.emailSuppressed` and logs `email_bounced` (an alert).
 - Approval invoices (owner, 2026-12-20): a proposal's deposit invoice and an accepted change order's invoice start `sent` (payments can go on at

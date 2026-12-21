@@ -1,32 +1,14 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   Email for the CRM and Mailhub with Amazon SES. The CRM may only send from the two company domains. Mailhub may send,
-  add its own domains and read the mail it receives. No access keys are made: AWS trusts the two Vercel projects.
+  add its own domains and read the mail it receives. Each app gets its own limited sign-in; make its access key by hand
+  (IAM -> IAM users) and put it in that app's Vercel project.
 Parameters:
   BulldogDomain: { Type: String, Default: bulldogremodelgroup.com }
   DegreeDomain: { Type: String, Default: cincydegreeofcomfort.com }
-  AddVercelSignIn:
-    Type: String
-    Default: "yes"
-    AllowedValues: ["yes", "no"]
-    Description: Choose "no" only if this AWS account already has the identity provider oidc.vercel.com/constance-and-companies.
-  VercelTeam: { Type: String, Default: constance-and-companies }
-  CrmProject: { Type: String, Default: degreecrm }
   CrmWebhook: { Type: String, Default: "https://bulldog.officecrewsuite.com/api/webhooks/ses" }
-  MailhubProject: { Type: String, Default: mailhub }
-  MailhubWebhook: { Type: String, Default: "https://mailhub.flyingpigpm.com/inbound/ses" }
-Conditions:
-  MakeVercel: !Equals [!Ref AddVercelSignIn, "yes"]
+  MailhubWebhook: { Type: String, Default: "https://mailhub.officecrewsuite.com/inbound/ses" }
 Resources:
-  Vercel:
-    Type: AWS::IAM::OIDCProvider
-    Condition: MakeVercel
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      Url: !Sub "https://oidc.vercel.com/${VercelTeam}"
-      ClientIdList: [!Sub "https://vercel.com/${VercelTeam}"]
-
   # ---- CRM: sending
   Bulldog:
     Type: AWS::SES::EmailIdentity
@@ -68,15 +50,10 @@ Resources:
         Enabled: true
         MatchingEventTypes: [bounce, complaint]
         SnsDestination: { TopicARN: !Ref CrmTopic }
-  CrmRole:
-    Type: AWS::IAM::Role
+  CrmUser:
+    Type: AWS::IAM::User
     Properties:
-      RoleName: crm-email
-      AssumeRolePolicyDocument: !Sub |
-        {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Federated": "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/oidc.vercel.com/${VercelTeam}"},
-          "Action": "sts:AssumeRoleWithWebIdentity", "Condition": {"StringEquals": {
-            "oidc.vercel.com/${VercelTeam}:aud": "https://vercel.com/${VercelTeam}",
-            "oidc.vercel.com/${VercelTeam}:sub": "owner:${VercelTeam}:project:${CrmProject}:environment:production"}}}]}
+      UserName: crm-email
       Policies:
         - PolicyName: send
           PolicyDocument:
@@ -90,7 +67,7 @@ Resources:
   # ---- Mailhub: sending, its domains, and receiving
   MailBucket:
     Type: AWS::S3::Bucket
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate
     UpdateReplacePolicy: Retain
     Properties:
       BucketName: !Sub "mailhub-inbound-${AWS::AccountId}"
@@ -143,15 +120,10 @@ Resources:
         TlsPolicy: Optional
         Actions:
           - S3Action: { BucketName: !Ref MailBucket, ObjectKeyPrefix: mail/, TopicArn: !Ref MailTopic }
-  MailhubRole:
-    Type: AWS::IAM::Role
+  MailhubUser:
+    Type: AWS::IAM::User
     Properties:
-      RoleName: mailhub-email
-      AssumeRolePolicyDocument: !Sub |
-        {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Federated": "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/oidc.vercel.com/${VercelTeam}"},
-          "Action": "sts:AssumeRoleWithWebIdentity", "Condition": {"StringEquals": {
-            "oidc.vercel.com/${VercelTeam}:aud": "https://vercel.com/${VercelTeam}",
-            "oidc.vercel.com/${VercelTeam}:sub": "owner:${VercelTeam}:project:${MailhubProject}:environment:production"}}}]}
+      UserName: mailhub-email
       Policies:
         - PolicyName: mail
           PolicyDocument:
@@ -206,9 +178,9 @@ Resources:
       RuleSet: !Ref RuleSet
 Outputs:
   Region: { Value: !Ref AWS::Region }
-  CrmRoleArn: { Value: !GetAtt CrmRole.Arn }
+  CrmUser: { Value: !Ref CrmUser }
   CrmTopicArn: { Value: !Ref CrmTopic }
-  MailhubRoleArn: { Value: !GetAtt MailhubRole.Arn }
+  MailhubUser: { Value: !Ref MailhubUser }
   MailhubTopicArn: { Value: !Ref MailTopic }
   ActiveRuleSet: { Value: !GetAtt Activate.Active }
   BulldogDns1: { Value: !Sub "${Bulldog.DkimDNSTokenName1} ${Bulldog.DkimDNSTokenValue1}" }

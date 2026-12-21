@@ -3,7 +3,7 @@ import { createSign, generateKeyPairSync } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { emailServiceFor, getEmailClient, setEmailClient } from "@/lib/integrations/email";
-import { createSesClient, forgetSesCredentials, sesRequest, verifySns, type Sns } from "@/lib/integrations/ses";
+import { createSesClient, forgetSesCredentials, sesConfig, sesRequest, verifySns, type Sns } from "@/lib/integrations/ses";
 import { POST } from "@/app/api/webhooks/ses/route";
 import { handleSesEvent } from "@/lib/services/email-events";
 import { makeUser, resetDb } from "./helpers";
@@ -31,6 +31,7 @@ describe("which service sends", () => {
     vi.stubEnv("RESEND_API_KEY", "");
     vi.stubEnv("EMAIL_FROM", "Degree <hello@degree.test>");
     vi.stubEnv("SES_ROLE_ARN", "");
+    vi.stubEnv("SES_ACCESS_KEY_ID", "");
     vi.stubEnv("SES_DOMAINS", "bulldog.test, other.test");
     expect(getEmailClient()).toBeNull(); // no role yet
     vi.stubEnv("SES_ROLE_ARN", conf.roleArn);
@@ -67,6 +68,28 @@ describe("sending", () => {
     status = 500;
     await expect(c.send(mail)).rejects.toThrow(/Amazon SES.*500/);
     expect(calls).toHaveLength(4);
+  });
+});
+
+describe("signing in to Amazon with a key", () => {
+  it("needs both halves, and goes straight to sending", async () => {
+    vi.stubEnv("SES_ROLE_ARN", "");
+    vi.stubEnv("SES_REGION", "");
+    vi.stubEnv("SES_CONFIG_SET", "crm");
+    vi.stubEnv("SES_ACCESS_KEY_ID", "AKKEY");
+    vi.stubEnv("SES_SECRET_ACCESS_KEY", "");
+    expect(sesConfig()).toBeNull();
+    vi.stubEnv("SES_SECRET_ACCESS_KEY", "secret");
+    const calls: Request[] = [];
+    vi.stubGlobal("fetch", async (u: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(new Request(u, init));
+      return Response.json({ MessageId: "m2" });
+    });
+    expect(await createSesClient(sesConfig()!, "default@x.test").send(mail)).toEqual({ id: "m2" });
+    expect(calls).toHaveLength(1);
+    expect(new URL(calls[0]!.url).host).toBe("email.us-east-2.amazonaws.com");
+    expect(calls[0]!.headers.get("authorization")).toContain("Credential=AKKEY/");
+    expect(calls[0]!.headers.get("x-amz-security-token")).toBeNull();
   });
 });
 
